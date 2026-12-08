@@ -1,47 +1,33 @@
-# 씀 가계부 2.0
+# 씀 가계부 2.1
 
-로컬 저장을 우선하는 Android 자동 가계부입니다.
+Android 결제 알림을 기기 안에서 정리하는 가계부입니다.
 
-## 2.0 핵심
-- Android 결제/입금 알림 자동 감지
-- `₩`, `원`, 카드/은행 알림에서 금액·가맹점·지출/입금 유형 추출
-- 알림 키 + 거래 정보 기반 SHA-256 `transaction_id` 중복 방지
-- SQLite 로컬 원본 저장 및 v1 데이터 마이그레이션
-- 가맹점 기반 자동 카테고리 분류 + 사용자 보정 학습
-- Google Calendar / Samsung Calendar 동기화 및 이벤트 중복 방지
-- 기존 Notion `입출금 캘린더` 데이터소스 동기화
-- 거래 수정 시 외부 항목 재동기화
-- 거래 삭제 시 외부 Calendar / Notion 삭제 큐 처리
-- 오프라인 저장 + 외부 연동 지수 백오프 재시도 + 재부팅 후 JobScheduler 복구
-- 수동 거래 추가·수정·삭제
-- Notion 토큰 Android Keystore AES-GCM 암호화 저장
-- 앱 내 알림 접근 권한 사용 목적 고지
+- 3초 자동 웰컴, 바이올렛·차콜 리더보드, 분류 도넛과 기간별 소비 분석
+- 확인함, 알림 출처 선택, 원본 이벤트와 거래 분리, 중복 병합·복원
+- 원결제에 연결한 환불과 자기 이체를 구분하는 순소비 집계
+- 수동 입력·수정 이력·통계 제외·휴지통·사용자 분류·월 예산
+- 암호화 백업·미리보기 병합 복원·CSV 내보내기
+- 기기 인증 잠금·금액 숨김·알림 진단
+- 사용자가 선택한 Calendar와 Notion 대상만 명시적으로 동기화
 
-## Notion 연동
-기존 데이터소스 ID `6dbe7411-93e9-4b01-a2e9-761fe4c0e98f`를 그대로 사용합니다.
-앱에서 사용하는 기존 속성은 `내역`, `금액`, `결제일`, `구분`, `가맹점`, `카테고리`, `결제수단`, `등록경로`, `transaction_id`, `원본 이벤트 ID`, `메모`입니다.
-토큰은 소스나 GitHub에 저장하지 않고 기기 Android Keystore로 암호화합니다.
+## 빌드
 
-## 자동 QA
-GitHub Actions에서 아래 항목을 실제 실행합니다.
-- `testDebugUnitTest`
-- JUnit XML 존재 및 failure/error 0건 확인
-- `lintDebug`
-- lint HTML 리포트 존재 확인
-- `assembleDebug`
-- `assembleRelease`
-- `bundleRelease`
-- debug APK / release APK / AAB 파일 크기 확인
-- SHA-256 체크섬 생성
-- QA 결과와 설치/배포 산출물을 artifact로 업로드
+JDK 17과 Android SDK 36을 준비하고 Android SDK 경로를 지정합니다.
 
-## 설치 및 배포 주의
-알림 접근 권한은 Android/Google Play Protect에서 민감 권한으로 취급될 수 있습니다. 파일 관리자에서 직접 설치한 APK는 기기 정책에 따라 차단될 수 있으므로, 일반 배포는 Google Play 내부 테스트/비공개 테스트 등 검증된 배포 경로를 권장합니다. 이 시스템 정책을 우회하기 위해 핵심 알림 감지 권한을 제거하지 않습니다.
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew assembleDebugAndroidTest
+./gradlew assembleRelease bundleRelease
+```
 
-## 실기기 QA
-자동 CI가 통과하더라도 아래 항목은 Galaxy 실기기에서 최종 확인해야 합니다.
-- 실제 카드/은행별 알림 포맷
-- 알림 접근 권한 승인 후 자동 저장
-- Google/Samsung Calendar 계정 제공자별 동기화
-- Notion Integration 권한 및 실데이터 기록/수정/삭제
-- Play Protect 및 실제 설치 경로
+단위 테스트는 거래 파서와 ID, 동기화 규칙을 검증합니다. 실기기 테스트는 별도 applicationId의 검수 앱에서 실행합니다. 계측 테스트가 DB를 초기화하므로 개인 거래가 저장된 앱에는 실행하지 않습니다.
+
+## 서명과 데이터
+
+현재 개인용 설치 앱의 업데이트에는 기존과 같은 서명 키가 필요합니다. 키 파일은 저장소에 넣지 않습니다. 공개 배포는 별도의 서명·Play App Signing 전환과 데이터 이전 검증이 필요합니다.
+
+백업은 사용자가 선택한 문서 파일에만 저장하며 인증 토큰·생체 잠금·활성 연동 설정을 포함하지 않습니다. 복원한 외부 연결 식별자는 일시중지 상태입니다. 앱에서 대상과 범위를 다시 선택합니다.
+
+실제 카드·은행별 알림, 절전·재부팅, 다른 기기의 문서 복원, 실제 외부 서비스 왕복과 장기 베타는 별도 검증 범위입니다.
+
+[상용화 기획안](docs/씀-상용화-검수-및-제품기획안.md) · [구현·검증 기록](docs/implementation/renewal-progress.md)

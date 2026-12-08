@@ -12,10 +12,26 @@ public final class TransactionId {
     public static String create(String sourcePackage, String sourceKey, long amount, String type,
                                 long occurredAt, String merchant) {
         String normalizedKey = norm(sourceKey);
-        String sourceIdentity = normalizedKey.isBlank() ? "minute:" + (occurredAt / 60_000L) : normalizedKey;
+        String sourceIdentity = normalizedKey + "|minute:" + Math.floorDiv(occurredAt, 60_000L);
         String normalized = norm(sourcePackage) + "|" + sourceIdentity + "|" + amount + "|" +
                 norm(type) + "|" + norm(merchant);
         return "tx_" + sha256(normalized).substring(0, 24);
+    }
+
+    /** A platform delivery with the same package, key, post time and payload keeps its identity. */
+    public static String notificationEvent(String sourcePackage, String sourceKey, long postedAt,
+                                           String payload) {
+        return "evt_" + sha256(part(sourcePackage) + part(sourceKey)
+                + part(Long.toString(postedAt)) + part(payload));
+    }
+
+    static String fromNotificationEvent(String eventId) {
+        return "tx_" + eventId.substring(4, 28);
+    }
+
+    private static String part(String value) {
+        String safe = value == null ? "" : value;
+        return safe.length() + ":" + safe;
     }
 
     private static String norm(String value) {

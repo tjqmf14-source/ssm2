@@ -19,9 +19,19 @@ public final class CategoryClassifier {
     }
 
     public static String paymentMethod(String sourcePackage, String rawText) {
-        String t = ((sourcePackage == null ? "" : sourcePackage) + " " + (rawText == null ? "" : rawText)).toLowerCase(Locale.ROOT);
-        if (contains(t, "samsung", "삼성월렛", "삼성페이")) return "삼성페이";
-        if (contains(t, "naver", "네이버페이")) return "네이버페이";
+        String t = rawText == null ? "" : rawText.toLowerCase(Locale.ROOT);
+        if ("com.samsung.android.spay".equals(sourcePackage) || contains(t, "삼성월렛", "삼성페이")) return "삼성페이";
+        if ("net.ib.android.smcard".equals(sourcePackage)) return "페이북";
+        if ("com.nhnent.payapp".equals(sourcePackage) || contains(t, "페이코", "payco")) return "페이코";
+        if ("com.naverfin.payapp".equals(sourcePackage) || contains(t, "네이버페이", "네이버 페이", "naver pay", "npay", "n페이")) return "네이버페이";
+        if ("com.navercorp.navershopping".equals(sourcePackage)) return "네이버쇼핑";
+        if ("com.kakaopay.app".equals(sourcePackage) || contains(t, "카카오페이", "kakaopay")) return "카카오페이";
+        if (contains(t, "토스페이", "토스 페이", "toss pay")) return "토스페이";
+        if ("viva.republica.toss".equals(sourcePackage)) {
+            if (contains(t, "카드", "체크", "신용")) return "카드";
+            if (contains(t, "입금", "출금", "송금", "이체")) return "계좌이체";
+            if (contains(t, "결제", "승인", "환불", "취소")) return "토스페이";
+        }
         if (contains(t, "현금")) return "현금";
         if (contains(t, "카드", "승인", "체크", "신용")) return "카드";
         return "기타";

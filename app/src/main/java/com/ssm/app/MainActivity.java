@@ -1,545 +1,1995 @@
 package com.ssm.app;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.content.res.ColorStateList;
+import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
+import android.widget.Switch;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
 
 import java.text.NumberFormat;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.Calendar;
-import java.util.Date;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+import static com.ssm.app.LedgerUi.*;
+
 public final class MainActivity extends Activity {
+    static final String ACTION_WIDGET_OPEN = "com.ssm.app.WIDGET_OPEN";
+    static final String ACTION_WIDGET_QUICK_ADD = "com.ssm.app.WIDGET_QUICK_ADD";
+    static final String EXTRA_QUICK_ADD = "com.ssm.app.QUICK_ADD";
     private static final int REQ_CALENDAR = 1001;
-    private static final String[] CATEGORIES = {"식비","카페","쇼핑","교통","생활","구독","의료","기타"};
-    private static final String[] METHODS = {"삼성페이","네이버페이","카드","현금","기타"};
+    private static final int PAGE_SIZE = 40;
+    private static final String[] CATEGORIES = {
+            "식비", "카페", "쇼핑", "교통", "생활", "구독", "의료", "문화", "기타"};
+    private static final String[] METHODS = {
+            "삼성페이", "네이버페이", "네이버쇼핑", "페이코", "토스페이", "카카오페이",
+            "페이백", "페이북", "카드", "계좌이체", "현금", "기타"};
+    private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("yyyy년 M월", Locale.KOREA);
+    private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("M월 d일 · EEEE", Locale.KOREA);
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy. M. d. HH:mm", Locale.KOREA);
+    private static final DateTimeFormatter ROW_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREA);
 
-    private static final int BG = Color.rgb(246, 248, 247);
-    private static final int CARD = Color.WHITE;
-    private static final int TEXT = Color.rgb(28, 34, 32);
-    private static final int MUTED = Color.rgb(103, 113, 110);
-    private static final int BORDER = Color.rgb(227, 233, 231);
-    private static final int MINT = Color.rgb(43, 145, 111);
-    private static final int MINT_SOFT = Color.rgb(229, 244, 238);
-    private static final int RED = Color.rgb(195, 67, 67);
-    private static final int GREEN = Color.rgb(37, 133, 82);
+    private enum Page {
+        HOME("홈", Icon.HOME), TRANSACTIONS("거래", Icon.TRANSACTIONS),
+        ANALYSIS("분석", Icon.ANALYSIS), SETTINGS("설정", Icon.SETTINGS);
 
-    private LinearLayout root;
-    private final NumberFormat won = NumberFormat.getNumberInstance(Locale.KOREA);
+        final String label;
+        final Icon icon;
 
+        Page(String label, Icon icon) {
+            this.label = label;
+            this.icon = icon;
+        }
+    }
+
+    private enum Filter {
+        ALL("전체", null), EXPENSE("지출", Transaction.TYPE_EXPENSE), INCOME("입금", Transaction.TYPE_INCOME);
+
+        final String label;
+        final String type;
+
+        Filter(String label, String type) {
+            this.label = label;
+            this.type = type;
+        }
+    }
+
+    private final NumberFormat won = NumberFormat.getIntegerInstance(Locale.KOREA);
+    private final int[] scrollPositions = new int[Page.values().length];
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { render(); }
+        @Override public void onReceive(Context context, Intent intent) { refresh(); }
     };
+    private LedgerUi ui;
+    private SwipePagerLayout pager;
+    private PhysicsScrollView scroll;
+    private LinearLayout content;
+    private LinearLayout navDock;
+    private LinearLayout navigation;
+    private LinearLayout results;
+    private boolean pendingQuickAdd;
+    private final java.util.List<SpringAnimator> pageSprings = new java.util.ArrayList<>();
+    private Page page = Page.HOME;
+    private Filter filter = Filter.ALL;
+    private YearMonth month = YearMonth.now();
+    private String query = "";
+    private int visibleRows = PAGE_SIZE;
+    private int analysisWeek = -1;
+    private int transactionWeek = -1;
+    private String transactionCategory;
+    private boolean consumptionOnly;
+    private boolean ledgerVisible;
+    private boolean welcomeVisible;
+    private LinearLayout ledgerShell;
+    private final Handler timer = new Handler(Looper.getMainLooper());
+    private long welcomeRemaining = 3_000L;
+    private long welcomeStarted;
+    private final Runnable enterLedger = () -> showLedger(ledgerShell);
+    private boolean showingReview;
+    private LedgerTools fileTools;
+    private PrivateDialogs privateDialogs;
+    private LedgerSnapshot snapshot;
+    private int renderGeneration;
+    private int searchGeneration;
+    private boolean sessionUnlocked;
+    private boolean authenticating;
+    private android.os.CancellationSignal unlockSignal;
+    private final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private OnBackInvokedCallback backToHome;
 
-    @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        if (saved != null) {
+            page = Page.valueOf(saved.getString("page", Page.HOME.name()));
+            filter = Filter.valueOf(saved.getString("filter", Filter.ALL.name()));
+            month = YearMonth.parse(saved.getString("month", YearMonth.now().toString()));
+            query = saved.getString("query", "");
+            visibleRows = saved.getInt("visibleRows", PAGE_SIZE);
+            analysisWeek = saved.getInt("analysisWeek", -1);
+            transactionWeek = saved.getInt("transactionWeek", -1);
+            transactionCategory = saved.getString("transactionCategory");
+            consumptionOnly = saved.getBoolean("consumptionOnly", false);
+            int[] positions = saved.getIntArray("scroll");
+            if (positions != null) System.arraycopy(positions, 0, scrollPositions, 0, scrollPositions.length);
+        }
+        ui = new LedgerUi(this);
+        privateDialogs = new PrivateDialogs(this);
+        fileTools = new LedgerTools(this, ui, this::refresh, privateDialogs, this::canShowSensitive);
+        LinearLayout shell = ui.column();
+        ledgerShell = shell;
+        shell.setBackgroundColor(PAPER);
+        shell.setOnApplyWindowInsetsListener(this::applyInsets);
 
-        ScrollView scroll = new ScrollView(this);
+        pager = new SwipePagerLayout(this);
+        scroll = new PhysicsScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(BG);
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(22), dp(20), dp(48));
-        scroll.addView(root, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(scroll);
-        render();
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
+
+        content = ui.column();
+        content.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(18));
+        content.setFocusableInTouchMode(true);
+        scroll.addView(content, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        pager.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        pager.setListener(new SwipePagerLayout.Listener() {
+            @Override public boolean isSwipeEnabled() { return ledgerVisible && !showingReview; }
+            @Override public boolean canSwipePrevious() { return page.ordinal() > 0; }
+            @Override public boolean canSwipeNext() { return page.ordinal() < Page.values().length - 1; }
+            @Override public void onSwipeProgress(float progress) { applyDockSwipeFeedback(progress); }
+            @Override public void onCommitSwipe(int direction, float velocityPxPerSec) {
+                Page[] pages = Page.values();
+                int targetIndex = page.ordinal() + direction;
+                if (targetIndex >= 0 && targetIndex < pages.length) {
+                    open(pages[targetIndex], direction, velocityPxPerSec, false);
+                }
+            }
+        });
+        shell.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        navDock = ui.column();
+        navDock.setPadding(ui.dp(16), ui.dp(6), ui.dp(16), ui.dp(10));
+        navDock.setBackgroundColor(PAPER);
+        navigation = ui.row();
+        navigation.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+        navigation.setBackground(ui.shape(BRAND_DARK, 28, 0));
+        navigation.setElevation(ui.dp(6));
+        navDock.addView(navigation, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        shell.addView(navDock, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (Build.VERSION.SDK_INT >= 33) backToHome = () -> open(Page.HOME);
+        pendingQuickAdd = getIntent() != null && getIntent().getBooleanExtra(EXTRA_QUICK_ADD, false);
+        if ((saved != null && saved.getBoolean("ledger_visible", false)) || pendingQuickAdd) {
+            showLedger(shell);
+        } else {
+            welcomeVisible = true;
+            welcomeRemaining = saved == null ? 3_000L : saved.getLong("welcome_remaining", 3_000L);
+            ScrollView welcome = SsmWelcome.create(this, ui, () -> showLedger(shell));
+            welcome.setOnApplyWindowInsetsListener(this::applyInsets);
+            setContentView(welcome);
+            setLightSystemBars(false);
+            welcome.requestApplyInsets();
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra(EXTRA_QUICK_ADD, false)) {
+            pendingQuickAdd = true;
+            if (ledgerVisible && canShowSensitive()) {
+                pendingQuickAdd = false;
+                showTransactionForm(null);
+            } else {
+                showLedger(ledgerShell);
+            }
+        }
+    }
+
+    private void showLedger(LinearLayout shell) {
+        if (!sessionUnlocked && getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("app_lock", false)) {
+            timer.removeCallbacks(enterLedger);
+            showLockScreen(shell);
+            return;
+        }
+        if (ledgerVisible) return;
+        timer.removeCallbacks(enterLedger);
+        welcomeVisible = false;
+        ledgerVisible = true;
+        setContentView(shell);
+        setLightSystemBars(true);
+        shell.requestApplyInsets();
+        renderPage();
+        updateBackCallback();
+        fileTools.onUnlocked();
+        if (pendingQuickAdd) {
+            pendingQuickAdd = false;
+            shell.post(() -> {
+                if (!isDestroyed() && canShowSensitive()) showTransactionForm(null);
+            });
+        }
+    }
+
+    private AlertDialog.Builder dialogBuilder() { return privateDialogs.builder(); }
+
+    private boolean canShowSensitive() {
+        return !getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("app_lock", false) || sessionUnlocked;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setLightSystemBars(boolean light) {
+        if (Build.VERSION.SDK_INT < 35) getWindow().setNavigationBarColor(light ? SURFACE : 0xff30206e);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (controller != null) controller.setSystemBarsAppearance(light ? mask : 0, mask);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(light
+                    ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private WindowInsets applyInsets(View view, WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
+            view.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, keyboard.bottom));
+            navDock.setVisibility(insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
+            return WindowInsets.CONSUMED;
+        }
+        view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+        return insets.consumeSystemWindowInsets();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        out.putBoolean("ledger_visible", ledgerVisible);
+        out.putLong("welcome_remaining", ledgerVisible ? 0 : Math.max(0,
+                welcomeRemaining - (welcomeStarted == 0 ? 0 : SystemClock.elapsedRealtime() - welcomeStarted)));
+        scrollPositions[page.ordinal()] = scroll.getScrollY();
+        out.putString("page", page.name());
+        out.putString("filter", filter.name());
+        out.putString("month", month.toString());
+        out.putString("query", query);
+        out.putInt("visibleRows", visibleRows);
+        out.putInt("analysisWeek", analysisWeek);
+        out.putInt("transactionWeek", transactionWeek);
+        out.putString("transactionCategory", transactionCategory);
+        out.putBoolean("consumptionOnly", consumptionOnly);
+        out.putIntArray("scroll", scrollPositions);
+        super.onSaveInstanceState(out);
     }
 
     @Override @SuppressLint("UnspecifiedRegisterReceiverFlag") protected void onStart() {
         super.onStart();
-        IntentFilter f = new IntentFilter(PaymentNotificationListener.ACTION_TRANSACTION_CHANGED);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(receiver, f);
+        IntentFilter intentFilter = new IntentFilter(PaymentNotificationListener.ACTION_TRANSACTION_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, intentFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(receiver, intentFilter);
     }
 
     @Override protected void onStop() {
         super.onStop();
         unregisterReceiver(receiver);
+        if (!isChangingConfigurations()) {
+            sessionUnlocked = false;
+            if (ledgerVisible && getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("app_lock", false)) {
+                ledgerShell.setVisibility(View.INVISIBLE);
+                privateDialogs.dismissAll();
+            }
+        }
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (!ledgerVisible && welcomeVisible) {
+            welcomeStarted = SystemClock.elapsedRealtime();
+            timer.postDelayed(enterLedger, welcomeRemaining);
+        }
+        if (ledgerVisible && !sessionUnlocked
+                && getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("app_lock", false)) {
+            showLockScreen(ledgerShell);
+        }
+        if (ledgerVisible && !getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("app_lock", false)) {
+            ledgerShell.setVisibility(View.VISIBLE);
+            applySecureWindow(false);
+            fileTools.onUnlocked();
+        }
         SyncCoordinator.schedule(this);
-        render();
+        refresh();
     }
 
-    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    @Override protected void onPause() {
+        if (!ledgerVisible && welcomeVisible && welcomeStarted != 0) {
+            welcomeRemaining = Math.max(0, welcomeRemaining - (SystemClock.elapsedRealtime() - welcomeStarted));
+            welcomeStarted = 0;
+        }
+        timer.removeCallbacks(enterLedger);
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        timer.removeCallbacks(enterLedger);
+        cancelPageSprings();
+        if (pager != null) pager.cancelMotion();
+        if (unlockSignal != null) unlockSignal.cancel();
+        privateDialogs.dismissAll();
+        fileTools.close();
+        io.shutdown();
+        super.onDestroy();
+    }
+
+    @Override @SuppressWarnings("deprecation")
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (fileTools != null) fileTools.onActivityResult(request, result, data);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQ_CALENDAR) {
             SyncCoordinator.schedule(this);
-            render();
+            refresh();
         }
     }
 
-    private void render() {
-        if (root == null) return;
-        root.removeAllViews();
+    // Android 13 and later use the registered predictive-back callback.
+    @Override @SuppressLint("GestureBackNavigation") @SuppressWarnings("deprecation") public void onBackPressed() {
+        if (page == Page.HOME) super.onBackPressed();
+        else open(Page.HOME);
+    }
 
-        LocalDate today = LocalDate.now();
-        long start = today.withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        long end = today.plusMonths(1).withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        long todayStart = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        long tomorrow = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-
-        long expense;
-        long income;
-        long todayExpense;
-        int monthCount;
-        int pending;
-        List<Transaction> recent;
-        try (TransactionDb db = new TransactionDb(this)) {
-            expense = db.sumByTypeBetween(Transaction.TYPE_EXPENSE, start, end);
-            income = db.sumByTypeBetween(Transaction.TYPE_INCOME, start, end);
-            todayExpense = db.sumByTypeBetween(Transaction.TYPE_EXPENSE, todayStart, tomorrow);
-            monthCount = db.countBetween(start, end);
-            pending = db.pendingSyncCount();
-            recent = db.getRecent(30);
+    private void updateBackCallback() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backToHome);
+            if (page != Page.HOME) {
+                getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, backToHome);
+            }
         }
+    }
 
-        TextView brand = text("씀", 30, TEXT, Typeface.BOLD);
-        root.addView(brand);
-        TextView month = text(new SimpleDateFormat("yyyy년 M월", Locale.KOREA).format(new Date()), 14, MUTED, Typeface.NORMAL);
-        margin(month, 2);
-        root.addView(month);
+    private void open(Page next) {
+        int direction = Integer.compare(next.ordinal(), page.ordinal());
+        open(next, direction, 0f, true);
+    }
 
-        LinearLayout hero = card();
-        hero.setBackground(round(MINT_SOFT, 22, 0, 0));
-        hero.addView(text("이번 달 지출", 14, MUTED, Typeface.BOLD));
-        TextView total = text(money(expense), 34, TEXT, Typeface.BOLD);
-        margin(total, 6);
-        hero.addView(total);
-        TextView flow = text("입금 +" + money(income) + "  ·  " + monthCount + "건", 13, GREEN, Typeface.BOLD);
-        margin(flow, 10);
-        hero.addView(flow);
-        addSection(hero, 22);
+    private void open(Page next, int direction, float velocityPxPerSec, boolean hapticTick) {
+        if (page == next) {
+            scroll.smoothScrollTo(0, 0);
+            return;
+        }
+        if (hapticTick) SsmHaptics.tick(navigation);
+        scrollPositions[page.ordinal()] = scroll.getScrollY();
+        InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(content.getWindowToken(), 0);
+        scroll.resetOverscroll();
+        page = next;
+        showingReview = false;
+        renderPage();
+        if (pager != null && direction != 0) pager.animatePageEntrance(direction, velocityPxPerSec);
+        updateBackCallback();
+    }
 
-        LinearLayout metrics = new LinearLayout(this);
-        metrics.setOrientation(LinearLayout.HORIZONTAL);
-        metrics.addView(metricCard("오늘 지출", money(todayExpense), RED), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mp.setMarginStart(dp(10));
-        metrics.addView(metricCard("동기화 대기", pending + "건", pending == 0 ? GREEN : RED), mp);
-        addSection(metrics, 10);
+    private void applyDockSwipeFeedback(float progress) {
+        if (navigation == null || navigation.getChildCount() != Page.values().length) return;
+        View active = navigation.getChildAt(page.ordinal());
+        if (active == null) return;
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            active.setTranslationX(0f);
+            return;
+        }
+        float step = active.getWidth() * 0.24f;
+        active.setTranslationX(-progress * step);
+    }
 
-        addSectionTitle("빠른 실행", 28);
-        LinearLayout actions = card();
-        actions.addView(primaryButton("+ 거래 직접 추가", v -> showManualDialog()));
-        Button retry = secondaryButton("외부 연동 다시 시도", v -> {
-            SyncCoordinator.schedule(this);
-            Toast.makeText(this, "동기화 작업을 예약했습니다.", Toast.LENGTH_SHORT).show();
-            render();
-        });
-        margin(retry, 8);
-        actions.addView(retry);
-        addSection(actions, 10);
+    private void cancelPageSprings() {
+        for (SpringAnimator animator : pageSprings) animator.cancel();
+        pageSprings.clear();
+    }
 
-        addSectionTitle("최근 거래", 28);
-        if (recent.isEmpty()) {
-            LinearLayout empty = card();
-            TextView e = text("아직 저장된 거래가 없습니다.\n알림 접근을 허용하면 결제·입금 알림을 자동으로 기록합니다.", 14, MUTED, Typeface.NORMAL);
-            e.setLineSpacing(0f, 1.25f);
-            empty.addView(e);
-            addSection(empty, 10);
+    private void refresh() {
+        snapshot = null;
+        if (!ledgerVisible) return;
+        if (page == Page.TRANSACTIONS && results != null && !showingReview) {
+            renderResults();
         } else {
-            for (Transaction tx : recent) addSection(transactionCard(tx), 10);
+            scrollPositions[page.ordinal()] = scroll.getScrollY();
+            renderPage();
+        }
+    }
+
+    private void renderPage() {
+        cancelPageSprings();
+        content.removeAllViews();
+        results = null;
+        content.addView(header());
+        int generation = ++renderGeneration;
+        if ((page == Page.HOME || page == Page.ANALYSIS) && (snapshot == null || !snapshot.month.equals(month))) {
+            renderNavigation();
+            ui.add(content, ui.text("소비 기록을 불러오고 있어요", 14, MUTED, false), 35);
+            YearMonth selectedMonth = month;
+            io.execute(() -> {
+                try {
+                    LedgerSnapshot loaded = LedgerSnapshot.load(this, selectedMonth);
+                    runOnUiThread(() -> {
+                        if (!isDestroyed() && generation == renderGeneration && selectedMonth.equals(month)) {
+                            snapshot = loaded;
+                            renderPage();
+                        }
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        if (!isDestroyed() && generation == renderGeneration) {
+                            ui.add(content, ui.button("기록 다시 불러오기", false, v -> renderPage()), 15);
+                        }
+                    });
+                }
+            });
+            return;
+        }
+        switch (page) {
+            case HOME -> renderHome();
+            case TRANSACTIONS -> { if (showingReview) renderReview(); else renderTransactions(); }
+            case ANALYSIS -> renderAnalysis();
+            case SETTINGS -> renderSettings();
+        }
+        renderNavigation();
+        int savedPosition = scrollPositions[page.ordinal()];
+        scroll.post(() -> scroll.scrollTo(0, savedPosition));
+    }
+
+    private LinearLayout header() {
+        LinearLayout row = ui.row();
+        row.setMinimumHeight(ui.dp(60));
+        LinearLayout title = ui.row();
+        if (page == Page.HOME) {
+            ImageView mark = new ImageView(this);
+            mark.setImageResource(R.drawable.ic_ssm_mark);
+            mark.setBackground(ui.shape(BRAND_DARK, 13, 0));
+            mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            title.addView(mark, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+            TextView brand = ui.heading("씀", 27);
+            LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(-2, -2);
+            brandParams.setMarginStart(ui.dp(10));
+            title.addView(brand, brandParams);
+        } else {
+            String label = switch (page) {
+                case TRANSACTIONS -> showingReview ? "확인함" : "거래 내역";
+                case ANALYSIS -> "소비 분석";
+                case SETTINGS -> "가계부 설정";
+                default -> page.label;
+            };
+            title.addView(ui.heading(label, 29));
+        }
+        ui.weight(row, title, 0);
+        if (page == Page.HOME) {
+            Button visibility = ui.button(isAmountHidden() ? "금액 보기" : "금액 숨김", false, v -> {
+                getSharedPreferences("visual_preferences", MODE_PRIVATE).edit()
+                        .putBoolean("hide_amounts", !isAmountHidden()).apply();
+                SsmWidgetHelper.updateAll(this);
+                renderPage();
+            });
+            visibility.setTextSize(11);
+            row.addView(visibility);
+        }
+        if (page == Page.TRANSACTIONS && !showingReview) {
+            row.addView(ui.button("+ 거래 추가", true, v -> showTransactionForm(null)));
+        }
+        return row;
+    }
+
+    private void renderNavigation() {
+        navigation.removeAllViews();
+        for (Page entry : Page.values()) {
+            boolean selected = page == entry;
+            LinearLayout item = ui.column();
+            item.setGravity(Gravity.CENTER);
+            item.setMinimumHeight(ui.dp(52));
+            item.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+            item.setBackground(ui.ripple(selected ? LIME : BRAND_DARK, 22, 0));
+            item.setSelected(selected);
+            item.setFocusable(true);
+            item.setContentDescription(entry.label);
+            item.setOnClickListener(v -> open(entry));
+            SsmHaptics.attachSpringPress(item, 0.94f);
+
+            item.addView(ui.icon(entry.icon, selected ? BRAND_DARK : 0xffa7a1bc),
+                    new LinearLayout.LayoutParams(ui.dp(21), ui.dp(21)));
+            TextView label = ui.text(entry.label, 11, selected ? BRAND_DARK : 0xffa7a1bc, selected);
+            label.setGravity(Gravity.CENTER);
+            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.topMargin = ui.dp(2);
+            item.addView(label, lp);
+            ui.weight(navigation, item, 0);
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private LinearLayout monthPicker() {
+        LinearLayout picker = ui.row();
+        picker.setBackground(ui.shape(SURFACE, 16, LINE));
+        Button previous = ui.button("‹", false, v -> selectMonth(month.minusMonths(1), -1));
+        Button next = ui.button("›", false, v -> selectMonth(month.plusMonths(1), 1));
+        previous.setTextSize(22);
+        next.setTextSize(22);
+        previous.setContentDescription("이전 달");
+        next.setContentDescription("다음 달");
+        previous.setBackground(ui.ripple(SURFACE, 16, 0));
+        next.setBackground(ui.ripple(SURFACE, 16, 0));
+        picker.addView(previous, new LinearLayout.LayoutParams(ui.dp(52), -2));
+        TextView label = ui.text(month.format(MONTH_FORMAT), 15, INK, true);
+        label.setGravity(Gravity.CENTER);
+        ui.weight(picker, label, 0);
+        picker.addView(next, new LinearLayout.LayoutParams(ui.dp(52), -2));
+
+        // Direct horizontal gesture on month bar switches months with iOS spring snap.
+        int slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        SpringAnimator labelSpring = new SpringAnimator(SpringPhysics.SNAPPY_SNAP, label::setTranslationX);
+        pageSprings.add(labelSpring);
+        final float[] startX = new float[1];
+        final boolean[] dragging = new boolean[1];
+        final android.view.VelocityTracker[] tracker = new android.view.VelocityTracker[1];
+        label.setOnTouchListener((v, event) -> {
+            if (tracker[0] == null) tracker[0] = android.view.VelocityTracker.obtain();
+            tracker[0].addMovement(event);
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN -> {
+                    startX[0] = event.getRawX();
+                    dragging[0] = false;
+                    labelSpring.interrupt();
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_MOVE -> {
+                    float dx = event.getRawX() - startX[0];
+                    if (!dragging[0] && Math.abs(dx) > slop) {
+                        dragging[0] = true;
+                        if (picker.getParent() != null) picker.getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    if (dragging[0]) {
+                        labelSpring.setImmediate(SpringPhysics.rubberBand(dx, ui.dp(72)));
+                        return true;
+                    }
+                    return false;
+                }
+                case android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    float vx = 0f;
+                    if (tracker[0] != null) {
+                        tracker[0].computeCurrentVelocity(1000, 4000f);
+                        vx = tracker[0].getXVelocity();
+                        tracker[0].recycle();
+                        tracker[0] = null;
+                    }
+                    if (dragging[0]) {
+                        dragging[0] = false;
+                        float dx = event.getRawX() - startX[0];
+                        boolean goPrev = event.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                                && (dx > ui.dp(38) || vx > 650f);
+                        boolean goNext = event.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                                && (dx < -ui.dp(38) || vx < -650f);
+                        if (goPrev) selectMonth(month.minusMonths(1), -1);
+                        else if (goNext) selectMonth(month.plusMonths(1), 1);
+                        else labelSpring.animateTo(0f, vx * 0.25f);
+                        return true;
+                    }
+                    return false;
+                }
+                default -> { return false; }
+            }
+        });
+        return picker;
+    }
+
+    private void selectMonth(YearMonth value, int direction) {
+        SsmHaptics.tick(pager);
+        month = value;
+        visibleRows = PAGE_SIZE;
+        analysisWeek = -1;
+        transactionWeek = -1;
+        Arrays.fill(scrollPositions, 0);
+        renderPage();
+        if (pager != null && direction != 0) pager.animatePageEntrance(direction, 0f);
+    }
+
+    private void renderHome() {
+        long expense = snapshot.expense;
+        long income = snapshot.income;
+        int count = snapshot.count;
+        List<Transaction> recent = snapshot.recent;
+        List<TransactionDb.CategoryTotal> categories = snapshot.categories;
+        ui.add(content, monthPicker(), 10);
+        ui.add(content, monthSummary(expense, income, count), 14);
+        renderHomeActions();
+        renderBudget(content, expense);
+        ui.add(content, leaderboard(categories, expense), 14);
+        LinearLayout section = ui.row();
+        ui.weight(section, ui.heading("최근 거래", 22), 0);
+        if (!recent.isEmpty()) {
+            Button all = ui.button("전체 보기", false, v -> {
+                query = "";
+                filter = Filter.ALL;
+                visibleRows = PAGE_SIZE;
+                transactionCategory = null;
+                consumptionOnly = false;
+                transactionWeek = -1;
+                scrollPositions[Page.TRANSACTIONS.ordinal()] = 0;
+                open(Page.TRANSACTIONS);
+            });
+            section.addView(all);
+        }
+        ui.add(content, section, 18);
+        addGroupedRows(content, recent, recent.size(), "이 달에 기록된 거래가 없어요");
+
+        if (!isNotificationAccessEnabled()) {
+            LinearLayout hint = ui.card(16);
+            hint.addView(ui.heading("결제 알림으로 자동 기록", 16));
+            ui.add(hint, ui.text("알림 접근을 연결하면 결제와 입금이 가계부에 저장됩니다.", 13, MUTED, false), 3);
+            ui.add(hint, ui.button("알림 접근 설정", false, v -> showNotificationAccessDisclosure()), 10);
+            ui.add(content, hint, 16);
+        }
+    }
+
+    private LinearLayout leaderboard(List<TransactionDb.CategoryTotal> categories, long expense) {
+        LinearLayout panel = ui.card(20);
+        LinearLayout title = ui.row();
+        LinearLayout titleGroup = ui.row();
+        titleGroup.addView(new SsmGraphics.BentoCharm(this, SsmGraphics.Charm.SPARK_CROWN, false),
+                new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
+        TextView heading = ui.heading("소비 리더보드", 19);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-2, -2);
+        hlp.setMarginStart(ui.dp(6));
+        titleGroup.addView(heading, hlp);
+        ui.weight(title, titleGroup, 0);
+        Button more = ui.button("전체 분석", false, v -> {
+            analysisWeek = -1;
+            scrollPositions[Page.ANALYSIS.ordinal()] = 0;
+            open(Page.ANALYSIS);
+        });
+        more.setTextSize(12);
+        more.setBackground(ui.ripple(MIST, 14, 0));
+        more.setMinHeight(ui.dp(38));
+        more.setMinimumHeight(ui.dp(38));
+        title.addView(more);
+        panel.addView(title);
+        if (categories.isEmpty()) {
+            LinearLayout emptyRow = ui.row();
+            emptyRow.addView(new SsmGraphics.SsmBuddy(this, SsmGraphics.Mood.SLEEP),
+                    new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+            ui.weight(emptyRow, ui.text("기록한 지출의 분류가 이곳에 보여요", 14, MUTED, false), 10);
+            ui.add(panel, emptyRow, 14);
+            return panel;
+        }
+        long positive = categories.stream().mapToLong(c -> Math.max(0L, c.amount())).sum();
+        LinearLayout visualization = ui.row();
+        FrameLayout ring = new FrameLayout(this);
+        LedgerCharts.Ring graphic = new LedgerCharts.Ring(this, categories,
+                i -> openCategory(categories.get(i).name(), -1));
+        ring.addView(graphic, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout center = ui.column();
+        center.setGravity(Gravity.CENTER);
+        TextView ringLabel = ui.text("지출 분류", 11, MUTED, false);
+        ringLabel.setGravity(Gravity.CENTER);
+        TextView ringCount = ui.text(categories.size() + "개", 22, INK, true);
+        ringCount.setGravity(Gravity.CENTER);
+        center.addView(ringLabel);
+        center.addView(ringCount);
+        ring.addView(center, new FrameLayout.LayoutParams(-1, -1));
+        visualization.addView(ring, new LinearLayout.LayoutParams(ui.dp(122), ui.dp(122)));
+
+        LinearLayout legend = ui.column();
+        for (int i = 0; i < Math.min(3, categories.size()); i++) {
+            var item = categories.get(i);
+            LinearLayout line = ui.row();
+            View dot = new View(this);
+            dot.setBackground(ui.shape(LedgerCharts.color(i), 99, 0));
+            line.addView(dot, new LinearLayout.LayoutParams(ui.dp(8), ui.dp(8)));
+            TextView name = ui.text(item.name(), 13, INK, true);
+            ui.weight(line, name, 8);
+            int percent = positive > 0 ? (int) Math.round(Math.max(0L, item.amount()) * 100d / positive) : 0;
+            String share = item.amount() < 0 ? "환불 초과" : percent + "%";
+            TextView badge = ui.text(isAmountHidden() ? "••" : share, 11, i == 0 ? BRAND_DARK : MUTED, true);
+            badge.setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3));
+            badge.setBackground(ui.shape(i == 0 ? LIME : MIST, 99, 0));
+            line.addView(badge);
+            ui.add(legend, line, i == 0 ? 0 : 10);
+        }
+        if (categories.size() > 3) {
+            ui.add(legend, ui.text("그 외 " + (categories.size() - 3) + "개 분류", 11, MUTED, false), 10);
+        }
+        ui.weight(visualization, legend, 18);
+        ui.add(panel, visualization, 16);
+        ui.add(panel, ui.text("환불 차감 후 · 상위 분류 순위", 11, MUTED, false), 10);
+
+        View sep = ui.divider();
+        ui.add(panel, sep, 12);
+
+        for (int i = 0; i < Math.min(3, categories.size()); i++) {
+            var category = categories.get(i);
+            LinearLayout row = ui.row();
+            row.setMinimumHeight(ui.dp(58));
+            row.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8));
+            row.setBackground(ui.ripple(SURFACE, 14, 0));
+            row.setOnClickListener(v -> openCategory(category.name(), -1));
+            row.setFocusable(true);
+
+            int rankBg = i == 0 ? BRAND_DARK : (i == 1 ? BRAND : SOFT);
+            int rankFg = i == 0 ? LIME : (i == 1 ? SURFACE : BRAND_DARK);
+            TextView rank = ui.text(String.valueOf(i + 1), 12, rankFg, true);
+            rank.setGravity(Gravity.CENTER);
+            rank.setBackground(ui.shape(rankBg, 10, 0));
+            row.addView(rank, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
+
+            LinearLayout mid = ui.column();
+            LinearLayout topLine = ui.row();
+            ui.weight(topLine, ui.text(category.name(), 14, INK, true), 0);
+            topLine.addView(ui.text(money(category.amount()), 14, INK, true));
+            mid.addView(topLine);
+
+            LinearLayout barTrack = ui.row();
+            barTrack.setBackground(ui.shape(MIST, 99, 0));
+            double ratio = positive > 0 ? Math.max(0.04d, Math.min(1d, category.amount() / (double) positive)) : 0.04d;
+            View barFill = new View(this);
+            barFill.setBackground(ui.shape(LedgerCharts.color(i), 99, 0));
+            barTrack.addView(barFill, new LinearLayout.LayoutParams(0, ui.dp(5), (float) ratio));
+            barTrack.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(5), (float) (1d - ratio)));
+            ui.add(mid, barTrack, 6);
+
+            ui.weight(row, mid, 12);
+            ui.add(panel, row, i == 0 ? 6 : 2);
+        }
+        return panel;
+    }
+
+    private void openCategory(String category, int week) {
+        consumptionOnly = true;
+        transactionCategory = category;
+        transactionWeek = week;
+        filter = Filter.EXPENSE;
+        query = "";
+        visibleRows = PAGE_SIZE;
+        scrollPositions[Page.TRANSACTIONS.ordinal()] = 0;
+        open(Page.TRANSACTIONS);
+    }
+
+    private LinearLayout monthSummary(long expense, long income, int count) {
+        LinearLayout hero = ui.column();
+        hero.setPadding(ui.dp(22), ui.dp(20), ui.dp(22), ui.dp(20));
+        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff161320, 0xff221b38, 0xff3b2968});
+        gradient.setCornerRadius(ui.dp(28));
+        hero.setBackground(gradient);
+
+        LinearLayout top = ui.row();
+        LinearLayout labelCol = ui.column();
+        labelCol.addView(ui.text("이번 달 순소비", 13, HERO_MUTED, true));
+        TextView total = ui.text(money(expense), 36, SURFACE, true);
+        total.setLetterSpacing(-0.045f);
+        ui.add(labelCol, total, 4);
+        ui.weight(top, labelCol, 0);
+
+        LinearLayout charmCol = ui.column();
+        charmCol.setGravity(Gravity.END);
+        TextView countText = ui.text(count + "건 기록", 11, BRAND_DARK, true);
+        countText.setSingleLine(true);
+        countText.setGravity(Gravity.CENTER);
+        countText.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
+        countText.setBackground(ui.shape(LIME, 99, 0));
+        charmCol.addView(countText, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams buddyLp = new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46));
+        buddyLp.topMargin = ui.dp(6);
+        charmCol.addView(new SsmGraphics.SsmBuddy(this, SsmGraphics.Mood.HERO), buddyLp);
+        top.addView(charmCol);
+        hero.addView(top);
+
+        ui.add(hero, ui.text("확정 지출 − 연결된 환불 · 기록 기준", 11, HERO_MUTED, false), 2);
+        long[] daily = dailyTotals();
+        LedgerCharts.Trend trend = new LedgerCharts.Trend(this, daily, LIME);
+        ui.add(hero, trend, 12);
+        trend.getLayoutParams().height = ui.dp(56);
+
+        LinearLayout bottom = ui.row();
+        LinearLayout incomeBox = ui.column();
+        incomeBox.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        incomeBox.setBackground(ui.shape(0x18ffffff, 16, 0));
+        incomeBox.addView(ui.text("입금", 11, HERO_MUTED, false));
+        ui.add(incomeBox, ui.text(money(income), 16, SURFACE, true), 3);
+        ui.weight(bottom, incomeBox, 0);
+
+        LinearLayout changeBox = ui.column();
+        changeBox.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        changeBox.setBackground(ui.shape(0x18ffffff, 16, 0));
+        changeBox.addView(ui.text("지난달 같은 기간", 11, HERO_MUTED, false));
+        long past = snapshot.previousExpense;
+        String comparison = past > 0 && !isAmountHidden()
+                ? String.format(Locale.KOREA, "%+.0f%%", (expense - past) * 100d / past) : "비교 기록 없음";
+        ui.add(changeBox, ui.text(comparison, 16, LIME, true), 3);
+        ui.weight(bottom, changeBox, 10);
+        ui.add(hero, bottom, 14);
+        return hero;
+    }
+
+    private long[] dailyTotals() { return snapshot.days; }
+
+    private void renderHomeActions() {
+        LinearLayout actions = ui.row();
+        int reviews = snapshot.reviewCount;
+        ui.weight(actions, bentoActionTile(
+                "+ 거래 추가", "수동으로 빠르게 기록",
+                BRAND_DARK, 0, SURFACE, HERO_MUTED,
+                SsmGraphics.Charm.COIN_PLUS, true, v -> showTransactionForm(null)), 0);
+        ui.weight(actions, bentoActionTile(
+                "확인함" + (reviews > 0 ? " · " + reviews : ""),
+                reviews > 0 ? "확인이 필요한 거래" : "중복·환불 정리",
+                SOFT, BRAND_TINT, BRAND_DARK, MUTED,
+                SsmGraphics.Charm.RECEIPT_CHECK, false, v -> showReview()), 10);
+        ui.add(content, actions, 12);
+    }
+
+    private FrameLayout bentoActionTile(String title, String subtitle, int fill, int stroke,
+                                        int titleColor, int subColor, SsmGraphics.Charm charm,
+                                        boolean darkSurface, View.OnClickListener action) {
+        FrameLayout tile = new FrameLayout(this);
+        tile.setMinimumHeight(ui.dp(92));
+        tile.setBackground(ui.ripple(fill, 24, stroke));
+        tile.setFocusable(true);
+        tile.setClickable(true);
+        tile.setContentDescription(title);
+        tile.setOnClickListener(action);
+        SsmHaptics.attachSpringPress(tile, 0.965f);
+
+        SsmGraphics.BentoCharm graphic = new SsmGraphics.BentoCharm(this, charm, darkSurface);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(ui.dp(46), ui.dp(46), Gravity.BOTTOM | Gravity.END);
+        glp.bottomMargin = ui.dp(8);
+        glp.setMarginEnd(ui.dp(10));
+        tile.addView(graphic, glp);
+
+        LinearLayout copy = ui.column();
+        copy.setPadding(ui.dp(16), ui.dp(15), ui.dp(16), ui.dp(14));
+        copy.addView(ui.text(title, 15, titleColor, true));
+        ui.add(copy, ui.text(subtitle, 11, subColor, false), 4);
+        tile.addView(copy, new FrameLayout.LayoutParams(-1, -2));
+        return tile;
+    }
+
+    private void showReview() {
+        if (page != Page.TRANSACTIONS) open(Page.TRANSACTIONS);
+        showingReview = true;
+        scrollPositions[Page.TRANSACTIONS.ordinal()] = 0;
+        renderPage();
+    }
+
+    private void renderBudget(LinearLayout parent, long expense) {
+        long budget = LedgerPreferences.readBudget(this, month.toString());
+        LinearLayout card = ui.bentoCard(LIME_SOFT, LIME_LINE, 18);
+        LinearLayout row = ui.row();
+        LinearLayout leftTitle = ui.row();
+        leftTitle.addView(new SsmGraphics.BentoCharm(this, SsmGraphics.Charm.PIGGY_JAR, false),
+                new LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)));
+        TextView title = ui.heading("이번 달 예산", 17);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.setMarginStart(ui.dp(8));
+        leftTitle.addView(title, tlp);
+        ui.weight(row, leftTitle, 0);
+        Button action = ui.button(budget > 0 ? "변경" : "설정", false, v -> showBudgetDialog());
+        action.setTextSize(12);
+        action.setMinHeight(ui.dp(40));
+        action.setMinimumHeight(ui.dp(40));
+        action.setBackground(ui.ripple(SURFACE, 14, LIME_LINE));
+        row.addView(action);
+        card.addView(row);
+        if (budget == 0) {
+            ui.add(card, ui.text("예산을 정하면 남은 금액과 하루 사용 가능액을 볼 수 있어요.", 13, MUTED, false), 8);
+        } else {
+            long left = budget - expense;
+            LinearLayout values = ui.row();
+            ui.weight(values, ui.text(left >= 0 ? "남은 예산" : "초과 금액", 13, MUTED, true), 0);
+            values.addView(ui.text(money(Math.abs(left)), 21, left >= 0 ? BRAND_DARK : DANGER, true));
+            ui.add(card, values, 10);
+            LinearLayout track = ui.row();
+            track.setBackground(ui.shape(0xffe2ebc4, 99, 0));
+            float used = (float) Math.max(0.02, Math.min(.999, (double) expense / budget));
+            View bar = new View(this);
+            bar.setBackground(ui.shape(left >= 0 ? BRAND_DARK : DANGER, 99, 0));
+            track.addView(bar, new LinearLayout.LayoutParams(0, ui.dp(8), used));
+            track.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(8), 1f - used));
+            ui.add(card, track, 10);
+            int remainingDays = month.equals(YearMonth.now())
+                    ? month.lengthOfMonth() - LocalDate.now().getDayOfMonth() + 1 : month.lengthOfMonth();
+            ui.add(card, ui.text("하루 사용 가능 " + money(Math.max(0, left) / remainingDays), 12, BRAND_DARK, true), 9);
+        }
+        ui.add(parent, card, 12);
+    }
+
+    private void showBudgetDialog() {
+        LinearLayout form = ui.column();
+        form.setPadding(ui.dp(22), 0, ui.dp(22), ui.dp(12));
+        EditText amount = input("월 예산 (원)", InputType.TYPE_CLASS_NUMBER);
+        long previous = LedgerPreferences.readBudget(this, month.toString());
+        if (previous > 0) amount.setText(String.valueOf(previous));
+        form.addView(amount);
+        AlertDialog dialog = dialogBuilder().setTitle(month.format(MONTH_FORMAT) + " 예산")
+                .setView(form).setPositiveButton("저장", null)
+                .setNeutralButton("예산 해제", (d, w) -> {
+                    LedgerPreferences.saveBudget(this, month.toString(), 0L);
+                    SsmWidgetHelper.updateAll(this);
+                    refresh();
+                }).setNegativeButton("취소", null).create();
+        dialog.setOnShowListener(d -> dialog.getButton(-1).setOnClickListener(v -> {
+            long value = parseAmount(amount.getText().toString());
+            if (value <= 0) { amount.setError("0원보다 큰 예산을 입력해 주세요"); return; }
+            LedgerPreferences.saveBudget(this, month.toString(), value);
+            SsmWidgetHelper.updateAll(this);
+            dialog.dismiss();
+            refresh();
+        }));
+        dialog.show();
+    }
+
+    private void renderTransactions() {
+        ui.add(content, monthPicker(), 12);
+        EditText search = input("가맹점, 분류, 결제수단 검색", InputType.TYPE_CLASS_TEXT);
+        search.setText(query);
+        search.setSingleLine(true);
+        search.setSelectAllOnFocus(false);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        ui.add(content, search, 12);
+        if (transactionCategory != null) {
+            LinearLayout selected = ui.row();
+            String label = transactionCategory + (transactionWeek >= 0 ? " · " + weekLabel(transactionWeek) : "");
+            ui.weight(selected, ui.text(label, 14, BRAND_DARK, true), 0);
+            selected.addView(ui.button("필터 지우기", false, v -> {
+                transactionCategory = null;
+                consumptionOnly = false;
+                transactionWeek = -1;
+                renderPage();
+            }));
+            ui.add(content, selected, 8);
         }
 
-        addSectionTitle("연동 상태", 30);
-        LinearLayout integrations = card();
-        boolean notificationReady = isNotificationAccessEnabled();
-        boolean calendarPermission = CalendarSync.hasPermission(this);
-        boolean googleReady = calendarPermission && CalendarSync.findBest(this, CalendarSync.TARGET_GOOGLE) != null;
-        boolean samsungReady = calendarPermission && (CalendarSync.findBest(this, CalendarSync.TARGET_SAMSUNG) != null || googleReady);
-        boolean notionReady = SecretStore.hasNotionToken(this);
-        integrations.addView(statusRow("결제·입금 알림", notificationReady ? "연결됨" : "설정 필요", notificationReady));
-        integrations.addView(statusRow("Google Calendar", googleReady ? "연결 가능" : (calendarPermission ? "계정 미감지" : "권한 필요"), googleReady));
-        integrations.addView(statusRow("Samsung Calendar", samsungReady ? "연결 가능" : (calendarPermission ? "계정 미감지" : "권한 필요"), samsungReady));
-        integrations.addView(statusRow("Notion 입출금 캘린더", notionReady ? "토큰 저장됨" : "토큰 필요", notionReady));
-
-        Button notificationButton = secondaryButton("알림 접근 설정", v -> showNotificationAccessDisclosure());
-        margin(notificationButton, 14);
-        integrations.addView(notificationButton);
-        Button calendarButton = secondaryButton("캘린더 권한 허용", v -> ensureCalendarPermission());
-        margin(calendarButton, 8);
-        integrations.addView(calendarButton);
-        Button notionButton = secondaryButton("Notion 토큰 설정", v -> showNotionTokenDialog());
-        margin(notionButton, 8);
-        integrations.addView(notionButton);
-        addSection(integrations, 10);
-
-        TextView privacy = text("거래 원본은 기기 로컬 DB에 우선 저장됩니다. 외부 연동 실패 항목은 로컬 큐에 남아 재시도되며, Notion 토큰은 Android Keystore로 암호화해 보관합니다.", 12, MUTED, Typeface.NORMAL);
-        privacy.setLineSpacing(0f, 1.25f);
-        margin(privacy, 24);
-        root.addView(privacy);
+        LinearLayout filters = ui.row();
+        addFilters(filters);
+        ui.add(content, filters, 8);
+        int reviewCount;
+        try (TransactionDb db = new TransactionDb(this)) { reviewCount = db.reviewCount(); }
+        if (reviewCount > 0) ui.add(content, ui.button("확인할 거래 " + reviewCount + "건", false,
+                v -> showReview()), 9);
+        results = ui.column();
+        ui.add(content, results, 12);
+        renderResults();
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                query = text.toString();
+                visibleRows = PAGE_SIZE;
+                renderResults();
+            }
+            @Override public void afterTextChanged(Editable editable) {}
+        });
     }
 
-    private LinearLayout transactionCard(Transaction tx) {
-        LinearLayout card = card();
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout info = new LinearLayout(this);
-        info.setOrientation(LinearLayout.VERTICAL);
-        info.addView(text(tx.merchant, 16, TEXT, Typeface.BOLD));
-        String when = new SimpleDateFormat("M월 d일 HH:mm", Locale.KOREA).format(new Date(tx.occurredAt));
-        TextView meta = text(when + " · " + tx.category + " · " + tx.paymentMethod, 12, MUTED, Typeface.NORMAL);
-        margin(meta, 4);
-        info.addView(meta);
-        top.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        top.addView(text((tx.isExpense() ? "-" : "+") + money(tx.amount), 16, tx.isExpense() ? RED : GREEN, Typeface.BOLD));
-        card.addView(top);
-
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        Button edit = miniButton("수정", v -> showEditDialog(tx));
-        Button del = miniButton("삭제", v -> confirmDelete(tx));
-        buttons.addView(edit, new LinearLayout.LayoutParams(0, dp(40), 1f));
-        LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(0, dp(40), 1f);
-        dp2.setMarginStart(dp(8));
-        buttons.addView(del, dp2);
-        margin(buttons, 10);
-        card.addView(buttons);
-        return card;
+    private void addFilters(LinearLayout bar) {
+        bar.removeAllViews();
+        boolean first = true;
+        for (Filter choice : Filter.values()) {
+            Button button = ui.button(choice.label, filter == choice, v -> {
+                filter = choice;
+                consumptionOnly = false;
+                visibleRows = PAGE_SIZE;
+                addFilters(bar);
+                renderResults();
+            });
+            button.setSelected(filter == choice);
+            ui.weight(bar, button, first ? 0 : 7);
+            first = false;
+        }
     }
 
-    private void showManualDialog() {
-        LinearLayout form = form();
-        Spinner type = spinner(new String[]{"지출","입금"}, 0);
+    private void renderResults() {
+        int generation = ++searchGeneration;
+        LinearLayout destination = results;
+        long start = transactionWeek < 0 ? monthStart() : weekStart(transactionWeek);
+        long end = transactionWeek < 0 ? monthEnd() : weekEnd(transactionWeek);
+        String selectedType = filter.type;
+        String search = query.strip();
+        String category = transactionCategory;
+        boolean consumption = consumptionOnly;
+        int limit = visibleRows;
+        io.execute(() -> {
+            List<Transaction> transactions;
+            try (TransactionDb db = new TransactionDb(this)) {
+                transactions = consumption
+                        ? db.getConsumptionTransactions(start, end, search, category, limit + 1)
+                        : db.getTransactions(start, end, selectedType, search, category, limit + 1);
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && generation == searchGeneration && results == destination) {
+                        destination.removeAllViews();
+                        ui.add(destination, ui.button("거래 다시 불러오기", false, v -> renderResults()), 10);
+                    }
+                });
+                return;
+            }
+            runOnUiThread(() -> {
+                if (isDestroyed() || generation != searchGeneration || results != destination || showingReview) return;
+                destination.removeAllViews();
+                addGroupedRows(destination, transactions, Math.min(limit, transactions.size()),
+                        search.isBlank() && selectedType == null && category == null
+                                ? "이 달에 기록된 거래가 없어요" : "검색 조건에 맞는 거래가 없어요");
+                if (transactions.size() > limit) {
+                    ui.add(destination, ui.button("거래 더 보기", false, v -> {
+                        visibleRows += PAGE_SIZE;
+                        renderResults();
+                    }), 12);
+                }
+            });
+        });
+    }
+
+    private void addGroupedRows(LinearLayout parent, List<Transaction> rows, int limit, String emptyMessage) {
+        if (rows.isEmpty()) {
+            LinearLayout empty = ui.card(18);
+            LinearLayout emptyRow = ui.row();
+            emptyRow.addView(new SsmGraphics.SsmBuddy(this, SsmGraphics.Mood.SLEEP),
+                    new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+            ui.weight(emptyRow, ui.text(emptyMessage, 14, MUTED, true), 12);
+            empty.addView(emptyRow);
+            ui.add(parent, empty, 6);
+            return;
+        }
+        LocalDate shown = null;
+        LinearLayout group = null;
+        for (int i = 0; i < limit; i++) {
+            Transaction tx = rows.get(i);
+            LocalDate date = Instant.ofEpochMilli(tx.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate();
+            if (!date.equals(shown)) {
+                shown = date;
+                TextView heading = ui.text(date.format(DAY_FORMAT), 12, MUTED, true);
+                heading.setAccessibilityHeading(true);
+                ui.add(parent, heading, i == 0 ? 7 : 14);
+                group = ui.card(0);
+                group.setClipToOutline(true);
+                ui.add(parent, group, 6);
+            } else {
+                group.addView(ui.divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
+            }
+            group.addView(transactionRow(tx));
+        }
+    }
+
+    private LinearLayout transactionRow(Transaction tx) {
+        LinearLayout row = ui.row();
+        row.setPadding(ui.dp(12), ui.dp(10), ui.dp(14), ui.dp(10));
+        row.setMinimumHeight(ui.dp(66));
+        row.setBackground(ui.ripple(SURFACE, 0, 0));
+        row.setFocusable(true);
+        row.setOnClickListener(v -> showTransactionDetails(tx));
+        String category = tx.category.isBlank() ? "기타" : tx.category;
+        String merchant = tx.merchant.isBlank() ? "거래" : tx.merchant;
+        row.addView(ui.categoryIcon(category), new LinearLayout.LayoutParams(ui.dp(43), ui.dp(43)));
+
+        LinearLayout names = ui.column();
+        TextView name = ui.text(merchant, 15, INK, true);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        names.addView(name);
+        TextView tag = ui.text(category + " · " + tx.paymentMethod, 12, MUTED, false);
+        tag.setMaxLines(2);
+        tag.setEllipsize(TextUtils.TruncateAt.END);
+        ui.add(names, tag, 1);
+        ui.weight(row, names, 10);
+
+        LinearLayout amounts = ui.column();
+        amounts.setGravity(Gravity.END);
+        TextView amount = ui.text(signedAmount(tx), 15, tx.isExpense() ? INK : BRAND_DARK, true);
+        amount.setGravity(Gravity.END);
+        amount.setMaxWidth(ui.dp(152));
+        amounts.addView(amount);
+        String time = ROW_TIME.format(Instant.ofEpochMilli(tx.occurredAt).atZone(ZoneId.systemDefault()));
+        TextView timestamp = ui.text(time, 11, MUTED, false);
+        timestamp.setGravity(Gravity.END);
+        ui.add(amounts, timestamp, 1);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMarginStart(ui.dp(8));
+        row.addView(amounts, params);
+        return row;
+    }
+
+    private void renderAnalysis() {
+        ui.add(content, monthPicker(), 12);
+        long[] amounts = snapshot.weeks;
+        if (analysisWeek >= amounts.length) analysisWeek = -1;
+        LinearLayout chart = ui.card(16);
+        LinearLayout breakdown = ui.card(16);
+        ui.add(content, chart, 12);
+        ui.add(content, breakdown, 12);
+        updateAnalysis(chart, breakdown, amounts, true);
+    }
+
+    private void updateAnalysis(LinearLayout chart, LinearLayout breakdown, long[] amounts, boolean animate) {
+        chart.removeAllViews();
+        breakdown.removeAllViews();
+
+        LinearLayout heading = ui.row();
+        ui.weight(heading, ui.heading("주간 지출", 20), 0);
+        Button reset = ui.button("월 전체", false, view -> {
+            analysisWeek = -1;
+            updateAnalysis(chart, breakdown, amounts, false);
+        });
+        reset.setSelected(analysisWeek < 0);
+        if (analysisWeek < 0) reset.setBackground(ui.ripple(BRAND_TINT, 14, 0));
+        heading.addView(reset);
+        chart.addView(heading);
+
+        long total = analysisWeek < 0 ? Arrays.stream(amounts).sum() : amounts[analysisWeek];
+        String label = analysisWeek < 0 ? "월간 지출" : weekLabel(analysisWeek) + " 지출";
+        ui.add(chart, ui.text(label, 14, MUTED, true), 7);
+        TextView spend = ui.text(money(total), 34, BRAND_DARK, true);
+        spend.setLetterSpacing(-0.035f);
+        spend.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        ui.add(chart, spend, 1);
+        addInteractiveChart(chart, amounts, animate, week -> {
+            analysisWeek = week;
+            updateAnalysis(chart, breakdown, amounts, false);
+        });
+
+        breakdown.addView(ui.heading("분류별 지출", 19));
+        ui.add(breakdown, ui.text("환불을 차감한 기록 기준", 12, MUTED, false), 4);
+        List<TransactionDb.CategoryTotal> categories = analysisWeek < 0
+                ? snapshot.categories : snapshot.weekCategories.get(analysisWeek);
+        if (categories.isEmpty()) {
+            ui.add(breakdown, ui.text("선택한 기간의 지출이 없어요", 14, MUTED, false), 8);
+        } else {
+            long positiveSum = categories.stream().mapToLong(c -> Math.max(0L, c.amount())).sum();
+            for (int i = 0; i < categories.size(); i++) {
+                addCategory(breakdown, categories.get(i), positiveSum, analysisWeek, i);
+            }
+        }
+    }
+
+    private void addInteractiveChart(LinearLayout panel, long[] amounts, boolean animate,
+                                     java.util.function.IntConsumer onSelect) {
+        long max = Math.max(1L, Arrays.stream(amounts).max().orElse(0L));
+        LinearLayout bars = ui.row();
+        bars.setGravity(Gravity.BOTTOM);
+        for (int i = 0; i < amounts.length; i++) {
+            int week = i;
+            int day = 1 + i * 7;
+            boolean selected = analysisWeek == i;
+            LinearLayout column = ui.column();
+            column.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            column.setMinimumHeight(ui.dp(132));
+            column.setPadding(0, ui.dp(5), 0, ui.dp(7));
+            column.setBackground(ui.ripple(selected ? SOFT : SURFACE, 12, 0));
+            column.setContentDescription(day + "일부터 " + lastDay(i) + "일까지 지출 " + money(amounts[i]));
+            column.setFocusable(true);
+            column.setSelected(selected);
+            column.setOnClickListener(view -> {
+                SsmHaptics.tick(view);
+                onSelect.accept(week);
+            });
+            SsmHaptics.attachSpringPress(column, 0.95f);
+            TextView value = ui.text(isAmountHidden() ? "••" : won.format(amounts[i]), 11, selected ? BRAND_DARK : MUTED, selected);
+            value.setGravity(Gravity.CENTER);
+            value.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            column.addView(value);
+
+            View bar = new View(this);
+            int color = selected ? BRAND
+                    : (analysisWeek < 0 && amounts[i] == max && max > 0) ? BRAND_DARK
+                    : amounts[i] == 0 ? LINE : 0xffcfc7f2;
+            bar.setBackground(ui.shape(color, 11, 0));
+            int height = 6 + (int) Math.round(72d * Math.max(0L, amounts[i]) / max);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ui.dp(28), ui.dp(height));
+            params.topMargin = ui.dp(4);
+            column.addView(bar, params);
+            if (animate && amounts[i] > 0 && ValueAnimator.areAnimatorsEnabled()) {
+                bar.setScaleY(0f);
+                bar.post(() -> {
+                    bar.setPivotY(bar.getHeight());
+                    SpringAnimator.runOnce(0f, 1f, 2.2f, SpringPhysics.BAR_SCALE,
+                            bar::setScaleY, pageSprings::add);
+                });
+            }
+
+            TextView dayLabel = ui.text(day + "일", 11, selected ? BRAND_DARK : MUTED, selected);
+            dayLabel.setGravity(Gravity.CENTER);
+            dayLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ui.add(column, dayLabel, 4);
+            ui.weight(bars, column, 0);
+        }
+        ui.add(panel, bars, 9);
+    }
+
+    private void addCategory(LinearLayout parent, TransactionDb.CategoryTotal category, long total, int week, int rank) {
+        LinearLayout item = ui.column();
+        item.setMinimumHeight(ui.dp(48));
+        item.setPadding(ui.dp(2), ui.dp(7), ui.dp(2), ui.dp(7));
+        item.setBackground(ui.ripple(SURFACE, 12, 0));
+        item.setFocusable(true);
+        item.setOnClickListener(v -> openCategory(category.name(), week));
+        LinearLayout line = ui.row();
+        ui.weight(line, ui.text(category.name() + " · " + category.count() + "건", 13, INK, true), 0);
+        line.addView(ui.text(money(category.amount()), 13, INK, true));
+        item.addView(line);
+
+        LinearLayout track = ui.row();
+        track.setBackground(ui.shape(MIST, 99, 0));
+        double denominator = total;
+        double fraction = denominator > 0 ? Math.max(0d, Math.min(1d, category.amount() / denominator)) : 0d;
+        View filled = new View(this);
+        filled.setBackground(ui.shape(LedgerCharts.color(rank), 99, 0));
+        track.addView(filled, new LinearLayout.LayoutParams(0, ui.dp(6), (float) fraction));
+        track.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(6), (float) (1d - fraction)));
+        int share = (int) Math.round(100d * fraction);
+        track.setContentDescription("기간 지출의 " + share + "%");
+        ui.add(item, track, 6);
+        ui.add(parent, item, 4);
+    }
+
+    private int lastDay(int week) { return Math.min((week + 1) * 7, month.lengthOfMonth()); }
+
+    private String weekLabel(int week) { return (week * 7 + 1) + "–" + lastDay(week) + "일"; }
+
+    private long weekStart(int week) { return millis(month.atDay(week * 7 + 1)); }
+
+    private long weekEnd(int week) { return millis(month.atDay(lastDay(week)).plusDays(1)); }
+
+    private void renderSettings() {
+        LinearLayout identity = ui.row();
+        identity.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(18));
+        GradientDrawable idGrad = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff161320, 0xff281f42, 0xff3f2c70});
+        idGrad.setCornerRadius(ui.dp(26));
+        identity.setBackground(idGrad);
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.ic_ssm_app);
+        identity.addView(mark, new LinearLayout.LayoutParams(ui.dp(54), ui.dp(54)));
+        LinearLayout copy = ui.column();
+        LinearLayout titleLine = ui.row();
+        titleLine.addView(ui.text("씀", 22, SURFACE, true));
+        TextView ver = ui.text("2.1", 11, BRAND_DARK, true);
+        ver.setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
+        ver.setBackground(ui.shape(LIME, 99, 0));
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2);
+        vlp.setMarginStart(ui.dp(8));
+        titleLine.addView(ver, vlp);
+        copy.addView(titleLine);
+        ui.add(copy, ui.text("내 소비를 이해하는 가계부", 12, HERO_MUTED, false), 4);
+        ui.weight(identity, copy, 14);
+        identity.addView(new SsmGraphics.SsmBuddy(this, SsmGraphics.Mood.HERO),
+                new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        ui.add(content, identity, 14);
+
+        LinearLayout capture = settingsGroup("자동 기록");
+        var state = PaymentNotificationListener.diagnostics(this);
+        boolean access = isNotificationAccessEnabled();
+        addSetting(capture, "알림 접근 설정", access ? state.connected() ? "수신 연결됨" : "연결 확인 필요" : "권한 필요",
+                this::showNotificationAccessDisclosure);
+        addSetting(capture, "기록할 앱 선택", "지원 출처 관리", this::showSourcePreferences);
+        addSetting(capture, "연결 진단", "최근 수신과 저장 상태", this::showDiagnostics);
+        addSetting(capture, "확인함", reviewLabel(), this::showReview);
+        ui.add(content, capture, 18);
+
+        LinearLayout data = settingsGroup("기록 관리");
+        addSetting(data, "월 예산 설정", month.format(MONTH_FORMAT), this::showBudgetDialog);
+        addSetting(data, "분류 관리", "내 분류 추가", this::showCategoryManager);
+        addSetting(data, "암호화 백업", "비밀번호로 보호한 복구 파일", fileTools::exportBackup);
+        addSetting(data, "백업 복원", "파일 검증 후 가져오기", fileTools::importBackup);
+        addSetting(data, "CSV 내보내기", "선택한 파일에 거래 저장", fileTools::exportCsv);
+        addSetting(data, "휴지통", "삭제한 거래 복원", this::showTrash);
+        ui.add(content, data, 18);
+
+        LinearLayout privacy = settingsGroup("개인정보와 보안");
+        addSetting(privacy, "금액 숨김", isAmountHidden() ? "사용 중" : "꺼짐", () -> {
+            getSharedPreferences("visual_preferences", MODE_PRIVATE).edit().putBoolean("hide_amounts", !isAmountHidden()).apply();
+            refresh();
+        });
+        addSetting(privacy, "앱 잠금", getSharedPreferences("visual_preferences", MODE_PRIVATE)
+                .getBoolean("app_lock", false) ? "사용 중" : "꺼짐", this::toggleAppLock);
+        addSetting(privacy, "데이터 처리 안내", "저장·공유·삭제", () -> info("데이터 처리 안내",
+                "거래와 인식 원본은 이 기기의 앱 저장소에 저장됩니다. 알림은 선택한 출처에서만 처리합니다.\n\n"
+                + "외부 연동을 켠 경우 정리된 거래 정보가 선택한 Calendar 또는 Notion으로 전송됩니다. "
+                + "연동을 해제하면 이후 전송이 중지됩니다. 백업과 CSV는 직접 선택한 파일에 저장됩니다.\n\n"
+                + "알림 원본은 다른 사람의 정보가 포함될 수 있으므로 공유 전에 확인해 주세요. "
+                + "검수 보고·문의 자료를 자동으로 외부에 보내지 않습니다."));
+        ui.add(content, privacy, 18);
+
+        LinearLayout links = settingsGroup("외부 연동");
+        long calendar = IntegrationSettings.calendarId(this);
+        addSetting(links, "캘린더 연결", calendar < 0 ? "연결 안 됨" : "선택한 캘린더", this::configureCalendar);
+        String notion = IntegrationSettings.notionDataSource(this);
+        addSetting(links, "Notion 연결", notion == null ? "연결 안 됨" : "연결 설정됨", this::showNotionTokenDialog);
+        addSetting(links, "동기화 상태", "성공·실패·대기 확인", this::showSyncStatus);
+        ui.add(content, links, 18);
+        ui.add(content, ui.text("상점·결제 앱의 알림 형식에 따라 확인이 필요할 수 있습니다.", 12, MUTED, false), 17);
+        Button licenses = ui.button("오픈소스 라이선스", false, v -> showLicenses());
+        ui.add(content, licenses, 10);
+    }
+
+    private LinearLayout settingsGroup(String title) {
+        LinearLayout group = ui.card(16);
+        group.addView(ui.heading(title, 17));
+        return group;
+    }
+
+    private void addSetting(LinearLayout group, String title, String subtitle, Runnable action) {
+        LinearLayout row = ui.row();
+        row.setPadding(ui.dp(1), ui.dp(10), ui.dp(1), ui.dp(10));
+        row.setMinimumHeight(ui.dp(60));
+        row.setFocusable(true);
+        row.setBackground(ui.ripple(SURFACE, 12, 0));
+        row.setOnClickListener(v -> action.run());
+        LinearLayout copy = ui.column();
+        copy.addView(ui.text(title, 14, INK, true));
+        ui.add(copy, ui.text(subtitle, 11, MUTED, false), 3);
+        ui.weight(row, copy, 0);
+        TextView arrow = ui.text("›", 22, MUTED, false);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(arrow);
+        ui.add(group, row, 5);
+    }
+
+    private String reviewLabel() {
+        try (TransactionDb db = new TransactionDb(this)) { return db.reviewCount() + "건 확인 필요"; }
+    }
+
+    private void info(String title, String message) {
+        dialogBuilder().setTitle(title).setMessage(message).setPositiveButton("확인", null).show();
+    }
+
+    private void showDiagnostics() {
+        var state = PaymentNotificationListener.diagnostics(this);
+        info("알림 연결 진단", "알림 접근 · " + (isNotificationAccessEnabled() ? "허용" : "권한 필요")
+                + "\n수신 서비스 · " + (state.connected() ? "연결됨" : "연결되지 않음")
+                + "\n최근 수신 · " + diagnosticTime(state.lastReceivedAt())
+                + "\n최근 저장 · " + diagnosticTime(state.lastSavedAt())
+                + "\n처리 결과 · " + state.lastResult()
+                + "\n\n수신이 오래됐다는 사실만으로 연결 장애를 뜻하지 않습니다. "
+                + "결제 앱 자체의 알림 설정과 절전 설정도 확인해 주세요.");
+    }
+
+    private String diagnosticTime(long value) { return value == 0 ? "아직 없음" : formatTime(value); }
+
+    private void showSourcePreferences() {
+        LinearLayout sources = ui.column();
+        sources.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(16));
+        for (var entry : PaymentNotificationListener.supportedSources().entrySet()) {
+            Switch toggle = new Switch(this);
+            toggle.setText(entry.getValue());
+            toggle.setTextColor(INK);
+            toggle.setMinimumHeight(ui.dp(52));
+            toggle.setChecked(PaymentNotificationListener.isSourceEnabled(this, entry.getKey()));
+            toggle.setOnCheckedChangeListener((v, checked) ->
+                    PaymentNotificationListener.setSourceEnabled(this, entry.getKey(), checked));
+            sources.addView(toggle);
+        }
+        dialogBuilder().setTitle("기록할 앱 선택")
+                .setMessage("활성화한 출처의 결제 알림만 처리합니다. 출처별 실제 지원 형식은 검증을 계속하고 있습니다.")
+                .setView(dialogScroll(sources)).setPositiveButton("완료", null).show();
+    }
+
+    private void configureCalendar() {
+        if (!CalendarSync.hasPermission(this)) {
+            ensureCalendarPermission();
+            return;
+        }
+        List<CalendarSync.CalendarItem> calendars = CalendarSync.listWritableCalendars(this);
+        if (calendars.isEmpty()) { info("캘린더 연결", "쓰기 가능한 캘린더가 없습니다. 기기에 계정을 추가한 뒤 다시 시도해 주세요."); return; }
+        String[] names = calendars.stream().map(c -> c.displayName + " · " + c.accountName).toArray(String[]::new);
+        dialogBuilder().setTitle("동기화할 캘린더").setItems(names, (d, index) -> {
+            var selected = calendars.get(index);
+            dialogBuilder().setTitle("동기화 범위")
+                    .setMessage(selected.displayName + "에 저장할 거래 범위를 선택해 주세요.")
+                    .setPositiveButton("새 거래부터", (a, b) -> {
+                        runOperation(() -> IntegrationSettings.setCalendar(this, selected.id, false), "캘린더를 연결했습니다");
+                    }).setNeutralButton("기존 거래 포함", (a, b) -> {
+                        runOperation(() -> IntegrationSettings.setCalendar(this, selected.id, true), "기존 거래의 동기화를 예약했습니다");
+                    }).setNegativeButton("취소", null).show();
+        }).setNeutralButton("연결 해제", (d, w) -> {
+            runOperation(() -> IntegrationSettings.disconnectCalendar(this), "캘린더 연결을 해제했습니다");
+        }).setNegativeButton("취소", null).show();
+    }
+
+    private void showSyncStatus() {
+        int pending;
+        pending = SyncCoordinator.pendingCount(this);
+        StringBuilder report = new StringBuilder("대기 항목 " + pending + "건");
+        for (String target : IntegrationSettings.targets(this)) {
+            var diagnostic = IntegrationSettings.diagnostics(this, target);
+            report.append("\n\n").append(target.equals(NotionSync.TARGET) ? "Notion" : "Calendar")
+                    .append("\n마지막 성공 · ").append(diagnosticTime(diagnostic.lastSuccessAt))
+                    .append("\n마지막 오류 · ").append(diagnostic.lastError == null ? "없음" : diagnostic.lastError);
+        }
+        dialogBuilder().setTitle("동기화 상태").setMessage(report.toString())
+                .setPositiveButton("다시 시도", (d, w) -> runOperation(() -> SyncCoordinator.retry(this), "동기화를 예약했습니다"))
+                .setNegativeButton("닫기", null).show();
+    }
+
+    private void showCategoryManager() {
+        LinearLayout fields = ui.column();
+        fields.setPadding(ui.dp(22), 0, ui.dp(22), ui.dp(12));
+        EditText category = input("새 분류 이름", InputType.TYPE_CLASS_TEXT);
+        fields.addView(category);
+        java.util.Set<String> custom = new java.util.HashSet<>(LedgerPreferences.customCategories(this));
+        ui.add(fields, ui.text(custom.isEmpty() ? "추가한 분류가 없습니다" : String.join(" · ", custom), 13, MUTED, false), 12);
+        AlertDialog dialog = dialogBuilder().setTitle("분류 관리").setView(fields)
+                .setPositiveButton("추가", null).setNegativeButton("취소", null).create();
+        dialog.setOnShowListener(d -> dialog.getButton(-1).setOnClickListener(v -> {
+            String name = category.getText().toString().strip();
+            if (name.isEmpty() || name.length() > 24) { category.setError("1–24자 이름을 입력해 주세요"); return; }
+            custom.add(name);
+            LedgerPreferences.saveCustomCategory(this, name);
+            dialog.dismiss();
+        }));
+        dialog.show();
+    }
+
+    private String[] categories() {
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>(Arrays.asList(CATEGORIES));
+        names.addAll(LedgerPreferences.customCategories(this));
+        return names.toArray(new String[0]);
+    }
+
+    private void showTrash() {
+        LinearLayout rows = ui.column();
+        rows.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(12));
+        List<Transaction> trash;
+        try (TransactionDb db = new TransactionDb(this)) { trash = db.getTrash(200); }
+        if (trash.isEmpty()) rows.addView(ui.text("휴지통이 비어 있습니다", 15, MUTED, false));
+        for (Transaction tx : trash) {
+            addSetting(rows, tx.merchant, money(tx.amount) + " · " + formatTime(tx.occurredAt), () ->
+                    dialogBuilder().setTitle("거래 복원").setMessage(tx.merchant + " 거래를 복원할까요?")
+                            .setPositiveButton("복원", (d, w) -> {
+                                runChange(() -> new TransactionRepository(this).restore(tx.transactionId), "거래를 복원했습니다");
+                            }).setNegativeButton("취소", null).show());
+        }
+        dialogBuilder().setTitle("휴지통 · 최근 200건").setView(dialogScroll(rows)).setPositiveButton("닫기", null).show();
+    }
+
+    private void toggleAppLock() {
+        boolean enabled = getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("app_lock", false);
+        if (!AppUnlock.available(this)) {
+            info("앱 잠금", "먼저 기기 설정에서 화면 잠금과 생체인증을 설정해 주세요.");
+            return;
+        }
+        authenticating = true;
+        unlockSignal = AppUnlock.request(this, () -> {
+            authenticating = false;
+            sessionUnlocked = true;
+            getSharedPreferences("visual_preferences", MODE_PRIVATE).edit().putBoolean("app_lock", !enabled).apply();
+            SsmWidgetHelper.updateAll(this);
+            applySecureWindow(!enabled);
+            ledgerShell.setVisibility(View.VISIBLE);
+            ledgerVisible = false;
+            showLedger(ledgerShell);
+        }, () -> authenticating = false);
+    }
+
+    private void showLockScreen(LinearLayout shell) {
+        timer.removeCallbacks(enterLedger);
+        welcomeVisible = false;
+        if (authenticating) return;
+        LinearLayout locked = ui.column();
+        locked.setGravity(Gravity.CENTER);
+        locked.setPadding(ui.dp(28), ui.dp(28), ui.dp(28), ui.dp(28));
+        locked.setBackgroundColor(PAPER);
+        TextView lockHeading = ui.heading("씀을 잠금 해제해 주세요", 23);
+        lockHeading.setGravity(Gravity.CENTER);
+        locked.addView(lockHeading);
+        ui.add(locked, ui.button("잠금 해제", true, v -> showLockScreen(shell)), 20);
+        locked.setOnApplyWindowInsetsListener(this::applyInsets);
+        setContentView(locked);
+        locked.requestApplyInsets();
+        applySecureWindow(true);
+        authenticating = true;
+        unlockSignal = AppUnlock.request(this, () -> {
+            authenticating = false;
+            sessionUnlocked = true;
+            ledgerVisible = false;
+            shell.setVisibility(View.VISIBLE);
+            showLedger(shell);
+        }, () -> authenticating = false);
+    }
+
+    private void applySecureWindow(boolean enabled) {
+        if (enabled) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    private void showLicenses() {
+        try (var stream = getAssets().open("material-icons-license.txt")) {
+            info("Material Icons · Apache 2.0", new java.io.BufferedReader(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8))
+                    .lines().collect(java.util.stream.Collectors.joining("\n")));
+        } catch (java.io.IOException error) { info("Material Icons", "Google Material Design Icons · Apache License 2.0"); }
+    }
+
+    private LinearLayout statusRow(String label, String state, boolean okay) {
+        LinearLayout row = ui.row();
+        row.setMinimumHeight(ui.dp(42));
+        ui.weight(row, ui.text(label, 13, INK, true), 0);
+        TextView badge = ui.text(state, 12, okay ? BRAND_DARK : MUTED, true);
+        badge.setPadding(ui.dp(9), ui.dp(4), ui.dp(9), ui.dp(4));
+        badge.setBackground(ui.shape(okay ? SOFT : PAPER, 10, 0));
+        row.addView(badge);
+        return row;
+    }
+
+    private void renderReview() {
+        LinearLayout intro = ui.card(18);
+        intro.addView(ui.heading("기록을 한 번 더 확인해 주세요", 18));
+        ui.add(intro, ui.text("중복 의심·이체·환불 등 확인이 필요한 거래입니다. 확정하기 전에는 소비 합계에 포함되지 않습니다.",
+                13, MUTED, false), 6);
+        ui.add(content, intro, 14);
+        List<Transaction> pending;
+        try (TransactionDb db = new TransactionDb(this)) { pending = db.getReview(visibleRows + 1); }
+        if (pending.isEmpty()) {
+            LinearLayout empty = ui.card(22);
+            empty.addView(ui.heading("모두 확인했어요", 20));
+            ui.add(empty, ui.text("새로운 확인 요청이 생기면 이곳에 표시됩니다.", 14, MUTED, false), 6);
+            ui.add(content, empty, 14);
+        }
+        for (Transaction tx : pending.subList(0, Math.min(visibleRows, pending.size()))) {
+            LinearLayout entry = ui.card(15);
+            entry.addView(transactionRow(tx));
+            ui.add(entry, ui.text(tx.reviewReason, 12, MUTED, false), 4);
+            LinearLayout actions = ui.row();
+            ui.weight(actions, ui.button("상세 확인", true, v -> showTransactionDetails(tx)), 0);
+            ui.weight(actions, ui.button("확정", false, v -> {
+                confirmTransaction(tx);
+            }), 8);
+            ui.add(entry, actions, 10);
+            ui.add(content, entry, 12);
+        }
+        if (pending.size() > visibleRows) ui.add(content, ui.button("더 보기", false, v -> {
+            visibleRows += PAGE_SIZE; renderPage();
+        }), 12);
+    }
+
+    private void showTransactionDetails(Transaction tx) {
+        LinearLayout detail = ui.column();
+        detail.setPadding(ui.dp(22), ui.dp(6), ui.dp(22), ui.dp(12));
+        detail.addView(ui.text(signedAmount(tx), 32, BRAND_DARK, true));
+        ui.add(detail, ui.heading(tx.merchant, 20), 5);
+        ui.add(detail, statusRow("거래 유형", kindLabel(tx.kind), true), 12);
+        ui.add(detail, statusRow("분류", tx.category, true), 0);
+        ui.add(detail, statusRow("결제수단", tx.paymentMethod, true), 0);
+        ui.add(detail, statusRow("거래 시간", formatTime(tx.occurredAt), true), 0);
+        ui.add(detail, statusRow("기록 상태", tx.status.equals(Transaction.STATUS_REVIEW) ? "확인 필요" : "확정", true), 0);
+        ui.add(detail, statusRow("통계", tx.excluded ? "제외" : "유형·상태 기준 반영", !tx.excluded), 0);
+        String source = PaymentNotificationListener.supportedSources().getOrDefault(tx.sourcePackage,
+                tx.manual ? "직접 입력" : tx.sourcePackage);
+        ui.add(detail, statusRow("알림 출처", source, true), 0);
+        if (!tx.reviewReason.isBlank() && tx.status.equals(Transaction.STATUS_REVIEW)) {
+            ui.add(detail, ui.text(tx.reviewReason, 13, MUTED, false), 8);
+            ui.add(detail, ui.button("이 거래 확정", true, v -> {
+                confirmTransaction(tx);
+            }), 10);
+        }
+        if (tx.kind.equals(Transaction.TYPE_REFUND)) {
+            ui.add(detail, ui.button(tx.originalTransactionId == null || tx.originalTransactionId.isBlank()
+                    ? "원결제 연결" : "원결제 다시 선택", false, v -> chooseOriginal(tx)), 8);
+        }
+        List<Transaction> duplicates;
+        int originals;
+        int history;
+        try (TransactionDb db = new TransactionDb(this)) {
+            duplicates = db.getDuplicateCandidates(tx.transactionId, 8);
+            originals = db.getNotificationEvents(tx.transactionId).size();
+            history = db.getEditHistory(tx.transactionId).size();
+        }
+        if (!duplicates.isEmpty()) ui.add(detail, ui.button("중복 후보 " + duplicates.size() + "건 확인", false,
+                v -> chooseDuplicate(tx, duplicates)), 8);
+        ui.add(detail, ui.button("통계에서 " + (tx.excluded ? "다시 포함" : "제외"), false, v -> {
+            runChange(() -> new TransactionRepository(this).setExcluded(tx.transactionId, !tx.excluded),
+                    "통계 설정을 변경했습니다");
+        }), 8);
+        ui.add(detail, ui.button("인식 원본 확인 · " + originals + "개 알림", false,
+                v -> showOriginalText(tx)), 8);
+        ui.add(detail, ui.button("변경 이력 · " + history + "건", false, v -> showHistory(tx)), 8);
+        dialogBuilder().setTitle("거래 상세").setView(dialogScroll(detail))
+                .setPositiveButton("수정", (dialog, which) -> showTransactionForm(tx))
+                .setNegativeButton("닫기", null)
+                .setNeutralButton("삭제", (dialog, which) -> confirmDelete(tx)).show();
+    }
+
+    private void chooseDuplicate(Transaction duplicate, List<Transaction> candidates) {
+        String[] names = candidates.stream().map(tx -> tx.merchant + " · " + money(tx.amount)
+                + " · " + formatTime(tx.occurredAt)).toArray(String[]::new);
+        dialogBuilder().setTitle("같은 결제를 선택해 주세요").setItems(names, (d, index) ->
+                dialogBuilder().setTitle("중복 거래 합치기")
+                        .setMessage("선택한 거래를 유지하고 이 거래의 알림 원본을 연결합니다. 합쳐진 거래는 휴지통에서 복원할 수 있습니다.")
+                        .setPositiveButton("합치기", (dialog, w) -> {
+                            runChange(() -> new TransactionRepository(this).mergeDuplicate(
+                                    duplicate.transactionId, candidates.get(index).transactionId), "하나의 거래로 합쳤습니다");
+                        }).setNegativeButton("취소", null).show()).setNegativeButton("취소", null).show();
+    }
+
+    private void chooseOriginal(Transaction refund) {
+        List<Transaction> candidates;
+        try (TransactionDb db = new TransactionDb(this)) {
+            candidates = db.getTransactions(Math.max(0, refund.occurredAt - 180L * 86_400_000L),
+                    refund.occurredAt + 1, Transaction.TYPE_EXPENSE, "", 200);
+        }
+        if (candidates.isEmpty()) { info("원결제 연결", "앞선 180일에 기록된 지출이 없습니다."); return; }
+        String[] names = candidates.stream().map(tx -> tx.merchant + " · " + money(tx.amount)
+                + " · " + formatTime(tx.occurredAt)).toArray(String[]::new);
+        dialogBuilder().setTitle("환불의 원결제 선택").setItems(names, (d, index) -> {
+            runChange(() -> new TransactionRepository(this).linkRefund(refund.transactionId, candidates.get(index).transactionId),
+                    "원결제를 연결했습니다");
+        }).setNegativeButton("취소", null).show();
+    }
+
+    private void showOriginalText(Transaction tx) {
+        StringBuilder message = new StringBuilder();
+        try (TransactionDb db = new TransactionDb(this)) {
+            for (var event : db.getNotificationEvents(tx.transactionId)) {
+                message.append(event.sourcePackage()).append(" · ").append(formatTime(event.receivedAt()))
+                        .append("\n").append(maskSensitive(event.rawText())).append("\n\n");
+            }
+        }
+        if (message.length() == 0) message.append(maskSensitive(tx.rawText));
+        info("인식 원본 · 민감정보 가림", message.toString());
+    }
+
+    private String maskSensitive(String value) {
+        return value.replaceAll("(?<![0-9])[0-9]{6,}(?![0-9])", "••••")
+                .replaceAll("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+", "•••@•••");
+    }
+
+    private void showHistory(Transaction tx) {
+        StringBuilder message = new StringBuilder();
+        try (TransactionDb db = new TransactionDb(this)) {
+            for (var item : db.getEditHistory(tx.transactionId)) {
+                message.append(formatTime(item.changedAt())).append(" · ").append(item.action()).append("\n");
+            }
+        }
+        info("변경 이력", message.length() == 0 ? "아직 변경된 내용이 없습니다." : message.toString());
+    }
+
+    private static String kindLabel(String kind) {
+        return switch (kind) {
+            case Transaction.TYPE_EXPENSE -> "지출";
+            case Transaction.TYPE_INCOME -> "입금";
+            case Transaction.TYPE_REFUND -> "환불";
+            case Transaction.TYPE_TRANSFER -> "이체·충전";
+            case Transaction.TYPE_REWARD -> "페이백·환급";
+            default -> "거래";
+        };
+    }
+
+    private void showTransactionForm(Transaction original) {
+        boolean editing = original != null;
+        LinearLayout form = ui.column();
+        form.setPadding(ui.dp(22), ui.dp(6), ui.dp(22), ui.dp(12));
+        Spinner type = spinner(new String[]{"지출", "입금", "환불", "이체·충전", "페이백·환급"},
+                editing ? kindLabel(original.kind) : "지출");
         EditText amount = input("금액", InputType.TYPE_CLASS_NUMBER);
-        EditText merchant = input("사용처 / 보낸 사람", InputType.TYPE_CLASS_TEXT);
-        Spinner category = spinner(CATEGORIES, 7);
-        Spinner method = spinner(METHODS, 4);
-        form.addView(type); form.addView(amount); form.addView(merchant); form.addView(category); form.addView(method);
+        EditText merchant = input("사용처 / 보낸 사람", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        Spinner category = spinner(categories(), editing ? original.category : "기타");
+        Spinner method = spinner(METHODS, editing ? original.paymentMethod : "기타");
+        long[] occurredAt = {editing ? original.occurredAt : System.currentTimeMillis()};
+        if (editing) {
+            amount.setText(String.valueOf(original.amount));
+            merchant.setText(original.merchant);
+        }
+        addField(form, "거래 유형", type);
+        addField(form, "금액 (원)", amount);
+        addField(form, "사용처 또는 보낸 사람", merchant);
+        addField(form, "분류", category);
+        addField(form, "결제수단", method);
+        Button time = ui.button(getString(R.string.transaction_time, formatTime(occurredAt[0])), false,
+                v -> pickTransactionTime(occurredAt, (Button) v));
+        ui.add(form, time, 13);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("거래 추가")
-                .setView(form)
+        AlertDialog dialog = dialogBuilder()
+                .setTitle(editing ? "거래 수정" : "거래 추가")
+                .setView(dialogScroll(form))
                 .setPositiveButton("저장", null)
                 .setNegativeButton("취소", null)
                 .create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             long value = parseAmount(amount.getText().toString());
-            String name = merchant.getText().toString().trim();
-            if (value <= 0 || name.isEmpty()) {
-                Toast.makeText(this, "금액과 사용처를 확인해주세요.", Toast.LENGTH_LONG).show();
+            String name = merchant.getText().toString().strip();
+            if (value <= 0) {
+                amount.setError("0원보다 큰 금액을 입력해 주세요");
+                amount.requestFocus();
                 return;
             }
-            new TransactionRepository(this).createManual(
-                    value,
-                    type.getSelectedItemPosition() == 0 ? Transaction.TYPE_EXPENSE : Transaction.TYPE_INCOME,
-                    name,
-                    (String) category.getSelectedItem(),
-                    (String) method.getSelectedItem());
-            dialog.dismiss();
-            render();
+            if (name.isEmpty()) {
+                merchant.setError("사용처 또는 보낸 사람을 입력해 주세요");
+                merchant.requestFocus();
+                return;
+            }
+            String direction = new String[]{Transaction.TYPE_EXPENSE, Transaction.TYPE_INCOME, Transaction.TYPE_REFUND,
+                    Transaction.TYPE_TRANSFER, Transaction.TYPE_REWARD}[type.getSelectedItemPosition()];
+            String selectedCategory = category.getSelectedItem().toString();
+            String selectedMethod = method.getSelectedItem().toString();
+            long pickedTime = occurredAt[0];
+            dialog.setCancelable(false);
+            dialog.getButton(-2).setEnabled(false);
+            dialog.getButton(-1).setEnabled(false);
+            io.execute(() -> {
+                try {
+                    TransactionRepository repository = new TransactionRepository(this);
+                    if (editing) {
+                        if (!repository.correct(original.transactionId, value, direction, name,
+                                selectedCategory, selectedMethod, pickedTime)) {
+                            throw new IllegalStateException("금액과 연결된 환불을 다시 확인해 주세요.");
+                        }
+                    } else {
+                        repository.createManual(value, direction, name, selectedCategory, selectedMethod, pickedTime);
+                    }
+                    runOnUiThread(() -> {
+                        if (isDestroyed()) return;
+                        if (!editing) {
+                            month = YearMonth.from(Instant.ofEpochMilli(pickedTime).atZone(ZoneId.systemDefault()));
+                            analysisWeek = -1;
+                            transactionWeek = -1;
+                            query = "";
+                            filter = Filter.ALL;
+                            transactionCategory = null;
+                consumptionOnly = false;
+                            visibleRows = PAGE_SIZE;
+                            results = null;
+                        }
+                        dialog.dismiss();
+                        refresh();
+                        if (canShowSensitive()) Toast.makeText(this, editing ? "수정했습니다" : "거래를 저장했습니다", Toast.LENGTH_SHORT).show();
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        if (isDestroyed() || !canShowSensitive()) return;
+                        dialog.setCancelable(true);
+                        dialog.getButton(-2).setEnabled(true);
+                        dialog.getButton(-1).setEnabled(true);
+                        amount.setError(error.getMessage() == null ? "거래를 저장하지 못했습니다" : error.getMessage());
+                    });
+                }
+            });
         }));
         dialog.show();
     }
 
-    private void showEditDialog(Transaction tx) {
-        LinearLayout form = form();
-        Spinner type = spinner(new String[]{"지출","입금"}, tx.isExpense() ? 0 : 1);
-        EditText amount = input("금액", InputType.TYPE_CLASS_NUMBER);
-        amount.setText(String.valueOf(tx.amount));
-        EditText merchant = input("사용처 / 보낸 사람", InputType.TYPE_CLASS_TEXT);
-        merchant.setText(tx.merchant);
-        Spinner category = spinner(CATEGORIES, indexOf(CATEGORIES, tx.category));
-        Spinner method = spinner(METHODS, indexOf(METHODS, tx.paymentMethod));
-        final long[] occurredAt = {tx.occurredAt};
-        Button time = secondaryButton(formatEditTimeLabel(tx.occurredAt),
-                v -> pickTransactionTime(occurredAt, timeButton(v)));
+    private void addField(LinearLayout parent, String label, View input) {
+        TextView name = ui.text(label, 12, MUTED, true);
+        input.setId(View.generateViewId());
+        name.setLabelFor(input.getId());
+        ui.add(parent, name, 8);
+        ui.add(parent, input, 3);
+    }
 
-        form.addView(type);
-        form.addView(amount);
-        form.addView(merchant);
-        form.addView(category);
-        form.addView(method);
-        margin(time, 10);
-        form.addView(time);
+    private ScrollView dialogScroll(LinearLayout inner) {
+        ScrollView formScroll = new ScrollView(this);
+        formScroll.addView(inner);
+        formScroll.setVerticalScrollBarEnabled(false);
+        return formScroll;
+    }
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("거래 수정")
-                .setMessage("금액·유형·시간을 포함해 수정합니다. 카테고리 보정은 원래 인식된 가맹점과 수정된 가맹점 모두에 학습됩니다.")
-                .setView(form)
-                .setPositiveButton("저장", null)
-                .setNegativeButton("취소", null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            long value = parseAmount(amount.getText().toString());
-            String name = merchant.getText().toString().trim();
-            if (value <= 0 || name.isEmpty()) {
-                Toast.makeText(this, "금액과 사용처를 확인해주세요.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            boolean updated = new TransactionRepository(this).correct(
-                    tx.transactionId,
-                    value,
-                    type.getSelectedItemPosition() == 0 ? Transaction.TYPE_EXPENSE : Transaction.TYPE_INCOME,
-                    name,
-                    (String) category.getSelectedItem(),
-                    (String) method.getSelectedItem(),
-                    occurredAt[0]);
-            if (!updated) {
-                Toast.makeText(this, "거래 수정에 실패했습니다.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            dialog.dismiss();
-            render();
-        }));
-        dialog.show();
+    private EditText input(String hint, int type) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setHintTextColor(MUTED);
+        field.setTextColor(INK);
+        field.setTextSize(16);
+        field.setInputType(type);
+        field.setSingleLine(true);
+        field.setMinimumHeight(ui.dp(50));
+        field.setPadding(ui.dp(13), ui.dp(8), ui.dp(13), ui.dp(8));
+        field.setBackground(ui.shape(SURFACE, 12, LINE));
+        field.setOnFocusChangeListener((v, focused) ->
+                v.setBackground(ui.shape(SURFACE, 12, focused ? BRAND_DARK : LINE)));
+        return field;
+    }
+
+    private Spinner spinner(String[] options, String selected) {
+        List<String> existing = Arrays.asList(options);
+        if (!existing.contains(selected)) {
+            options = Arrays.copyOf(options, options.length + 1);
+            options[options.length - 1] = selected;
+        }
+        Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, options);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        spinner.setSelection(Arrays.asList(options).indexOf(selected));
+        spinner.setMinimumHeight(ui.dp(48));
+        spinner.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+        spinner.setBackgroundTintList(ColorStateList.valueOf(BRAND_DARK));
+        return spinner;
+    }
+
+    private void pickTransactionTime(long[] time, Button target) {
+        var selected = Instant.ofEpochMilli(time[0]).atZone(ZoneId.systemDefault());
+        privateDialogs.track(new DatePickerDialog(this, (dateView, year, monthOfYear, day) -> {
+            LocalDate date = LocalDate.of(year, monthOfYear + 1, day);
+            privateDialogs.track(new TimePickerDialog(this, (timeView, hour, minute) -> {
+                time[0] = date.atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+                target.setText(getString(R.string.transaction_time, formatTime(time[0])));
+            }, selected.getHour(), selected.getMinute(), true)).show();
+        }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth())).show();
     }
 
     private void confirmDelete(Transaction tx) {
-        new AlertDialog.Builder(this)
-                .setTitle("거래 삭제")
-                .setMessage("거래를 삭제합니다. 외부 Calendar·Notion 항목도 연결 가능한 시점에 자동 정리됩니다.")
-                .setPositiveButton("삭제", (d,w) -> {
-                    new TransactionRepository(this).delete(tx.transactionId);
-                    render();
-                })
-                .setNegativeButton("취소", null)
-                .show();
+        LinearLayout fields = ui.column();
+        fields.setPadding(ui.dp(22), 0, ui.dp(22), ui.dp(10));
+        android.widget.CheckBox remote = new android.widget.CheckBox(this);
+        remote.setText("연결된 외부 항목도 삭제");
+        remote.setTextColor(INK);
+        fields.addView(remote);
+        dialogBuilder().setTitle("거래를 휴지통으로 이동")
+                .setMessage(tx.merchant + " 거래를 이동할까요? 휴지통에서 복원할 수 있습니다.")
+                .setView(fields).setPositiveButton("이동", (dialog, which) -> {
+                    boolean deleteRemotely = remote.isChecked();
+                    runChange(() -> new TransactionRepository(this).delete(tx.transactionId, deleteRemotely), "휴지통으로 이동했습니다");
+                }).setNegativeButton("취소", null).show();
     }
 
     private void showNotificationAccessDisclosure() {
-        new AlertDialog.Builder(this)
-                .setTitle("알림 접근이 필요한 이유")
-                .setMessage("씀은 카드·은행의 결제/입금 알림에서 금액과 가맹점만 추출해 로컬 가계부에 저장합니다. 일반 알림을 외부 서버로 전송하지 않으며, Notion 연동을 직접 설정한 경우에만 해당 거래 정보가 사용자의 Notion으로 전송됩니다.")
-                .setPositiveButton("설정으로 이동", (d, w) -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)))
+        dialogBuilder()
+                .setTitle("알림 접근")
+                .setMessage("씀은 결제·입금 알림에서 금액과 가맹점 등을 읽어 이 기기의 가계부에 저장합니다. 외부 연동을 직접 설정한 경우에는 연결한 서비스에 거래가 동기화됩니다.")
+                .setPositiveButton("설정으로 이동", (dialog, which) ->
+                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)))
                 .setNegativeButton("취소", null)
                 .show();
     }
 
     private void showNotionTokenDialog() {
+        LinearLayout fields = ui.column();
+        fields.setPadding(ui.dp(22), 0, ui.dp(22), ui.dp(10));
         EditText token = input("Integration token", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        new AlertDialog.Builder(this)
-                .setTitle("Notion 토큰 설정")
-                .setMessage("기존 입출금 캘린더 데이터소스를 Integration에 연결한 뒤 토큰을 입력하세요.")
-                .setView(token)
-                .setPositiveButton("저장", (d,w) -> {
-                    try {
-                        SecretStore.saveNotionToken(this, token.getText().toString());
-                        SyncCoordinator.schedule(this);
-                        render();
-                    } catch (Exception e) {
-                        Toast.makeText(this, "토큰 저장 실패", Toast.LENGTH_LONG).show();
-                    }
-                })
-                .setNegativeButton("취소", null)
-                .show();
+        EditText dataSource = input("데이터소스 ID", InputType.TYPE_CLASS_TEXT);
+        String existing = IntegrationSettings.notionDataSource(this);
+        if (existing != null) dataSource.setText(existing);
+        addField(fields, "인증 토큰", token);
+        addField(fields, "내 데이터소스", dataSource);
+        android.widget.CheckBox history = new android.widget.CheckBox(this);
+        history.setText("기존 확정 거래도 동기화");
+        fields.addView(history);
+        AlertDialog dialog = dialogBuilder().setTitle("Notion 연결")
+                .setMessage("데이터소스를 Integration에 공유한 뒤 연결해 주세요. 제목·금액·결제일·카테고리·결제수단·transaction_id 속성을 검사합니다.")
+                .setView(dialogScroll(fields)).setPositiveButton("연결 확인", null)
+                .setNeutralButton("연결 해제", (d, w) -> runOperation(() -> IntegrationSettings.disconnectNotion(this), "Notion 연결을 해제했습니다"))
+                .setNegativeButton("취소", null).create();
+        dialog.setOnShowListener(d -> dialog.getButton(-1).setOnClickListener(v -> {
+            String secret = token.getText().toString().strip();
+            String id = dataSource.getText().toString().strip();
+            if (secret.isBlank() || id.isBlank()) { dataSource.setError("토큰과 데이터소스 ID를 입력해 주세요"); return; }
+            boolean includeHistory = history.isChecked();
+            dialog.getButton(-1).setEnabled(false);
+            io.execute(() -> {
+                try {
+                    NotionSync.validateConnection(secret, id);
+                    IntegrationSettings.setNotion(this, secret, id, includeHistory);
+                    runOnUiThread(() -> {
+                        if (isDestroyed()) return;
+                        token.getText().clear();
+                        dialog.dismiss();
+                        refresh();
+                        Toast.makeText(this, "Notion 연결을 확인했습니다", Toast.LENGTH_SHORT).show();
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        if (isDestroyed()) return;
+                        dialog.getButton(-1).setEnabled(true);
+                        dataSource.setError(error.getMessage() == null ? "연결할 수 없습니다" : error.getMessage());
+                    });
+                }
+            });
+        }));
+        dialog.show();
+    }
+
+    private interface Operation { void run() throws Exception; }
+
+    private void runOperation(Operation operation, String success) {
+        io.execute(() -> {
+            try {
+                operation.run();
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    refresh();
+                    if (canShowSensitive()) Toast.makeText(this, success, Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && canShowSensitive()) info("처리할 수 없습니다", error.getMessage() == null ? "잠시 후 다시 시도해 주세요." : error.getMessage());
+                });
+            }
+        });
+    }
+
+    private void runChange(java.util.function.BooleanSupplier mutation, String success) {
+        runOperation(() -> {
+            if (!mutation.getAsBoolean()) throw new IllegalStateException("거래 상태가 바뀌었거나 조건을 충족하지 않습니다. 다시 확인해 주세요.");
+        }, success);
+    }
+
+    private void confirmTransaction(Transaction tx) {
+        if (tx.kind.equals(Transaction.TYPE_REFUND) && (tx.originalTransactionId == null || tx.originalTransactionId.isBlank())) {
+            chooseOriginal(tx);
+        } else {
+            runChange(() -> new TransactionRepository(this).confirm(tx.transactionId), "거래를 확정했습니다");
+        }
     }
 
     private void ensureCalendarPermission() {
         if (CalendarSync.hasPermission(this)) {
             SyncCoordinator.schedule(this);
-            Toast.makeText(this, "캘린더 권한이 이미 허용되어 있습니다.", Toast.LENGTH_SHORT).show();
-            return;
+            Toast.makeText(this, "캘린더 접근이 허용되어 있습니다.", Toast.LENGTH_SHORT).show();
+        } else {
+            requestPermissions(new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR}, REQ_CALENDAR);
         }
-        requestPermissions(new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR}, REQ_CALENDAR);
     }
 
     private boolean isNotificationAccessEnabled() {
         String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-        return enabled != null && enabled.contains(getPackageName());
+        if (enabled == null) return false;
+        ComponentName component = new ComponentName(this, PaymentNotificationListener.class);
+        return Arrays.stream(enabled.split(":")).map(ComponentName::unflattenFromString).anyMatch(component::equals);
     }
 
-    private LinearLayout card() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(18), dp(18), dp(18), dp(18));
-        c.setBackground(round(CARD, 20, 1, BORDER));
-        return c;
+    private long monthStart() { return millis(month.atDay(1)); }
+    private long monthEnd() { return millis(month.plusMonths(1).atDay(1)); }
+    private static long millis(LocalDate date) { return date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(); }
+    private boolean isAmountHidden() { return getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("hide_amounts", false); }
+    private String money(long amount) { return isAmountHidden() ? "•••• 원" : won.format(amount) + "원"; }
+    private String signedAmount(Transaction tx) {
+        if (tx.kind.equals(Transaction.TYPE_TRANSFER)) return money(tx.amount);
+        return (tx.isExpense() ? "−" : "+") + money(tx.amount);
     }
-
-    private LinearLayout metricCard(String label, String value, int valueColor) {
-        LinearLayout c = card();
-        c.addView(text(label, 12, MUTED, Typeface.BOLD));
-        TextView v = text(value, 18, valueColor, Typeface.BOLD);
-        margin(v, 6);
-        c.addView(v);
-        return c;
-    }
-
-    private LinearLayout statusRow(String label, String value, boolean ok) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(8), 0, dp(8));
-        row.addView(text(label, 14, TEXT, Typeface.BOLD), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(text(value, 13, ok ? GREEN : RED, Typeface.BOLD));
-        return row;
-    }
-
-    private Button primaryButton(String label, View.OnClickListener listener) {
-        Button b = buttonBase(label);
-        b.setTextColor(Color.WHITE);
-        b.setBackground(round(MINT, 14, 0, 0));
-        b.setOnClickListener(listener);
-        return b;
-    }
-
-    private Button secondaryButton(String label, View.OnClickListener listener) {
-        Button b = buttonBase(label);
-        b.setTextColor(TEXT);
-        b.setBackground(round(Color.rgb(250, 251, 251), 14, 1, BORDER));
-        b.setOnClickListener(listener);
-        return b;
-    }
-
-    private Button miniButton(String label, View.OnClickListener listener) {
-        Button b = buttonBase(label);
-        b.setTextSize(12);
-        b.setTextColor(TEXT);
-        b.setBackground(round(Color.rgb(249, 250, 250), 12, 1, BORDER));
-        b.setOnClickListener(listener);
-        return b;
-    }
-
-    private Button buttonBase(String label) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextSize(14);
-        b.setAllCaps(false);
-        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        b.setMinHeight(dp(50));
-        b.setPadding(dp(14), 0, dp(14), 0);
-        return b;
-    }
-
-    private GradientDrawable round(int color, int radiusDp, int strokeDp, int strokeColor) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(radiusDp));
-        if (strokeDp > 0) g.setStroke(dp(strokeDp), strokeColor);
-        return g;
-    }
-
-    private TextView text(String value, int size, int color, int style) {
-        TextView v = new TextView(this);
-        v.setText(value);
-        v.setTextSize(size);
-        v.setTextColor(color);
-        v.setTypeface(Typeface.DEFAULT, style);
-        return v;
-    }
-
-    private void addSectionTitle(String title, int topDp) {
-        TextView v = text(title, 18, TEXT, Typeface.BOLD);
-        margin(v, topDp);
-        root.addView(v);
-    }
-
-    private void addSection(View child, int topDp) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.topMargin = dp(topDp);
-        root.addView(child, p);
-    }
-
-    private void margin(View view, int topDp) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.topMargin = dp(topDp);
-        view.setLayoutParams(p);
-    }
-
-    private LinearLayout form() {
-        LinearLayout f = new LinearLayout(this);
-        f.setOrientation(LinearLayout.VERTICAL);
-        f.setPadding(dp(20), dp(2), dp(20), 0);
-        return f;
-    }
-
-    private EditText input(String hint, int type) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setTextSize(16);
-        e.setInputType(type);
-        return e;
-    }
-
-    private Spinner spinner(String[] values, int selected) {
-        Spinner s = new Spinner(this);
-        s.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, values));
-        s.setSelection(Math.max(0, Math.min(selected, values.length - 1)));
-        return s;
-    }
-
-    private int indexOf(String[] values, String target) {
-        for (int i = 0; i < values.length; i++) if (values[i].equals(target)) return i;
-        return values.length - 1;
-    }
-
-    private Button timeButton(View view) {
-        return (Button) view;
-    }
-
-    private void pickTransactionTime(long[] holder, Button target) {
-        Calendar current = Calendar.getInstance();
-        current.setTimeInMillis(holder[0]);
-        new DatePickerDialog(this, (dateView, year, month, day) -> {
-            Calendar picked = Calendar.getInstance();
-            picked.setTimeInMillis(holder[0]);
-            picked.set(Calendar.YEAR, year);
-            picked.set(Calendar.MONTH, month);
-            picked.set(Calendar.DAY_OF_MONTH, day);
-            new TimePickerDialog(this, (timeView, hour, minute) -> {
-                picked.set(Calendar.HOUR_OF_DAY, hour);
-                picked.set(Calendar.MINUTE, minute);
-                picked.set(Calendar.SECOND, 0);
-                picked.set(Calendar.MILLISECOND, 0);
-                holder[0] = picked.getTimeInMillis();
-                target.setText(formatEditTimeLabel(holder[0]));
-            }, picked.get(Calendar.HOUR_OF_DAY), picked.get(Calendar.MINUTE), true).show();
-        }, current.get(Calendar.YEAR), current.get(Calendar.MONTH), current.get(Calendar.DAY_OF_MONTH)).show();
-    }
-
-    private String formatEditTimeLabel(long millis) {
-        return "거래 시간 · " + formatTransactionTime(millis);
-    }
-
-    private String formatTransactionTime(long millis) {
-        return new SimpleDateFormat("yyyy. M. d. HH:mm", Locale.KOREA).format(new Date(millis));
-    }
+    private static String formatTime(long value) { return TIME_FORMAT.format(Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault())); }
 
     private long parseAmount(String value) {
-        try { return Long.parseLong(value.replace(",", "").trim()); }
-        catch (Exception e) { return -1L; }
+        try {
+            return Long.parseLong(value.replace(",", "").strip());
+        } catch (NumberFormatException e) {
+            return -1L;
+        }
     }
-
-    private String money(long amount) { return won.format(amount) + "원"; }
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 }

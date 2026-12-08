@@ -1,5 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">씀</string>
     <string name="notification_listener_name">씀 결제 알림 감지</string>
+    <string name="transaction_time">거래 시간 · %1$s</string>
+    <string name="widget_small_name">씀 · 1×1 소비</string>
+    <string name="widget_small_desc">이번 달 순소비를 홈 화면에서 한눈에 확인해요</string>
+    <string name="widget_wide_name">씀 · 2×1 요약</string>
+    <string name="widget_wide_desc">이번 달 순소비와 남은 예산을 보고 빠르게 거래를 추가해요</string>
+    <string name="widget_month_placeholder">이번 달</string>
+    <string name="widget_amount_compact_placeholder">0원</string>
+    <string name="widget_wide_label_placeholder">이번 달 순소비</string>
+    <string name="widget_amount_placeholder">0원</string>
+    <string name="widget_sub_placeholder">0건 기록</string>
+    <string name="widget_quick_add_desc">빠른 거래 추가</string>
+    <string name="widget_plus_symbol">+</string>
 </resources>

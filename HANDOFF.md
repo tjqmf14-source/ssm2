@@ -1,6 +1,6 @@
 # 씀 가계부 (SSM) 작업 인수인계 문서 (HANDOFF)
 
-- **최종 갱신 시각**: 2026-12-08 17:25 KST
+- **최종 갱신 시각**: 2026-12-08 17:43 KST
 - **작업 주체**: Codex → Google Antigravity 연속 개발 완료 (집에서 Codex 또는 Antigravity로 즉시 이어서 개발 가능)
 - **프로젝트 경로**: `/Users/imac/Documents/ChatGPT/씀 가계부`
 - **백업 원격 저장소 (`ssm2`)**: `https://github.com/tjqmf14-source/ssm2.git` *(로컬 remote 등록 완료 — 터미널 인증 후 1줄 push 필요)*
@@ -54,9 +54,9 @@
 | **PASS** | Gradle 단위 테스트 (`testDebugUnitTest`) | **43/43 PASS** | `CoreLogicTest` 9, `IntegrationSyncTest` 5, `NotificationParserTest` 18, `SpringPhysicsTest` 5, `TerrainAndGameEngineTest` 6 (skipped 0, failures 0, errors 0) |
 | **PASS** | 독립 핵심 로직 QA (`qa/CoreLogicQa.java`) | **11/11 PASS** | 파서·ID·분류·재시도 검증 |
 | **PASS** | Android Lint (`lintDebug`) | **PASS** | `warningsAsErrors = true`, `abortOnError = true` 기준 0 warnings / 0 errors |
-| **PASS** | 빌드 산출물 (`assembleDebug`, `assembleRelease`, `bundleRelease`) | **PASS** | `app-debug.apk` (SHA-256 `b00284978de7436b75b5ab433e6fbbe788ebd8b4e40ef6621c6d0a5b5b5e69d7`), `app-release-unsigned.apk` (SHA-256 `1f5b9d6aa9002de63d519e694e191eb0f0b6bf07572265e39a6891234ac2f33b`), `app-release.aab` (SHA-256 `65242fa86832915fb1f74c283a2f681787448372171b09e5818e3afc0e2607c6`) |
-| **PASS** | 실기기 계측 회귀 테스트 (`com.ssm.app.renewalqa` on Galaxy S25+ SM_S936N) | **31/31 PASS** | `GameEngineInstrumentedTest` 1, `LedgerBackupInstrumentedTest` 9, `LedgerMigrationInstrumentedTest` 2 (v3→v5 181건 보존), `MainActivityUiTest` 7, `TransactionFlowInstrumentedTest` 12 (57.43s) |
-| **PASS** | 실기기 시각 검수 (`com.ssm.app.renewalqa` on SM_S936N) | **5/5 핵심 화면 PASS** | 웰컴(레퍼런스 기반 통통한 식빵 치즈냥이), 풀블리드 홈(박스 제거·투명 하늘 HUD·부드러운 지출 산맥·자율 산책/등반 고양이·깃발 제거), 분석(주간 지출·이번 달 예산·소비 리더보드 통합), 모험(캠핑 쉼터·취침 `Z`·반딧불이), 설정 육안 검수 완료 |
+| **PASS** | 빌드 산출물 (`assembleDebug`, `assembleRelease`, `bundleRelease`) | **PASS** | `app-debug.apk` (SHA-256 `2dff46f7ba31db26f4b04126838c41326c66621cf0548f608d547bb9fd8851b9`), `app-release-unsigned.apk` (SHA-256 `a03b299d2228c69dacfef341ae5e7de1b9eaea417d5f56e767f3963c451670a3`), `app-release.aab` (SHA-256 `e7673633e10c1fa8709c13641ea9d90f3f91fe3b30075f9e5ff73f2675b75d9a`) |
+| **PASS** | 실기기 계측 회귀 테스트 (`com.ssm.app.renewalqa` on Galaxy S25+ SM_S936N) | **31/31 PASS** | `GameEngineInstrumentedTest` 1, `LedgerBackupInstrumentedTest` 9, `LedgerMigrationInstrumentedTest` 2 (v3→v5 181건 보존), `MainActivityUiTest` 7, `TransactionFlowInstrumentedTest` 12 (57.95s) |
+| **PASS** | 실기기 시각 검수 (`com.ssm.app.renewalqa` on SM_S936N) | **6/6 핵심 화면·시나리오 PASS** | 웰컴, 풀블리드 횡스크롤 모험 홈(5단계 실시간 하늘·부드러운 꼬리·소나무/활엽수/덤불/버섯/표지판/들꽃/입체 구름/나비), 동물 친구(다람쥐) 만남 + 픽셀 이모지 말풍선(`♪ ! ♥`), 보상 상자 꾸미기(`새싹 잎사귀`) 직접 획득 및 바로 착용, 분석, 모험 육안 검수 완료 |
 | **NOT RUN** | GitHub `ssm2` 원격 push | **인증 필요** | 터미널에서 `git push -u ssm2 main renewal/commercial-20261208 renewal/ssm-3.0-cheese-cat` 실행 필요 |
 | **NOT RUN** | 실제 개인용 `com.ssm.app` (`2.0.1 → 3.0.0`) 업데이트 & 181건 대조 | **승인 대기** | 실제 개인 거래 보호를 위해 사용자 승인 후 진행 |
 | **NOT RUN** | 사운드 효과음/배경음, 다크모드 전용 테마, 월간 산행 결산 전용 지도 화면, 10개 월드별 개별 랜드마크 픽셀 오브젝트 고도화 | **후속 Phase 5–6 범위** | 집에서 이어서 확장 예정 |

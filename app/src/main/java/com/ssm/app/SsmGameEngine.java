@@ -46,7 +46,8 @@ final class SsmGameEngine {
             int xpReward, int coinReward, boolean completed, boolean claimed, boolean estimated
     ) {}
 
-    record GrantResult(boolean granted, int xpAdded, int coinsAdded, int previousLevel, int newLevel) {}
+    record GrantResult(boolean granted, int xpAdded, int coinsAdded, int previousLevel, int newLevel,
+                       String unlockedItemId) {}
 
     static final List<WorldDef> WORLDS = List.of(
             new WorldDef("cheese_village", "치즈냥이 마을", "평화로운 들판과 작은 집", 1,
@@ -80,6 +81,15 @@ final class SsmGameEngine {
             new ShopItem("camp_tent", "작은 텐트", SLOT_CAMP, 400, "캠핑 쉼터에 아늑한 텐트 배치"),
             new ShopItem("camp_fire", "모닥불 테마", SLOT_CAMP, 500, "쉼터에 타닥타닥 모닥불 배치"),
             new ShopItem("hat_crown", "정상의 왕관", SLOT_HAT, 800, "전설의 치즈냥이 황금 왕관")
+    );
+
+    /** Special cat dress-up items awarded directly when opening Reward Chests. */
+    static final List<ShopItem> REWARD_DROPS = List.of(
+            new ShopItem("hat_leaf", "새싹 잎사귀", SLOT_HAT, 0, "리워드 보상 · 머리 위 귀여운 초록 새싹"),
+            new ShopItem("hat_ribbon", "핑크 리본", SLOT_HAT, 0, "리워드 보상 · 귀 옆의 사랑스러운 핑크 리본"),
+            new ShopItem("scarf_flower", "노란 꽃목걸이", SLOT_SCARF, 0, "리워드 보상 · 들판의 데이지 꽃목걸이"),
+            new ShopItem("hat_beret", "화가 베레모", SLOT_HAT, 0, "리워드 보상 · 감성 가득한 밤색 베레모"),
+            new ShopItem("pack_sky", "하늘 미니배낭", SLOT_PACK, 0, "리워드 보상 · 구름처럼 가벼운 하늘 미니배낭")
     );
 
     private SsmGameEngine() {}
@@ -146,6 +156,9 @@ final class SsmGameEngine {
         for (ShopItem item : SHOP) {
             if (item.id().equals(id)) return item;
         }
+        for (ShopItem item : REWARD_DROPS) {
+            if (item.id().equals(id)) return item;
+        }
         return null;
     }
 
@@ -190,7 +203,7 @@ final class SsmGameEngine {
     static GrantResult grantReward(Context context, String eventId, String rewardType,
                                    int xpAmount, int coinAmount, String period) {
         if (eventId == null || eventId.isBlank() || (xpAmount <= 0 && coinAmount <= 0)) {
-            return new GrantResult(false, 0, 0, 1, 1);
+            return new GrantResult(false, 0, 0, 1, 1, "");
         }
         synchronized (TransactionRepository.SYNC_LOCK) {
             try (TransactionDb helper = new TransactionDb(context)) {
@@ -209,7 +222,7 @@ final class SsmGameEngine {
                     long inserted = db.insertWithOnConflict("reward_ledger", null, row, SQLiteDatabase.CONFLICT_IGNORE);
                     if (inserted == -1L) {
                         db.setTransactionSuccessful();
-                        return new GrantResult(false, 0, 0, 1, 1);
+                        return new GrantResult(false, 0, 0, 1, 1, "");
                     }
 
                     int oldXp = 0;
@@ -233,8 +246,27 @@ final class SsmGameEngine {
                     update.put("coin_balance", newCoins);
                     update.put("updated_at", System.currentTimeMillis());
                     db.update("player_profile", update, "player_id=?", new String[]{PLAYER_ID});
+
+                    // Award the next unowned cute cat dress-up item directly from the reward chest!
+                    String unlockedId = "";
+                    Set<String> alreadyOwned = new LinkedHashSet<>();
+                    try (Cursor c = db.rawQuery("SELECT item_id FROM game_inventory", null)) {
+                        while (c.moveToNext()) alreadyOwned.add(c.getString(0));
+                    }
+                    for (ShopItem drop : REWARD_DROPS) {
+                        if (!alreadyOwned.contains(drop.id())) {
+                            ContentValues inv = new ContentValues();
+                            inv.put("item_id", drop.id());
+                            inv.put("acquired_at", System.currentTimeMillis());
+                            inv.put("source", "reward_chest");
+                            db.insertWithOnConflict("game_inventory", null, inv, SQLiteDatabase.CONFLICT_IGNORE);
+                            unlockedId = drop.id();
+                            break;
+                        }
+                    }
+
                     db.setTransactionSuccessful();
-                    return new GrantResult(true, xpAmount, coinAmount, oldLevel, newLevel);
+                    return new GrantResult(true, xpAmount, coinAmount, oldLevel, newLevel, unlockedId);
                 } finally {
                     db.endTransaction();
                 }

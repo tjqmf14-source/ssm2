@@ -691,11 +691,9 @@ public final class MainActivity extends Activity {
         boolean minimal = getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("game_minimal", false);
         stage.addView(scene, new FrameLayout.LayoutParams(-1, -1));
 
-        int hour = java.time.LocalTime.now().getHour();
-        boolean darkSky = hour >= 17 || hour < 6
-                || "moonlight_lake".equals(world.id()) || "aurora_range".equals(world.id());
+        boolean darkSky = MountainSceneView.isDarkSkyNow(world);
         int skyPrimaryText = darkSky ? PAPER : INK;
-        int skySubText = darkSky ? HERO_MUTED : 0xff465a4f;
+        int skySubText = darkSky ? HERO_MUTED : 0xff3b5246;
 
         // Airy floating HUD directly over open sky
         LinearLayout hud = ui.column();
@@ -1538,7 +1536,52 @@ public final class MainActivity extends Activity {
         }
         ui.add(content, worldCard, 14);
 
-        // 5. Cosmetic & Camp Shop (PRD Section 15)
+        // 5. Reward-Chest Exclusive Dress-Up Wardrobe
+        LinearLayout wardrobeCard = ui.card(18);
+        wardrobeCard.addView(ui.heading("리워드 꾸미기 옷장", 18));
+        ui.add(wardrobeCard, ui.text("보상 상자를 열면 치즈냥이 꾸미기 아이템을 무료로 획득해요!", 12, MUTED, false), 4);
+        for (SsmGameEngine.ShopItem item : SsmGameEngine.REWARD_DROPS) {
+            boolean owned = profile.ownedItems().contains(item.id());
+            boolean equipped = item.id().equals(profile.equippedHat())
+                    || item.id().equals(profile.equippedScarf())
+                    || item.id().equals(profile.equippedPack());
+            LinearLayout row = ui.row();
+            row.setPadding(0, ui.dp(10), 0, ui.dp(10));
+            LinearLayout copy = ui.column();
+            copy.addView(ui.text(item.name(), 14, INK, true));
+            ui.add(copy, ui.text(item.description(), 11, MUTED, false), 2);
+            ui.weight(row, copy, 0);
+
+            if (equipped) {
+                Button unequip = ui.button("착용 중", false, v -> {
+                    SsmHaptics.tick(v);
+                    runOperation(() -> SsmGameEngine.unequipSlot(this, item.slot()), item.name() + " 착용을 해제했어요");
+                });
+                unequip.setBackground(ui.ripple(SOFT, 12, BRAND_TINT));
+                unequip.setTextSize(12);
+                unequip.setMinHeight(ui.dp(38));
+                unequip.setMinimumHeight(ui.dp(38));
+                row.addView(unequip);
+            } else if (owned) {
+                Button equip = ui.button("착용", true, v -> {
+                    SsmHaptics.confirm(v);
+                    runOperation(() -> SsmGameEngine.equipItem(this, item.id()), item.name() + "을 착용했어요!");
+                });
+                equip.setTextSize(12);
+                equip.setMinHeight(ui.dp(38));
+                equip.setMinimumHeight(ui.dp(38));
+                row.addView(equip);
+            } else {
+                TextView lock = ui.pixelLabel("상자 보상", 11, BRAND);
+                lock.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+                lock.setBackground(ui.shape(LIME_SOFT, 99, LIME_LINE));
+                row.addView(lock);
+            }
+            ui.add(wardrobeCard, row, 4);
+        }
+        ui.add(content, wardrobeCard, 14);
+
+        // 6. Cosmetic & Camp Shop (PRD Section 15)
         LinearLayout shopCard = ui.card(18);
         shopCard.addView(ui.heading("치즈냥이 꾸미기 상점", 18));
         ui.add(shopCard, ui.text("절약 코인으로 씀냥이 장비와 캠핑 소품을 모아보세요.", 12, MUTED, false), 4);

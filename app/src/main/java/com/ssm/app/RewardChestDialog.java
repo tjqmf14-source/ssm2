@@ -12,9 +12,12 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.Locale;
+
 /**
  * Interactive pixel reward chest dialog with spring squash-and-stretch opening,
- * pixel coin particles, haptic confirmation, and idempotent RewardLedger grant (PRD 12.3).
+ * pixel coin particles, direct cat dress-up item unlock preview + 1-tap equip,
+ * haptic confirmation, and idempotent RewardLedger grant.
  */
 final class RewardChestDialog {
     private RewardChestDialog() {}
@@ -25,23 +28,35 @@ final class RewardChestDialog {
         body.setGravity(Gravity.CENTER_HORIZONTAL);
         body.setPadding(ui.dp(22), ui.dp(14), ui.dp(22), ui.dp(14));
 
-        ChestStage stage = new ChestStage(activity);
-        body.addView(stage, new LinearLayout.LayoutParams(ui.dp(180), ui.dp(120)));
+        SsmGameEngine.PlayerProfile initial = SsmGameEngine.loadProfile(activity);
+        ChestStage stage = new ChestStage(activity, initial.equippedHat(), initial.equippedScarf(), initial.equippedPack());
+        body.addView(stage, new LinearLayout.LayoutParams(ui.dp(210), ui.dp(128)));
 
         TextView title = ui.heading(mission.title(), 18);
         title.setGravity(Gravity.CENTER);
         ui.add(body, title, 8);
 
-        TextView rewardLine = ui.text("+" + mission.xpReward() + " XP · +" + mission.coinReward() + " 산행 코인",
-                14, LedgerUi.BRAND, true);
+        String rewardSummary = String.format(Locale.KOREA, "+%d XP · +%d 산행 코인 · 꾸미기 보상",
+                mission.xpReward(), mission.coinReward());
+        TextView rewardLine = ui.text(rewardSummary, 14, LedgerUi.BRAND, true);
         rewardLine.setGravity(Gravity.CENTER);
         ui.add(body, rewardLine, 6);
+
+        TextView itemBadge = ui.pixelLabel("", 12, LedgerUi.BRAND_DARK);
+        itemBadge.setGravity(Gravity.CENTER);
+        itemBadge.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
+        itemBadge.setBackground(ui.shape(LedgerUi.GOLD, 99, 0));
+        itemBadge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(-2, -2);
+        badgeLp.topMargin = ui.dp(8);
+        body.addView(itemBadge, badgeLp);
 
         TextView status = ui.text("상자를 터치해서 열어보세요!", 13, LedgerUi.MUTED, false);
         status.setGravity(Gravity.CENTER);
         ui.add(body, status, 6);
 
         final boolean[] opened = {false};
+        final SsmGameEngine.ShopItem[] unlockedItem = {null};
         AlertDialog dialog = dialogs.builder()
                 .setView(body)
                 .setNegativeButton("닫기", null)
@@ -51,6 +66,11 @@ final class RewardChestDialog {
         SsmHaptics.attachSpringPress(openBtn, 0.94f);
         Runnable openAction = () -> {
             if (opened[0]) {
+                if (unlockedItem[0] != null) {
+                    SsmHaptics.confirm(stage);
+                    SsmGameEngine.equipItem(activity, unlockedItem[0].id());
+                    if (onClaimed != null) onClaimed.run();
+                }
                 dialog.dismiss();
                 return;
             }
@@ -59,13 +79,27 @@ final class RewardChestDialog {
             SsmGameEngine.GrantResult result = SsmGameEngine.grantReward(
                     activity, mission.rewardEventId(), mission.id(),
                     mission.xpReward(), mission.coinReward(), mission.rewardEventId());
+            SsmGameEngine.ShopItem drop = (result.unlockedItemId() != null && !result.unlockedItemId().isEmpty())
+                    ? SsmGameEngine.itemById(result.unlockedItemId()) : null;
+            if (drop != null) {
+                unlockedItem[0] = drop;
+                stage.previewEquipped(drop);
+                String badgeText = String.format(Locale.KOREA, "꾸미기 획득 · %s", drop.name());
+                itemBadge.setText(badgeText);
+                itemBadge.setVisibility(View.VISIBLE);
+            }
             stage.openWithSpring();
             if (result.granted()) {
-                String doneMsg = result.newLevel() > result.previousLevel()
-                        ? String.format(java.util.Locale.KOREA, "보상을 받았어요!\n레벨 업! Lv.%d 달성!", result.newLevel())
-                        : "보상을 받았어요!";
+                String doneMsg;
+                if (result.newLevel() > result.previousLevel()) {
+                    doneMsg = String.format(Locale.KOREA, "보상을 받았어요!\n레벨 업! Lv.%d 달성!", result.newLevel());
+                } else if (drop != null) {
+                    doneMsg = String.format(Locale.KOREA, "새 꾸미기 아이템 ‘%s’을(를) 얻었어요!", drop.name());
+                } else {
+                    doneMsg = "보상을 받았어요!";
+                }
                 status.setText(doneMsg);
-                openBtn.setText("확인");
+                openBtn.setText(drop != null ? "바로 착용하기" : "확인");
                 if (onClaimed != null) onClaimed.run();
             } else {
                 status.setText("이미 수령한 보상이에요.");
@@ -81,13 +115,19 @@ final class RewardChestDialog {
     private static final class ChestStage extends View {
         private final Paint pixelPaint = PixelCatSprites.pixelPaint();
         private final Paint particlePaint = new Paint();
+        private String previewHat;
+        private String previewScarf;
+        private String previewPack;
         private boolean open;
         private float burst;
         private SpringAnimator scaleSpring;
         private SpringAnimator burstSpring;
 
-        ChestStage(Context context) {
+        ChestStage(Context context, String hat, String scarf, String pack) {
             super(context);
+            this.previewHat = hat == null ? "" : hat;
+            this.previewScarf = scarf == null ? "" : scarf;
+            this.previewPack = pack == null ? "" : pack;
             particlePaint.setAntiAlias(false);
             scaleSpring = new SpringAnimator(SpringPhysics.TACTILE_PRESS, s -> {
                 setScaleX(s);
@@ -97,6 +137,16 @@ final class RewardChestDialog {
                 burst = b;
                 invalidate();
             });
+        }
+
+        void previewEquipped(SsmGameEngine.ShopItem item) {
+            if (item == null) return;
+            switch (item.slot()) {
+                case SsmGameEngine.SLOT_HAT -> previewHat = item.id();
+                case SsmGameEngine.SLOT_SCARF -> previewScarf = item.id();
+                case SsmGameEngine.SLOT_PACK -> previewPack = item.id();
+                default -> { }
+            }
         }
 
         void openWithSpring() {
@@ -116,13 +166,15 @@ final class RewardChestDialog {
 
             int scale = Math.max(3, Math.round(getResources().getDisplayMetrics().density * 3.0f));
             Bitmap chest = PixelCatSprites.chest(open);
-            float chestLeft = w * 0.52f - (chest.getWidth() * scale) / 2f;
+            float chestLeft = w * 0.62f - (chest.getWidth() * scale) / 2f;
             float chestTop = h * 0.68f - (chest.getHeight() * scale) / 2f;
             PixelCatSprites.drawPixelBitmap(canvas, chest, chestLeft, chestTop, scale, pixelPaint);
 
-            Bitmap cat = PixelCatSprites.cat(open ? PixelCatSprites.Pose.CELEBRATE : PixelCatSprites.Pose.IDLE_0, "", "", "");
-            int catScale = Math.max(2, Math.round(getResources().getDisplayMetrics().density * 2.4f));
-            PixelCatSprites.drawPixelBitmap(canvas, cat, w * 0.08f, h * 0.56f - (cat.getHeight() * catScale) / 2f, catScale, pixelPaint);
+            Bitmap cat = PixelCatSprites.cat(open ? PixelCatSprites.Pose.CELEBRATE : PixelCatSprites.Pose.IDLE_0,
+                    previewHat, previewScarf, previewPack);
+            int catScale = Math.max(2, Math.round(getResources().getDisplayMetrics().density * 2.8f));
+            PixelCatSprites.drawPixelBitmap(canvas, cat, w * 0.06f, h * 0.60f - (cat.getHeight() * catScale) / 2f,
+                    catScale, true, pixelPaint);
 
             if (open && burst > 0f) {
                 Bitmap coin = PixelCatSprites.coin();
@@ -130,7 +182,7 @@ final class RewardChestDialog {
                 for (int i = 0; i < 5; i++) {
                     float angle = (float) (-Math.PI * 0.85 + i * Math.PI * 0.175);
                     float dist = burst * h * 0.42f;
-                    float cx = w * 0.52f + (float) Math.cos(angle) * dist;
+                    float cx = w * 0.62f + (float) Math.cos(angle) * dist;
                     float cy = h * 0.52f + (float) Math.sin(angle) * dist;
                     PixelCatSprites.drawPixelBitmap(canvas, coin, cx, cy, cScale, pixelPaint);
                 }

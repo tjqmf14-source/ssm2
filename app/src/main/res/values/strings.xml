@@ -1,11 +1,17 @@
 <resources>
-    <string name="app_name">씀</string>
-    <string name="notification_listener_name">씀 결제 알림 감지</string>
+    <string name="app_name">지출냥이</string>
+    <string name="notification_listener_name">지출냥이 결제 알림 감지</string>
     <string name="transaction_time">거래 시간 · %1$s</string>
-    <string name="widget_small_name">씀 · 1×1 소비</string>
+    <string name="widget_small_name">지출냥이 · 1×1 소비</string>
     <string name="widget_small_desc">이번 달 순소비를 홈 화면에서 한눈에 확인해요</string>
-    <string name="widget_wide_name">씀 · 2×1 요약</string>
+    <string name="widget_wide_name">지출냥이 · 2×1 요약</string>
     <string name="widget_wide_desc">이번 달 순소비와 남은 예산을 보고 빠르게 거래를 추가해요</string>
+    <string name="widget_large_name">지출냥이 · 4×2 대시보드</string>
+    <string name="widget_large_desc">이번 달 순소비·오늘 지출·예산 진행률과 지출냥이 상태를 크게 한눈에 확인해요</string>
+    <string name="widget_large_today_label">오늘 지출</string>
+    <string name="widget_large_budget_label">남은 예산</string>
+    <string name="widget_large_level_placeholder">Lv.1 · 산행 중</string>
+    <string name="widget_large_quote_placeholder">오늘도 천천히 가보자냥!</string>
     <string name="widget_month_placeholder">이번 달</string>
     <string name="widget_amount_compact_placeholder">0원</string>
     <string name="widget_wide_label_placeholder">이번 달 순소비</string>

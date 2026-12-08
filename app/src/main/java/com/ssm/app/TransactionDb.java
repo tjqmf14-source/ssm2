@@ -775,6 +775,44 @@ public final class TransactionDb extends SQLiteOpenHelper implements AutoCloseab
 
     private static String trim(String s, int max) { if (s == null) return null; return s.length() <= max ? s : s.substring(0,max); }
 
+    /** 현재 '기타'로 저장된 활성 거래를 스마트 분류 규칙으로 일괄 재분류하고 변경 건수를 반환. */
+    public int reclassifyOtherTransactions() {
+        SQLiteDatabase db = getWritableDatabase();
+        int updated = 0;
+        long now = System.currentTimeMillis();
+        db.beginTransaction();
+        try (Cursor c = db.query("transactions",
+                new String[]{"transaction_id", "merchant", "raw_text"},
+                "deleted_at=0 AND category=?", new String[]{"기타"}, null, null, null)) {
+            while (c.moveToNext()) {
+                String txId = c.getString(0);
+                String merchant = c.getString(1);
+                String raw = c.getString(2);
+                String suggested = CategoryClassifier.classify(merchant, raw);
+                if (!"기타".equals(suggested)) {
+                    ContentValues cv = new ContentValues();
+                    cv.put("category", suggested);
+                    cv.put("updated_at", now);
+                    updated += db.update("transactions", cv, "transaction_id=?", new String[]{txId});
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return updated;
+    }
+
+    /** 동일한 가맹점의 모든 활성 거래 분류를 한꺼번에 변경하고 변경 건수를 반환. */
+    public int updateCategoryForMerchant(String merchant, String newCategory) {
+        if (merchant == null || merchant.isBlank() || newCategory == null || newCategory.isBlank()) return 0;
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("category", newCategory.trim());
+        cv.put("updated_at", System.currentTimeMillis());
+        return db.update("transactions", cv, "deleted_at=0 AND merchant=?", new String[]{merchant.trim()});
+    }
+
     public static final class SyncItem {
         public final Transaction transaction; public final String target; public final int attempts; public final String remoteId;
         public final long revision;

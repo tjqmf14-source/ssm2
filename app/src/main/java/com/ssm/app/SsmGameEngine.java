@@ -50,7 +50,7 @@ final class SsmGameEngine {
                        String unlockedItemId) {}
 
     static final List<WorldDef> WORLDS = List.of(
-            new WorldDef("cheese_village", "치즈냥이 마을", "평화로운 들판과 작은 집", 1,
+            new WorldDef("cheese_village", "지출냥이 마을", "평화로운 들판과 작은 집", 1,
                     0xff9bc8dc, 0xffeef4e6, 0xff8ea99a, 0xff62846c, 0xff365b46, 0xff78945c, 0xff8b6c50, "butterfly"),
             new WorldDef("green_forest", "초록숲", "푸른 나무와 나비", 2,
                     0xff8fc5d9, 0xffe4f0dd, 0xff779b83, 0xff4e765c, 0xff2c4e3b, 0xff668a4f, 0xff7c5e44, "leaf"),
@@ -78,9 +78,20 @@ final class SsmGameEngine {
             new ShopItem("hat_explorer", "등산모", SLOT_HAT, 150, "숲속 탐험가 전용 등산모"),
             new ShopItem("pack_berry", "컬러 배낭", SLOT_PACK, 200, "산뜻한 베리 레드 등산 배낭"),
             new ShopItem("hat_straw", "밀짚모자", SLOT_HAT, 300, "산들바람 어울리는 밀짚모자"),
-            new ShopItem("camp_tent", "작은 텐트", SLOT_CAMP, 400, "캠핑 쉼터에 아늑한 텐트 배치"),
-            new ShopItem("camp_fire", "모닥불 테마", SLOT_CAMP, 500, "쉼터에 타닥타닥 모닥불 배치"),
-            new ShopItem("hat_crown", "정상의 왕관", SLOT_HAT, 800, "전설의 치즈냥이 황금 왕관")
+            new ShopItem("camp_lantern", "캠핑 랜턴", SLOT_CAMP, 90, "따뜻한 노란 불빛의 빈티지 랜턴"),
+            new ShopItem("camp_garland", "반짝 전구 가랜드", SLOT_CAMP, 120, "밤하늘 아래 은은하게 빛나는 알전구 줄"),
+            new ShopItem("camp_chair", "접이식 캠핑 의자", SLOT_CAMP, 140, "모닥불 옆에서 불멍하는 초록 체어"),
+            new ShopItem("camp_coffee", "드립 커피 테이블", SLOT_CAMP, 180, "김이 모락모락 나는 모닝 커피 테이블"),
+            new ShopItem("camp_guitar", "통기타 & 통나무", SLOT_CAMP, 220, "통나무에 기대어 둔 감성 통기타"),
+            new ShopItem("camp_hammock", "숲속 해먹", SLOT_CAMP, 250, "캠핑 쉼터에 흔들리는 포근한 해먹"),
+            new ShopItem("camp_pond", "미니 연못 & 연꽃", SLOT_CAMP, 280, "물결이 반짝이는 분홍 연꽃 아기 연못"),
+            new ShopItem("camp_picnic", "피크닉 매트", SLOT_CAMP, 320, "동물 친구와 간식을 나누는 체크 매트"),
+            new ShopItem("camp_telescope", "별빛 천체 망원경", SLOT_CAMP, 360, "밤하늘 별과 달을 관찰하는 황동 망원경"),
+            new ShopItem("camp_tent", "작은 텐트", SLOT_CAMP, 400, "캠핑 쉼터의 아늑한 픽셀 텐트"),
+            new ShopItem("camp_tower", "원목 캣타워", SLOT_CAMP, 450, "지출냥이 전용 2단 원목 캣타워"),
+            new ShopItem("camp_fire", "모닥불", SLOT_CAMP, 500, "타닥타닥 타오르는 따뜻한 캠프파이어"),
+            new ShopItem("camp_caravan", "미니 캠핑카", SLOT_CAMP, 600, "쉼터 배경에 세워두는 빈티지 캠핑카"),
+            new ShopItem("hat_crown", "정상의 왕관", SLOT_HAT, 800, "전설의 지출냥이 황금 왕관")
     );
 
     /** Special cat dress-up items awarded directly when opening Reward Chests. */
@@ -90,6 +101,17 @@ final class SsmGameEngine {
             new ShopItem("scarf_flower", "노란 꽃목걸이", SLOT_SCARF, 0, "리워드 보상 · 들판의 데이지 꽃목걸이"),
             new ShopItem("hat_beret", "화가 베레모", SLOT_HAT, 0, "리워드 보상 · 감성 가득한 밤색 베레모"),
             new ShopItem("pack_sky", "하늘 미니배낭", SLOT_PACK, 0, "리워드 보상 · 구름처럼 가벼운 하늘 미니배낭")
+    );
+
+    /** ③ 황금 캡슐 뽑기(갓챠) 전용 한정 전설 코스튬 & 캠핑 랜드마크 (7종). */
+    static final List<ShopItem> GACHA_DROPS = List.of(
+            new ShopItem("hat_astro", "우주 헬멧", SLOT_HAT, 0, "전설 한정 · 은하수를 걷는 투명 우주 헬멧"),
+            new ShopItem("scarf_cape", "마법사 망토", SLOT_SCARF, 0, "전설 한정 · 별빛이 깃든 보랏빛 마법 망토"),
+            new ShopItem("pack_wings", "천사 날개", SLOT_PACK, 0, "전설 한정 · 살랑이는 순백의 천사 날개"),
+            new ShopItem("hat_shades", "황금 선글라스", SLOT_HAT, 0, "전설 한정 · 쿨한 플렉스 방어 골드 선글라스"),
+            new ShopItem("camp_onsen", "노천 온천", SLOT_CAMP, 0, "전설 랜드마크 · 김이 모락모락 피어오르는 숲속 온천"),
+            new ShopItem("camp_balloon", "미니 열기구", SLOT_CAMP, 0, "전설 랜드마크 · 하늘로 두둥실 떠오르는 무지개 열기구"),
+            new ShopItem("camp_fountain", "별빛 분수대", SLOT_CAMP, 0, "전설 랜드마크 · 은빛 물방울이 반짝이는 석조 분수대")
     );
 
     private SsmGameEngine() {}
@@ -157,6 +179,9 @@ final class SsmGameEngine {
             if (item.id().equals(id)) return item;
         }
         for (ShopItem item : REWARD_DROPS) {
+            if (item.id().equals(id)) return item;
+        }
+        for (ShopItem item : GACHA_DROPS) {
             if (item.id().equals(id)) return item;
         }
         return null;
@@ -286,6 +311,34 @@ final class SsmGameEngine {
         }
     }
 
+    /** Atomic coin spend for camp treats & daily saving wagers (never goes negative). */
+    static boolean spendCoins(Context context, int amount) {
+        if (context == null || amount <= 0) return false;
+        synchronized (TransactionRepository.SYNC_LOCK) {
+            try (TransactionDb helper = new TransactionDb(context)) {
+                SQLiteDatabase db = helper.getWritableDatabase();
+                ensureSchema(db);
+                db.beginTransaction();
+                try {
+                    int coins = 0;
+                    try (Cursor c = db.rawQuery("SELECT coin_balance FROM player_profile WHERE player_id=?",
+                            new String[]{PLAYER_ID})) {
+                        if (c.moveToFirst()) coins = c.getInt(0);
+                    }
+                    if (coins < amount) return false;
+                    ContentValues prof = new ContentValues();
+                    prof.put("coin_balance", coins - amount);
+                    prof.put("updated_at", System.currentTimeMillis());
+                    db.update("player_profile", prof, "player_id=?", new String[]{PLAYER_ID});
+                    db.setTransactionSuccessful();
+                    return true;
+                } finally {
+                    db.endTransaction();
+                }
+            }
+        }
+    }
+
     /** Atomic duplicate-safe item purchase (PRD 15). */
     static boolean purchaseItem(Context context, String itemId) {
         ShopItem item = itemById(itemId);
@@ -328,6 +381,30 @@ final class SsmGameEngine {
                     return true;
                 } finally {
                     db.endTransaction();
+                }
+            }
+        }
+    }
+
+    /** ③ 황금 캡슐 뽑기로 획득한 한정 아이템을 인벤토리에 지급하고 즉시 장착. */
+    static void grantGachaItem(Context context, String itemId, String slot) {
+        if (context == null || itemId == null || itemId.isEmpty()) return;
+        synchronized (TransactionRepository.SYNC_LOCK) {
+            try (TransactionDb helper = new TransactionDb(context)) {
+                SQLiteDatabase db = helper.getWritableDatabase();
+                ensureSchema(db);
+                long now = System.currentTimeMillis();
+                ContentValues inv = new ContentValues();
+                inv.put("item_id", itemId);
+                inv.put("acquired_at", now);
+                inv.put("source", "gacha");
+                db.insertWithOnConflict("game_inventory", null, inv, SQLiteDatabase.CONFLICT_IGNORE);
+                if (slot != null && !SLOT_CAMP.equals(slot)) {
+                    ContentValues eq = new ContentValues();
+                    eq.put("slot", slot);
+                    eq.put("item_id", itemId);
+                    eq.put("equipped_at", now);
+                    db.insertWithOnConflict("game_equipped", null, eq, SQLiteDatabase.CONFLICT_REPLACE);
                 }
             }
         }

@@ -109,6 +109,8 @@ public final class PaymentNotificationListener extends NotificationListenerServi
     }
 
     private void notifyLedgerChanged() {
+        SsmWidgetHelper.updateAll(getApplicationContext());
+        BudgetAlertHelper.checkAndNotifyBudgetThreshold(getApplicationContext());
         Intent changed = new Intent(ACTION_TRANSACTION_CHANGED);
         changed.setPackage(getPackageName());
         sendBroadcast(changed);

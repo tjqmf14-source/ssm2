@@ -1,10 +1,10 @@
 <resources>
     <style name="Theme.Ssm" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#365B46</item>
-        <item name="android:windowBackground">#F5F0DF</item>
+        <item name="android:colorAccent">#D96B27</item>
+        <item name="android:windowBackground">#FAF6F0</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#F5F0DF</item>
+        <item name="android:navigationBarColor">#FAF6F0</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
     </style>

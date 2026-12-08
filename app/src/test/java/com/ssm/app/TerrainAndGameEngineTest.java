@@ -77,6 +77,12 @@ public class TerrainAndGameEngineTest {
         assertEquals(50, p[1]);
         assertEquals(250, p[2]);
         assertEquals(10, SsmGameEngine.WORLDS.size());
-        assertEquals(8, SsmGameEngine.SHOP.size());
+        assertEquals(19, SsmGameEngine.SHOP.size());
+    }
+
+    @Test public void adventureDexCatalogHas24UniqueEntries() {
+        assertEquals(24, AdventureDex.CATALOG.size());
+        long uniqueIds = AdventureDex.CATALOG.stream().map(AdventureDex.Entry::id).distinct().count();
+        assertEquals(24L, uniqueIds);
     }
 }

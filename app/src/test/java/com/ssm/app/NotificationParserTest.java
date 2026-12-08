@@ -140,6 +140,27 @@ public class NotificationParserTest {
         assertNotEquals(first.transactionId, second.transactionId);
     }
 
+    @Test public void parsesNewlyAddedKoreanBankAndCardPackages() {
+        Transaction samsung = parseApp("kr.co.samsungcard.mpocket", "삼성카드 승인", "스타벅스 6,500원 일시불 승인");
+        assertNotNull(samsung);
+        assertEquals(6_500L, samsung.amount);
+        assertTrue(samsung.isExpense());
+
+        Transaction hanaPush = parseApp("com.kebhana.hanapush", "하나원큐 알림", "김철수 입금 50,000원");
+        assertNotNull(hanaPush);
+        assertEquals(Transaction.TYPE_INCOME, hanaPush.type);
+        assertEquals(50_000L, hanaPush.amount);
+
+        Transaction lpay = parseApp("com.lottemembers.android", "엘페이 결제", "세븐일레븐 3,200원 결제 완료");
+        assertNotNull(lpay);
+        assertEquals(3_200L, lpay.amount);
+        assertTrue(lpay.isExpense());
+
+        assertTrue(NotificationParser.isSupportedSource("com.hanaskcard.rocomo.potal"));
+        assertTrue(NotificationParser.isSupportedSource("com.wooribank.smart.npib"));
+        assertTrue(NotificationParser.isSupportedSource("com.ibk.android.ionebank"));
+    }
+
     private static Transaction parseApp(String packageName, String title, String text) {
         return NotificationParser.parse("test", packageName, title, text, "", 1_700_000_000_000L);
     }

@@ -6,7 +6,7 @@
     android:background="@drawable/bg_widget_small"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:padding="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -35,20 +35,27 @@
             android:paddingEnd="6dp"
             android:paddingBottom="1dp"
             android:text="@string/widget_month_placeholder"
-            android:textColor="#C9E84B"
-            android:textSize="11sp"
+            android:textColor="#FFD966"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/widget_small_amount"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_height="30dp"
+        android:layout_marginTop="4dp"
+        android:autoSizeMaxTextSize="24sp"
+        android:autoSizeMinTextSize="15sp"
+        android:autoSizeStepGranularity="1sp"
+        android:autoSizeTextType="uniform"
         android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:letterSpacing="-0.03"
         android:maxLines="1"
         android:text="@string/widget_amount_compact_placeholder"
         android:textColor="#FFFFFF"
-        android:textSize="15sp"
+        android:textSize="22sp"
         android:textStyle="bold" />
 </LinearLayout>

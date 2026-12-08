@@ -128,6 +128,13 @@ public final class NotificationParser {
         sources.put("com.lcacApp", "디지로카");
         sources.put("nh.smart.nhallonepay", "NH Pay");
         sources.put("com.shinhan.sbanking", "신한 슈퍼SOL");
+        sources.put("kr.co.samsungcard.mpocket", "삼성카드");
+        sources.put("com.kebhana.hanapush", "하나원큐 알림");
+        sources.put("com.hanaskcard.rocomo.potal", "하나카드");
+        sources.put("com.wooribank.smart.npib", "우리WON뱅킹");
+        sources.put("com.ibk.android.ionebank", "IBK i-ONE뱅크");
+        sources.put("com.lottemembers.android", "엘페이 · L.POINT");
+        sources.put("com.coupang.mobile", "쿠팡");
         return Collections.unmodifiableMap(sources);
     }
 

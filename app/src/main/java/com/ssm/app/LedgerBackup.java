@@ -46,7 +46,9 @@ public final class LedgerBackup {
     private static final int MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
     private static final int MAX_ROWS = 100_000;
     private static final int MAX_TEXT_BYTES = 128 * 1024;
-    private static final String INVALID_FILE = "지원하지 않거나 손상된 씀 백업 파일입니다.";
+    private static final int GAME_MAGIC = 0x47414D45; // 'GAME' 선택 확장 블록 (하위 호환)
+    private static final int META_MAGIC = 0x4D455441; // 'META' 도감·파트너·캠핑배치·반복고정지출 확장 블록 (하위 호환)
+    private static final String INVALID_FILE = "지원하지 않거나 손상된 지출냥이 백업 파일입니다.";
     private static final String LIMIT_EXCEEDED = "백업 파일의 크기 또는 항목 수가 지원 한도를 초과했습니다.";
     private static final String REMOTE_FILTER = "remote_id IS NOT NULL AND trim(remote_id) <> '' "
             + "AND transaction_id IN (SELECT transaction_id FROM transactions)";
@@ -249,11 +251,64 @@ public final class LedgerBackup {
                         }
                     }
                 }
+                writeGameExtension(db, data);
+                writeMetaExtension(context, data);
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
             }
         }
+    }
+
+    private static void writeGameExtension(SQLiteDatabase db, DataOutputStream data) throws IOException {
+        SsmGameEngine.ensureSchema(db);
+        data.writeInt(GAME_MAGIC);
+        try (Cursor c = db.rawQuery(
+                "SELECT total_xp, coin_balance, selected_world FROM player_profile WHERE player_id=?",
+                new String[]{SsmGameEngine.PLAYER_ID})) {
+            if (c.moveToFirst()) {
+                data.writeInt(1);
+                data.writeInt(c.getInt(0));
+                data.writeInt(c.getInt(1));
+                writeText(data, c.getString(2));
+            } else {
+                data.writeInt(0);
+            }
+        }
+        try (Cursor c = db.rawQuery("SELECT item_id, acquired_at, source FROM game_inventory ORDER BY acquired_at ASC", null)) {
+            data.writeInt(c.getCount());
+            while (c.moveToNext()) {
+                writeText(data, c.getString(0));
+                data.writeLong(c.getLong(1));
+                writeText(data, c.getString(2));
+            }
+        }
+        try (Cursor c = db.rawQuery("SELECT slot, item_id, equipped_at FROM game_equipped", null)) {
+            data.writeInt(c.getCount());
+            while (c.moveToNext()) {
+                writeText(data, c.getString(0));
+                writeText(data, c.getString(1));
+                data.writeLong(c.getLong(2));
+            }
+        }
+        try (Cursor c = db.rawQuery(
+                "SELECT reward_event_id, reward_type, xp_amount, coin_amount, reward_period, status, created_at FROM reward_ledger", null)) {
+            data.writeInt(c.getCount());
+            while (c.moveToNext()) {
+                writeText(data, c.getString(0));
+                writeText(data, c.getString(1));
+                data.writeInt(c.getInt(2));
+                data.writeInt(c.getInt(3));
+                writeText(data, c.getString(4));
+                writeText(data, c.getString(5));
+                data.writeLong(c.getLong(6));
+            }
+        }
+    }
+
+    private static void writeMetaExtension(Context context, DataOutputStream data) throws IOException {
+        data.writeInt(META_MAGIC);
+        writeText(data, WorldAdventureEngine.exportMetaJson(context));
     }
 
     private static void writeText(DataOutputStream data, String value) throws IOException {
@@ -297,10 +352,68 @@ public final class LedgerBackup {
             }
             snapshot.rows.put(table, rows);
         }
+        if (data.available() > 0) {
+            int magic = data.readInt();
+            if (magic != GAME_MAGIC) throw invalidFile();
+            readGameExtension(data, snapshot);
+        }
+        if (data.available() > 0) {
+            int metaMagic = data.readInt();
+            if (metaMagic != META_MAGIC) throw invalidFile();
+            snapshot.metaJson = readText(data);
+        }
         if (data.read() != -1) throw invalidFile();
         snapshot.validateRelationships();
         snapshot.calculateTotals();
         return snapshot;
+    }
+
+    private static void readGameExtension(DataInputStream data, Snapshot snapshot) throws IOException {
+        int hasProfile = data.readInt();
+        if (hasProfile == 1) {
+            snapshot.hasGameProfile = true;
+            snapshot.gameTotalXp = Math.max(0, data.readInt());
+            snapshot.gameCoins = Math.max(0, data.readInt());
+            String world = readText(data);
+            snapshot.gameWorld = (world == null || world.isBlank()) ? SsmGameEngine.WORLDS.get(0).id() : world;
+        } else if (hasProfile != 0) {
+            throw invalidFile();
+        }
+        int invCount = data.readInt();
+        if (invCount < 0 || invCount > 500) throw invalidFile();
+        for (int i = 0; i < invCount; i++) {
+            String itemId = readText(data);
+            long acquiredAt = data.readLong();
+            String source = readText(data);
+            if (itemId != null && !itemId.isBlank()) {
+                snapshot.gameInventory.add(new Object[]{itemId, acquiredAt, source == null ? "backup" : source});
+            }
+        }
+        int eqCount = data.readInt();
+        if (eqCount < 0 || eqCount > 32) throw invalidFile();
+        for (int i = 0; i < eqCount; i++) {
+            String slot = readText(data);
+            String itemId = readText(data);
+            long equippedAt = data.readLong();
+            if (slot != null && !slot.isBlank() && itemId != null && !itemId.isBlank()) {
+                snapshot.gameEquipped.add(new Object[]{slot, itemId, equippedAt});
+            }
+        }
+        int rewCount = data.readInt();
+        if (rewCount < 0 || rewCount > 50_000) throw invalidFile();
+        for (int i = 0; i < rewCount; i++) {
+            String eventId = readText(data);
+            String rType = readText(data);
+            int xp = Math.max(0, data.readInt());
+            int coins = Math.max(0, data.readInt());
+            String period = readText(data);
+            String st = readText(data);
+            long createdAt = data.readLong();
+            if (eventId != null && !eventId.isBlank()) {
+                snapshot.gameRewards.add(new Object[]{eventId, rType == null ? "" : rType, xp, coins,
+                        period == null ? "" : period, st == null ? "granted" : st, createdAt});
+            }
+        }
     }
 
     private static String readText(DataInputStream data) throws IOException {
@@ -420,6 +533,12 @@ public final class LedgerBackup {
                         if (table == TRANSACTIONS) counts.transactionInserts++;
                     }
                 }
+                if (commit) {
+                    restoreGameExtension(db, snapshot);
+                    if (snapshot.metaJson != null && !snapshot.metaJson.isEmpty()) {
+                        WorldAdventureEngine.importMetaJson(context, snapshot.metaJson);
+                    }
+                }
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
@@ -428,6 +547,57 @@ public final class LedgerBackup {
             throw new IOException("가계부 데이터에 반영하지 못했습니다. 다시 시도해 주세요.");
         }
         return new RestoreResult(counts);
+    }
+
+    private static void restoreGameExtension(SQLiteDatabase db, Snapshot snapshot) {
+        if (!snapshot.hasGameProfile && snapshot.gameInventory.isEmpty() && snapshot.gameRewards.isEmpty()) return;
+        SsmGameEngine.ensureSchema(db);
+        if (snapshot.hasGameProfile) {
+            int curXp = 0;
+            int curCoins = 0;
+            try (Cursor c = db.rawQuery("SELECT total_xp, coin_balance FROM player_profile WHERE player_id=?",
+                    new String[]{SsmGameEngine.PLAYER_ID})) {
+                if (c.moveToFirst()) {
+                    curXp = c.getInt(0);
+                    curCoins = c.getInt(1);
+                }
+            }
+            int mergedXp = Math.max(curXp, snapshot.gameTotalXp);
+            int mergedCoins = Math.max(curCoins, snapshot.gameCoins);
+            int mergedLevel = SsmGameEngine.computeLevelProgress(mergedXp)[0];
+            ContentValues pv = new ContentValues();
+            pv.put("total_xp", mergedXp);
+            pv.put("level", mergedLevel);
+            pv.put("coin_balance", mergedCoins);
+            pv.put("selected_world", snapshot.gameWorld);
+            pv.put("updated_at", System.currentTimeMillis());
+            db.update("player_profile", pv, "player_id=?", new String[]{SsmGameEngine.PLAYER_ID});
+        }
+        for (Object[] item : snapshot.gameInventory) {
+            ContentValues cv = new ContentValues();
+            cv.put("item_id", (String) item[0]);
+            cv.put("acquired_at", (Long) item[1]);
+            cv.put("source", (String) item[2]);
+            db.insertWithOnConflict("game_inventory", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+        }
+        for (Object[] eq : snapshot.gameEquipped) {
+            ContentValues cv = new ContentValues();
+            cv.put("slot", (String) eq[0]);
+            cv.put("item_id", (String) eq[1]);
+            cv.put("equipped_at", (Long) eq[2]);
+            db.insertWithOnConflict("game_equipped", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        }
+        for (Object[] rw : snapshot.gameRewards) {
+            ContentValues cv = new ContentValues();
+            cv.put("reward_event_id", (String) rw[0]);
+            cv.put("reward_type", (String) rw[1]);
+            cv.put("xp_amount", (Integer) rw[2]);
+            cv.put("coin_amount", (Integer) rw[3]);
+            cv.put("reward_period", (String) rw[4]);
+            cv.put("status", (String) rw[5]);
+            cv.put("created_at", (Long) rw[6]);
+            db.insertWithOnConflict("reward_ledger", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+        }
     }
 
     private static boolean hasPendingRemoteDeletion(SQLiteDatabase db, Row row) {
@@ -509,6 +679,14 @@ public final class LedgerBackup {
     private static final class Snapshot {
         final Map<Table, List<Row>> rows = new HashMap<>();
         final Map<String, Row> transactionsById = new LinkedHashMap<>();
+        boolean hasGameProfile;
+        int gameTotalXp;
+        int gameCoins;
+        String gameWorld = SsmGameEngine.WORLDS.get(0).id();
+        final List<Object[]> gameInventory = new ArrayList<>();
+        final List<Object[]> gameEquipped = new ArrayList<>();
+        final List<Object[]> gameRewards = new ArrayList<>();
+        String metaJson;
         long expenses;
         long income;
         long refunds;

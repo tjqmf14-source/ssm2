@@ -13,24 +13,24 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Unified SSM 3.0 design tokens: warm 8-bit forest-cream nature palette + clean modern finance typography. */
+/** 지출냥이(Cheese Cat Cozy Cream & Terracotta-Espresso) 통합 디자인 토큰 */
 final class LedgerUi {
-    static final int PAPER = 0xfff5f0df;       // Warm Cream (PRD 4.4)
+    static final int PAPER = 0xfffaf6f0;       // Warm Oat Cream
     static final int SURFACE = 0xffffffff;
-    static final int INK = 0xff29372f;         // Deep Charcoal
-    static final int MUTED = 0xff627066;       // Warm Moss Slate
-    static final int BRAND = 0xff365b46;       // Forest Green
-    static final int BRAND_DARK = 0xff29372f;  // Deep Charcoal
-    static final int BRAND_TINT = 0xffdce8d5;  // Sage Mist
-    static final int SOFT = 0xffeef4e8;        // Soft Sage
-    static final int LIME = 0xffe9a54e;        // Cheese Orange accent
-    static final int GOLD = 0xffe9c46a;        // Golden Coin
-    static final int LIME_SOFT = 0xfffbf4e2;   // Warm Butter Cream
-    static final int LIME_LINE = 0xffe6d7b2;
-    static final int MIST = 0xffeae5d5;
-    static final int LINE = 0xffe2dac5;
-    static final int DANGER = 0xffc84b44;
-    static final int HERO_MUTED = 0xffd7e2d5;
+    static final int INK = 0xff2b211a;         // Roasted Espresso
+    static final int MUTED = 0xff7a6b60;       // Warm Mocha Taupe
+    static final int BRAND = 0xffd96b27;       // Cheese-Cat Terracotta Orange
+    static final int BRAND_DARK = 0xff3b261b;  // Deep Cocoa Espresso
+    static final int BRAND_TINT = 0xfffdebd8;  // Soft Apricot Cream
+    static final int SOFT = 0xfff5ede2;        // Warm Latte Wash
+    static final int LIME = 0xfff4a83a;        // Honey Cheese Gold
+    static final int GOLD = 0xfff7c95c;        // Warm Coin Gold
+    static final int LIME_SOFT = 0xfffff6e6;   // Butter Honey Cream
+    static final int LIME_LINE = 0xfff0d9b5;   // Warm Honey Hairline
+    static final int MIST = 0xfff1e9de;        // Warm Sand
+    static final int LINE = 0xffe8ded0;        // Delicate Warm Stone
+    static final int DANGER = 0xffd14d43;      // Coral Terracotta
+    static final int HERO_MUTED = 0xfff2dfd0;  // Warm Cream-Peach on Dark Espresso
 
     private final Context context;
 
@@ -115,7 +115,7 @@ final class LedgerUi {
     }
 
     RippleDrawable ripple(int fill, int radius, int stroke) {
-        return new RippleDrawable(ColorStateList.valueOf(0x22365b46),
+        return new RippleDrawable(ColorStateList.valueOf(0x22d96b27),
                 shape(fill, radius, stroke), shape(SURFACE, radius, 0));
     }
 

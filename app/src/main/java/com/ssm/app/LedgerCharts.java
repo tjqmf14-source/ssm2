@@ -17,11 +17,11 @@ import java.util.function.IntConsumer;
 /** Charts use a restrained monochrome-violet tonal ramp paired with accessible text breakdowns. */
 final class LedgerCharts {
     static final int[] COLORS = {
-            0xff29372f, // 1st: Deep Charcoal
-            0xff365b46, // 2nd: Forest Green
-            0xff78945c, // 3rd: Moss Green
-            0xffa9c29a, // 4th: Sage Green
-            0xffd9d1bc  // 5th+: Warm Stone
+            0xffd96b27, // 1st: Cheese Terracotta
+            0xfff0a03a, // 2nd: Honey Amber
+            0xff5b8c6b, // 3rd: Warm Meadow Sage
+            0xff6b8eb5, // 4th: Soft Sky Slate
+            0xffd8c8b6  // 5th+: Warm Sand
     };
 
     private LedgerCharts() {}
@@ -59,7 +59,7 @@ final class LedgerCharts {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(stroke);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(0xffefedf4);
+            paint.setColor(0xfff2ebe0);
             canvas.drawArc(arc, -90, 360, false, paint);
             if (total <= 0) return;
 

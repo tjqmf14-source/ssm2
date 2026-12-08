@@ -1,6 +1,6 @@
 # 씀 가계부 (SSM) 작업 인수인계 문서 (HANDOFF)
 
-- **최종 갱신 시각**: 2026-12-08 16:45 KST
+- **최종 갱신 시각**: 2026-12-08 17:12 KST
 - **작업 주체**: Codex → Google Antigravity 연속 개발 완료 (집에서 Codex 또는 Antigravity로 즉시 이어서 개발 가능)
 - **프로젝트 경로**: `/Users/imac/Documents/ChatGPT/씀 가계부`
 - **백업 원격 저장소 (`ssm2`)**: `https://github.com/tjqmf14-source/ssm2.git` *(로컬 remote 등록 완료 — 터미널 인증 후 1줄 push 필요)*
@@ -25,7 +25,7 @@
 
 ## 2. 현재 개발 단계 및 완료 기능 (씀 3.0)
 
-- **완료된 단계**: Phase 0 (기준선 보존) → Phase 1 (8비트 픽셀 아트·팔레트) → Phase 2 (실제 DB 지출 산맥·씀냥이 스프라이트·홈 통합) → Phase 3 (10레이어 2.5D 패럴랙스·자이로·시간대·iOS 스프링 물리 모션·햅틱) → Phase 4 (SQLite v5 게임 원장·멱등 `RewardLedger`·레벨업·10개 월드·꾸미기 상점·캠핑 쉼터·보상 상자) → Phase 5 1차 (5탭 `홈·거래·분석·모험·설정` 통합 및 게임/모션 설정).
+- **완료된 단계**: Phase 0 (기준선 보존) → Phase 1 (8비트 픽셀 아트·팔레트) → Phase 2 (실제 DB 지출 산맥·레퍼런스 기반 통통한 식빵 치즈냥이 스프라이트·풀블리드 홈 개편) → Phase 3 (10레이어 2.5D 패럴랙스·자이로·시간대·자율 산책/등반·iOS 스프링 물리 모션·햅틱) → Phase 4 (SQLite v5 게임 원장·멱등 `RewardLedger`·레벨업·10개 월드·꾸미기 상점·캠핑 쉼터·보상 상자) → Phase 5 1차 (5탭 `홈·거래·분석·모험·설정` 통합, 분석 탭 예산/리더보드 재배치, 게임/모션 설정).
 - **기존 금융 기능 23종 100% 보존**: 알림 자동 감지, 파싱, `transaction_id` 중복 방지, 수동 추가/수정/삭제, 환불 연결, 휴지통, 암호화 백업·복원, CSV, Calendar/Notion 연동, 오프라인 재시도, 앱 잠금, 금액 숨김, 1×1·2×1 홈 위젯.
 
 ### 주요 3.0 신규·변경 파일
@@ -42,6 +42,8 @@
 |---|---|---|---|---|
 | 1 | 3.0 1차 Lint | `ic_ssm_app` 미사용 및 `setText` 문자열 연결 2건 | 홈 헤더에 `ic_ssm_app` 적용, `String.format` 변수 분리 | **Lint 0 오류 PASS** |
 | 2 | 3.0 1차 실기기 계측 | `LedgerSnapshot.load`의 읽기 트랜잭션이 닫히기 전에 `SsmGameEngine.loadProfile`이 쓰기 DB를 열어 `SQLiteDatabaseLockedException` 발생 | `LedgerSnapshot` 트랜잭션 종료 후 `SsmGameEngine.loadProfile` 호출 + 읽기 전용 DB 조회로 변경 | **실기기 31/31 PASS** |
+| 3 | 3.0 2차 풀블리드 홈 개편 계측 | 상단 HUD 스페이서 `new View(this)`가 `WRAP_CONTENT`로 스테이지 전체 높이를 차지해 `이번 달 순소비`가 클리핑됨, 예산 카드의 `"설정"` 버튼이 하단 `"설정"` 탭 탐색과 충돌 | 스페이서에 `height=1px` 명시, 예산 버튼 텍스트를 `"예산 설정"`/`"예산 변경"`으로 명확화 | **실기기 31/31 PASS** |
+| 4 | 3.0 2차 실기기 시각 검수 | 미래 날짜를 가우시안 커널에서 제외해 오늘 경계에 직각 절벽 발생, `SLEEP` 포즈의 `Z`가 `I`자처럼 보임, 하단 풀숲이 막대처럼 보임 | 미래 날짜를 평원 기준 높이(`0.16f`)로 포함해 부드러운 완만 곡선 구현, `Z` 픽셀 대각선 보정, 하단 풀숲·들꽃 픽셀 다듬기 | **실기기 시각 검수 + 31/31 PASS** |
 
 ---
 
@@ -52,9 +54,9 @@
 | **PASS** | Gradle 단위 테스트 (`testDebugUnitTest`) | **43/43 PASS** | `CoreLogicTest` 9, `IntegrationSyncTest` 5, `NotificationParserTest` 18, `SpringPhysicsTest` 5, `TerrainAndGameEngineTest` 6 (skipped 0, failures 0, errors 0) |
 | **PASS** | 독립 핵심 로직 QA (`qa/CoreLogicQa.java`) | **11/11 PASS** | 파서·ID·분류·재시도 검증 |
 | **PASS** | Android Lint (`lintDebug`) | **PASS** | `warningsAsErrors = true`, `abortOnError = true` 기준 0 warnings / 0 errors |
-| **PASS** | 빌드 산출물 (`assembleDebug`, `assembleRelease`, `bundleRelease`) | **PASS** | `app-debug.apk` (2.9M, SHA-256 `47424f8e104a72294e211ef2f876c86c6418df0d2765749f289787916708b8e0`), `app-release-unsigned.apk` (288K, SHA-256 `750dd593d0910295628dddaacfc5619e80fd723a92ae5f903602158f5a04b4f6`), `app-release.aab` (255K, SHA-256 `5a6ddb501d8748146b5ea01ee7a92bee79c2f8748ccf63c433c65fdf538e1515`) |
-| **PASS** | 실기기 계측 회귀 테스트 (`com.ssm.app.renewalqa` on Galaxy S25+ SM_S936N) | **31/31 PASS** | `GameEngineInstrumentedTest` 1, `LedgerBackupInstrumentedTest` 9, `LedgerMigrationInstrumentedTest` 2 (v3→v5 181건 보존), `MainActivityUiTest` 7, `TransactionFlowInstrumentedTest` 12 (56.79s) |
-| **PASS** | 실기기 시각 검수 (`com.ssm.app.renewalqa` on SM_S936N) | **3/3 핵심 화면 PASS** | 웰컴(8비트 픽셀 씀냥이·산길), 홈(10레이어 2.5D 지출 산맥·씀냥이·보상 상자·5탭 독), 모험(레벨/XP·캠핑 쉼터·미션·10개 월드 지도) 육안 검수 완료 |
+| **PASS** | 빌드 산출물 (`assembleDebug`, `assembleRelease`, `bundleRelease`) | **PASS** | `app-debug.apk` (SHA-256 `a105f0172f843aa948e1015bc735f9bbf7e2f40ff7d763872d7f571b8e302c90`), `app-release-unsigned.apk` (SHA-256 `50e6166308022f7182c6e24e9ef9e52963890fefba37b35cee2bf1888c813035`), `app-release.aab` (SHA-256 `cadcad5af9250b319d2ee7a28e4aaea89e5318088e5c835d508702a26e790069`) |
+| **PASS** | 실기기 계측 회귀 테스트 (`com.ssm.app.renewalqa` on Galaxy S25+ SM_S936N) | **31/31 PASS** | `GameEngineInstrumentedTest` 1, `LedgerBackupInstrumentedTest` 9, `LedgerMigrationInstrumentedTest` 2 (v3→v5 181건 보존), `MainActivityUiTest` 7, `TransactionFlowInstrumentedTest` 12 (56.26s) |
+| **PASS** | 실기기 시각 검수 (`com.ssm.app.renewalqa` on SM_S936N) | **5/5 핵심 화면 PASS** | 웰컴(레퍼런스 기반 통통한 식빵 치즈냥이), 풀블리드 홈(박스 제거·투명 하늘 HUD·부드러운 지출 산맥·자율 산책/등반 고양이·깃발 제거), 분석(주간 지출·이번 달 예산·소비 리더보드 통합), 모험(캠핑 쉼터·취침 `Z`·반딧불이), 설정 육안 검수 완료 |
 | **NOT RUN** | GitHub `ssm2` 원격 push | **인증 필요** | 터미널에서 `git push -u ssm2 main renewal/commercial-20261208 renewal/ssm-3.0-cheese-cat` 실행 필요 |
 | **NOT RUN** | 실제 개인용 `com.ssm.app` (`2.0.1 → 3.0.0`) 업데이트 & 181건 대조 | **승인 대기** | 실제 개인 거래 보호를 위해 사용자 승인 후 진행 |
 | **NOT RUN** | 사운드 효과음/배경음, 다크모드 전용 테마, 월간 산행 결산 전용 지도 화면, 10개 월드별 개별 랜드마크 픽셀 오브젝트 고도화 | **후속 Phase 5–6 범위** | 집에서 이어서 확장 예정 |
@@ -64,7 +66,7 @@
 ## 5. 기술적 한계 및 다음 작업 순서
 
 ### 기술적 한계 / 참고 사항
-- PRD에 언급된 고양이 레퍼런스 이미지 2장과 모바일 앱 레퍼런스 이미지는 채팅에 첨부되지 않아, PRD 텍스트 사양 기반으로 1차 오리지널 `24×24` 치즈냥이 스프라이트를 제작했습니다. 집에서 레퍼런스 이미지를 첨부해 주시면 스프라이트 픽셀을 정밀 튜닝할 수 있습니다.
+- 사용자가 첨부한 픽셀 고양이 레퍼런스 이미지 2장(통통한 식빵 실루엣·핑크 볼터치·`:3` 표정 + 치즈태비 주황 털/줄무늬)을 `24×20` 순수 8비트 픽셀 스프라이트(`PixelCatSprites.java`)로 반영 완료했습니다.
 - 빌드 도구(JDK 17, Android SDK 36, Gradle 캐시, ADB)는 현재 이 맥의 `/tmp/sseum-devtools`와 `/tmp/sseum-adb.cdyjrt`에 위치합니다. 집 컴퓨터에서는 JDK 17 + Android SDK 36 설치 후 `./gradlew testDebugUnitTest lintDebug assembleDebug`로 동일하게 빌드할 수 있습니다.
 
 ### 다음 작업 순서
@@ -73,6 +75,6 @@
 2. **집 컴퓨터에서 클론 및 브랜치 체크아웃**:
    `git clone https://github.com/tjqmf14-source/ssm2.git && cd ssm2 && git checkout renewal/ssm-3.0-cheese-cat`
 3. **고도화 이어가기**:
-   - 레퍼런스 이미지 기반 `PixelCatSprites` 정밀 튜닝 및 추가 행동(그루밍·하품·미끄러짐) 확장
+   - 추가 캐릭터 행동(그루밍·하품·미끄러짐) 및 10개 월드별 고유 랜드마크 픽셀 오브젝트 확장
    - 월간 산행 결산 전용 화면, 카테고리별 예산, 사운드(기본 OFF), 다크모드 전용 팔레트 추가
    - 실기기 `com.ssm.app` 안전 업데이트(전/후 181건 SHA-256 대조) 및 최종 QA 후 `main` 반영

@@ -10,25 +10,29 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Pure 8-bit 2D pixel art sprite sheet (24x24 logical grid) for "씀냥이" (chubby cheese-tabby cat)
- * plus pixel equipment overlays and world props. Rendered strictly with nearest-neighbor scaling.
+ * Pure 8-bit 2D pixel art sprite sheet (24x20 logical grid) for "씀냥이":
+ * wide chubby loaf silhouette + 4 stubby legs + :3 dot-eye face + pink blush cheeks
+ * + warm cheese-tabby stripes + tiny hiking backpack. Strictly nearest-neighbor rendered.
  */
 final class PixelCatSprites {
-    static final int SIZE = 24;
+    static final int WIDTH = 24;
+    static final int HEIGHT = 20;
+    static final int FOOT_BASELINE_Y = 18;
 
-    // Restrained 8-bit warm pixel palette (PRD 4.4 & 5.3)
-    private static final int K = 0xff29372f; // Deep Charcoal outline
-    private static final int O = 0xffe9a54e; // Cheese Orange primary fur
-    private static final int S = 0xffc97a2e; // Tabby Stripe / shade
-    private static final int C = 0xfff5f0df; // Warm Cream belly & muzzle
-    private static final int P = 0xffe8927c; // Soft Peach nose / blush
-    private static final int E = 0xff1d2621; // Crisp dot eye
-    private static final int G = 0xff365b46; // Forest Green backpack
-    private static final int Y = 0xffe9c46a; // Golden Coin / clasp
-    private static final int B = 0xffa9cfdf; // Sky Blue sweat drop / pack accent
-    private static final int R = 0xffd65d52; // Warm Berry / scarf / roof accent
-    private static final int W = 0xffffffff; // Bright highlight
-    private static final int M = 0xff78945c; // Moss Green leaf / scarf
+    // Restrained warm cheese-tabby 8-bit palette
+    private static final int K = 0xff2b211d; // Warm espresso 1px outline
+    private static final int O = 0xffee9a3e; // Vibrant cheese orange fur
+    private static final int L = 0xfffac26a; // Sunny cream-orange highlight
+    private static final int S = 0xffbd6724; // Caramel tabby stripes & under-shade
+    private static final int C = 0xffffefc9; // Warm cream chest bib
+    private static final int P = 0xfff598aa; // Soft pink blush cheeks
+    private static final int E = 0xff1e1613; // Crisp dot eyes & :3 mouth
+    private static final int G = 0xff3b684e; // Forest green hiking backpack
+    private static final int Y = 0xfff2ca66; // Golden clasp / sparkle / note
+    private static final int B = 0xff9ed4e6; // Sky blue sweat drop / Zzz
+    private static final int R = 0xffe65c65; // Berry red heart / beanie / scarf
+    private static final int W = 0xffffffff; // Pure white highlight
+    private static final int M = 0xff78945c; // Moss green scarf / hat brim
 
     enum Pose {
         IDLE_0, IDLE_1, BLINK,
@@ -44,31 +48,27 @@ final class PixelCatSprites {
     private static final Map<String, Bitmap> CACHE = new HashMap<>();
 
     static {
-        // Consistent 24x24 chubby 4-legged cheese-tabby cat facing right, foot baseline y = 21.
-        // Columns 0..23, Rows 0..23.
+        // Facing LEFT by default (matching reference images); flipped horizontally when walking right.
+        // 24 columns x 20 rows, symmetric face centered at x=7, grounded feet at y=17 (FOOT_BASELINE_Y=18).
         CAT_GRIDS.put(Pose.IDLE_0, new String[]{
                 "........................",
                 "........................",
-                "........................",
-                "........................",
-                "........................",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOOEOOEOOOK..",
-                "......KGGKKOOPCCCCPOOK..",
-                "....KKKGYGKOOCCCCCCOK...",
-                "...KOTKGKKOOOOOOOOOOK...",
-                "..KOT.KKOOSOOSOOOOOOK...",
-                "..KO..KOOOOOOOOOOOOOK...",
-                "..KK..KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                "......KOOOOOOOCCCK......",
-                ".......KOOOOOOOOOK......",
-                ".......KOOOK.KOOOK......",
-                ".......KCKKK.KCKKK......",
-                ".......KKK...KKK........",
+                "....K.....K.............",
+                "...KOK...KOK............",
+                "...KOKKKKKOK.......KK...",
+                "..KOOOSOSOOOK.....KOSK..",
+                "..KOOOOOOOOOOK....KOOK..",
+                "..KOOEOEOEOOOOK...KOSK..",
+                "..KOPOEOEOPOKKKK..KOOK..",
+                "..KOOOCCCOOOKGGGK.KOSK..",
+                "..KOOOCCCOOOKGYGKKOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOOOOOOOOOKKKOOOOOK..",
+                "..KOOSSOOOOOOOOOOOSSK...",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                ".....KOK.KOK..KOK.KOK...",
+                ".....KKK.KKK..KKK.KKK...",
                 "........................",
                 "........................"
         });
@@ -76,76 +76,64 @@ final class PixelCatSprites {
                 "........................",
                 "........................",
                 "........................",
-                "........................",
-                "........................",
-                "........................",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOOEOOEOOOK..",
-                "......KGGKKOOPCCCCPOOK..",
-                "....KKKGYGKOOCCCCCCOK...",
-                "...KOTKGKKOOOOOOOOOOK...",
-                "..KOT.KKOOSOOSOOOOOOK...",
-                "..KO..KOOOOOOOOOOOOOK...",
-                "..KK..KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                ".......KOOOOOOOOOK......",
-                ".......KOOOK.KOOOK......",
-                ".......KCKKK.KCKKK......",
-                ".......KKK...KKK........",
+                "....K.....K.............",
+                "...KOK...KOK........KK..",
+                "...KOKKKKKOK.......KOSK.",
+                "..KOOOSOSOOOK......KOOK.",
+                "..KOOOOOOOOOOK.....KOSK.",
+                "..KOOEOEOEOOOOK....KOOK.",
+                "..KOPOEOEOPOKKKK..KKOSK.",
+                "..KOOOCCCOOOKGGGK.KOOOK.",
+                "..KOOOCCCOOOKGYGKSOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOSSOOOOOOKKKOOOSSK..",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                ".....KOK.KOK..KOK.KOK...",
+                ".....KKK.KKK..KKK.KKK...",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.BLINK, new String[]{
                 "........................",
                 "........................",
-                "........................",
-                "........................",
-                "........................",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOOSSOOSSOK..",
-                "......KGGKKOOPCCCCPOOK..",
-                "....KKKGYGKOOCCCCCCOK...",
-                "...KOTKGKKOOOOOOOOOOK...",
-                "..KOT.KKOOSOOSOOOOOOK...",
-                "..KO..KOOOOOOOOOOOOOK...",
-                "..KK..KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                "......KOOOOOOOCCCK......",
-                ".......KOOOOOOOOOK......",
-                ".......KOOOK.KOOOK......",
-                ".......KCKKK.KCKKK......",
-                ".......KKK...KKK........",
+                "....K.....K.............",
+                "...KOK...KOK............",
+                "...KOKKKKKOK.......KK...",
+                "..KOOOSOSOOOK.....KOSK..",
+                "..KOOOOOOOOOOK....KOOK..",
+                "..KOOSOEOOSOOOK...KOSK..",
+                "..KOPOEOEOPOKKKK..KOOK..",
+                "..KOOOCCCOOOKGGGK.KOSK..",
+                "..KOOOCCCOOOKGYGKKOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOOOOOOOOOKKKOOOOOK..",
+                "..KOOSSOOOOOOOOOOOSSK...",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                ".....KOK.KOK..KOK.KOK...",
+                ".....KKK.KKK..KKK.KKK...",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.WALK_0, new String[]{
                 "........................",
-                "........................",
-                "........................",
-                "........................",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOOEOOEOOOK..",
-                "..KK..KGGKKOOPCCCCPOOK..",
-                ".KOTKKKGYGKOOCCCCCCOK...",
-                "..KOT.KGKKOOOOOOOOOOK...",
-                "...KK.KKOOSOOSOOOOOOK...",
-                "......KOOOOOOOOOOOOOK...",
-                "......KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                ".......KOOOOOOOOOK......",
-                "......KOOOK...KOOOK.....",
-                ".....KCKKK.....KCKKK....",
-                ".....KKK.......KKK......",
-                "........................",
+                "....K.....K.............",
+                "...KOK...KOK............",
+                "...KOKKKKKOK........KK..",
+                "..KOOOSOSOOOK......KOSK.",
+                "..KOOOOOOOOOOK.....KOOK.",
+                "..KOOEOEOEOOOOK....KOSK.",
+                "..KOPOEOEOPOKKKK...KOOK.",
+                "..KOOOCCCOOOKGGGK.KKOSK.",
+                "..KOOOCCCOOOKGYGK.KOOOK.",
+                "..KOOOOOOOOOKGGGKSOOOK..",
+                "..KOOOOOOOOOOKKKOOOOOK..",
+                "..KOOSSOOOOOOOOOOOSSK...",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                "....KOK...KOKKOK...KOK..",
+                "....KKK...KKKKKK...KKK..",
                 "........................",
                 "........................",
                 "........................"
@@ -153,50 +141,42 @@ final class PixelCatSprites {
         CAT_GRIDS.put(Pose.WALK_1, new String[]{
                 "........................",
                 "........................",
-                "........................",
-                "........................",
-                "........................",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOOEOOEOOOK..",
-                "......KGGKKOOPCCCCPOOK..",
-                "...KK.KGYGKOOCCCCCCOK...",
-                "..KOTKKGKKOOOOOOOOOOK...",
-                "..KO..KKOOSOOSOOOOOOK...",
-                "..KK..KOOOOOOOOOOOOOK...",
-                "......KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                ".......KOOOOOOOOOK......",
-                "........KOOOKKOOOK......",
-                "........KCKKKKCKKK......",
-                "........KKK..KKK........",
-                "........................",
+                "....K.....K.............",
+                "...KOK...KOK.......KK...",
+                "...KOKKKKKOK......KOSK..",
+                "..KOOOSOSOOOK.....KOOK..",
+                "..KOOOOOOOOOOK....KOSK..",
+                "..KOOEOEOEOOOOK...KOOK..",
+                "..KOPOEOEOPOKKKK.KKOSK..",
+                "..KOOOCCCOOOKGGGKKOOOK..",
+                "..KOOOCCCOOOKGYGKSOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOOOOOOOOOKKKOOOOOK..",
+                "..KOOSSOOOOOOOOOOOSSK...",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                "......KOKKOK...KOKKOK...",
+                "......KKKKKK...KKKKKK...",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.CLIMB_0, new String[]{
-                "........................",
-                "........................",
-                "........................",
-                "..............KK...KK...",
-                ".............KOKK.KKOK..",
-                ".............KOOSOSOK...",
-                "............KOOOOOOOOOK.",
-                ".......KK...KOOEOOEOOOK.",
-                "......KGGKK.KOOPCCCCPOK.",
-                ".....KKGYGK.KOOCCCCCCK..",
-                "....KOTKGKKOOOOOOOOOOK..",
-                "...KO..KKOOSOOSOOOOOOK..",
-                "...KK..KOOOOOOOOOOOKK...",
-                ".......KOOOSOOOSCCCKOK..",
-                ".......KOOOOOOOCCCKKCK..",
-                ".......KOOOOOOOOOK..KK..",
-                "......KOOOK..KOOOK......",
-                ".....KCKKK....KKK.......",
-                ".....KKK................",
-                "........................",
+                "...K.....K..............",
+                "..KOK...KOK.............",
+                "..KOKKKKKOK.............",
+                ".KOOOSOSOOOK........KK..",
+                ".KOOOOOOOOOOK......KOSK.",
+                ".KOOEOEOEOOOOK.....KOOK.",
+                ".KOPOEOEOPOKKKK....KOSK.",
+                ".KOOOCCCOOOKGGGK..KKOOK.",
+                ".KOOOCCCOOOKGYGK.KOOOSK.",
+                "..KOOOOOOOOKGGGK.KOOOOK.",
+                "..KOOOOOOOOOOKKKOOOOOK..",
+                "...KOOSSOOOOOOOOOOSSK...",
+                "....KSSOOOOOOOOOOSSK....",
+                ".....KKKKKKKKKKKKKK.....",
+                "....KOK...KOK...KOK.....",
+                "....KKK...KKK...KKK.....",
                 "........................",
                 "........................",
                 "........................",
@@ -204,233 +184,197 @@ final class PixelCatSprites {
         });
         CAT_GRIDS.put(Pose.CLIMB_1, new String[]{
                 "........................",
-                "........................",
-                "........................",
-                "........................",
-                "..............KK...KK...",
-                ".............KOKK.KKOK..",
-                ".............KOOSOSOK...",
-                "............KOOOOOOOOOK.",
-                ".......KK...KOOEOOEOOOK.",
-                "......KGGKK.KOOPCCCCPOK.",
-                ".....KKGYGK.KOOCCCCCCK..",
-                "....KOTKGKKOOOOOOOOOOK..",
-                "...KO..KKOOSOOSOOOOOOK..",
-                "...KK..KOOOOOOOOOOOOOK..",
-                ".......KOOOSOOOSCCCCK...",
-                ".......KOOOOOOOCCCK.....",
-                ".......KOOOOOOOOOK......",
-                ".......KOOOK.KOOOK......",
-                ".......KCKKK..KCKKK.....",
-                ".......KKK....KKK.......",
-                "........................",
+                "...K.....K..............",
+                "..KOK...KOK.............",
+                "..KOKKKKKOK.......KK....",
+                ".KOOOSOSOOOK.....KOSK...",
+                ".KOOOOOOOOOOK....KOOK...",
+                ".KOOEOEOEOOOOK...KOSK...",
+                ".KOPOEOEOPOKKKK.KKOOK...",
+                ".KOOOCCCOOOKGGGKKOOOSK..",
+                ".KOOOCCCOOOKGYGKSOOOOK..",
+                "..KOOOOOOOOKGGGKOOOOOK..",
+                "..KOOOOOOOOOOKKKOOOOOK..",
+                "...KOOSSOOOOOOOOOOSSK...",
+                "....KSSOOOOOOOOOOSSK....",
+                ".....KKKKKKKKKKKKKK.....",
+                "......KOK..KOK..KOK.....",
+                "......KKK..KKK..KKK.....",
                 "........................",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.TIRED_0, new String[]{
                 "........................",
+                ".B......................",
+                "BBB.....................",
+                "BBB.....................",
+                "....K.....K.............",
+                "...KOK...KOK............",
+                "...KOKKKKKOK............",
+                "..KOOOSOSOOOK...........",
+                "..KOOOOOOOOOOK..........",
+                "..KOOSOEOOSOOOK.....KK..",
+                "..KOPOEOEOPOKKKK...KOSK.",
+                "..KOOOCCCOOOKGGGK.KKOOK.",
+                "..KOOOCCCOOOKGYGKKOOOSK.",
+                "..KOOOOOOOOOKGGGKSOOOOK.",
+                "..KOOSSOOOOOOKKKOOOOSSK.",
+                "..KSSOOOOOOOOOOOOOOSSK..",
+                "...KKKKKKKKKKKKKKKKKK...",
                 "........................",
-                "........................",
-                "........................",
-                "...................B....",
-                "..................BBB...",
-                "..................BBB...",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOOSKOOSKOK..",
-                "......KGGKKOOPCCCCPOOK..",
-                ".....KKGYGKOOCCCCCCOK...",
-                "....KOTKGKKOOOOOOOOOK...",
-                "...KO..KKOOSOOSOOOOOK...",
-                "...KK.KOOOOOOOOOOOOOK...",
-                "......KOOOSOOOSCCCCK....",
-                ".....KOOOOOOOOCCCCK.....",
-                ".....KCKOOOOOOOOCCK.....",
-                ".....KKKOOOOOOOOOKK.....",
-                ".......KKKKKKKKKK.......",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.TIRED_1, new String[]{
                 "........................",
                 "........................",
+                ".B......................",
+                "BBB.....................",
+                "....K.....K.............",
+                "...KOK...KOK............",
+                "...KOKKKKKOK............",
+                "..KOOOSOSOOOK...........",
+                "..KOOOOOOOOOOK..........",
+                "..KOOSOEOOSOOOK.........",
+                "..KOPOEOEOPOKKKK...KK...",
+                "..KOOOCCCOOOKGGGK.KOSK..",
+                "..KOOOCCCOOOKGYGKKKOOK..",
+                "..KOOOOOOOOOKGGGKSOOSK..",
+                "..KOOSSOOOOOOKKKOOOOSSK.",
+                "..KSSOOOOOOOOOOOOOOSSK..",
+                "...KKKKKKKKKKKKKKKKKK...",
                 "........................",
-                "........................",
-                "........................",
-                "...................B....",
-                "..................BBB...",
-                "........................",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOOSSOOSSOK..",
-                "......KGGKKOOPCCCCPOOK..",
-                ".....KKGYGKOOCCCCCCOK...",
-                "....KOTKGKKOOOOOOOOOK...",
-                "...KO..KKOOSOOSOOOOOK...",
-                "...KK.KOOOOOOOOOOOOOK...",
-                "......KOOOSOOOSCCCCK....",
-                ".....KCKOOOOOOOOCCK.....",
-                ".....KKKOOOOOOOOOKK.....",
-                ".......KKKKKKKKKK.......",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.HAPPY_0, new String[]{
-                "....................YY..",
-                "....................Y...",
-                "..................YYY...",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "....KK......KOOSOSOK....",
-                "...KOT.....KOOOOOOOOOK..",
-                "...KO..KK..KOKEOOKEOOK..",
-                "...KO.KGGKKOOPCCCCPOOK..",
-                "....KKKGYGKOOCCCCCCOK...",
-                "......KGKKOOOOOOOOOOK...",
-                "......KKOOSOOSOOOOOOK...",
-                "......KOOOOOOOOOOOOOK...",
-                "......KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                ".......KOOOOOOOOOK......",
-                "......KOOOK...KOOOK.....",
-                ".....KCKKK.....KCKKK....",
-                ".....KKK.......KKK......",
-                "........................",
-                "........................",
+                ".YY.....................",
+                ".Y......................",
+                "YYY.K.....K.............",
+                "...KOK...KOK.......KK...",
+                "...KOKKKKKOK......KOSK..",
+                "..KOOOSOSOOOK.....KOOK..",
+                "..KOOOOOOOOOOK....KOSK..",
+                "..KOOEOEOEOOOOK...KOOK..",
+                "..KOPOEOEOPOKKKK.KKOSK..",
+                "..KOOOCCCOOOKGGGKKOOOK..",
+                "..KOOOCCCOOOKGYGKSOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOSSOOOOOOKKKOOOSSK..",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                "....KOK...KOK...KOK.....",
+                "....KKK...KKK...KKK.....",
                 "........................",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.HAPPY_1, new String[]{
-                "...................YY...",
-                "...................Y....",
-                ".................YYY....",
-                "........................",
-                ".............KK...KK....",
-                "...KK.......KOKK.KKOK...",
-                "..KOT.......KOOSOSOK....",
-                "..KO.......KOOOOOOOOOK..",
-                "...KO..KK..KOKEOOKEOOK..",
-                "....KKKGGKKOOPCCCCPOOK..",
-                "......KGYGKOOCCCCCCOK...",
-                "......KGKKOOOOOOOOOOK...",
-                "......KKOOSOOSOOOOOOK...",
-                "......KOOOOOOOOOOOOOK...",
-                "......KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                ".......KOOOOOOOOOK......",
-                ".......KOOOK.KOOOK......",
-                ".......KCKKK.KCKKK......",
-                ".......KKK...KKK........",
-                "........................",
-                "........................",
+                "YY......................",
+                "Y.......................",
+                "YYY.....................",
+                "....K.....K........KK...",
+                "...KOK...KOK......KOSK..",
+                "...KOKKKKKOK......KOOK..",
+                "..KOOOSOSOOOK.....KOSK..",
+                "..KOOOOOOOOOOK...KKOOK..",
+                "..KOOEOEOEOOOOK.KOOOSK..",
+                "..KOPOEOEOPOKKKK.KOOOK..",
+                "..KOOOCCCOOOKGGGKSOOOK..",
+                "..KOOOCCCOOOKGYGKOOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOSSOOOOOOKKKOOOSSK..",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                ".....KOK.KOK..KOK.KOK...",
+                ".....KKK.KKK..KKK.KKK...",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.SLEEP_0, new String[]{
                 "........................",
-                "........................",
-                "........................",
-                "........................",
                 "..................BBB...",
+                "....................B...",
                 "...................B....",
                 "..................BBB...",
                 "........................",
                 "........................",
-                "........................",
-                "........................",
-                ".........KK...KK........",
-                "........KOKK.KKOK.......",
-                "......KKKOOSOSOKKK......",
-                ".....KOOOOOOOOOOOOK.....",
-                "....KOOOSOOSSOOSOOOK....",
-                "...KOOOOOOKOOOKOOOOOK...",
-                "...KOOOOPCCCCCCPOOOOK...",
-                "...KOOOOCCCCCCCCOOOOK...",
-                "....KOOOOOOOOOOOOOOK....",
-                ".....KKKKKKKKKKKKKK.....",
+                "....K.....K.............",
+                "...KOK...KOK............",
+                "...KOKKKKKOK............",
+                "..KOOOSOSOOOKKKK........",
+                "..KOOOOOOOOOOOOOOKKK....",
+                "..KOOSOEOOSOOOOOOOOOK...",
+                "..KOPOEOEOPOOSSOOOOOK...",
+                "..KOOOCCCOOOOOOOOOOOK...",
+                "..KSSOOOOOOOOOOOOOSSK...",
+                "...KKKKKKKKKKKKKKKKK....",
                 "........................",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.SLEEP_1, new String[]{
-                "........................",
-                "........................",
-                "........................",
                 "..................BBB...",
+                "....................B...",
                 "...................B....",
                 "..................BBB...",
                 "........................",
                 "........................",
                 "........................",
                 "........................",
-                "........................",
-                "........................",
-                ".........KK...KK........",
-                "........KOKK.KKOK.......",
-                "......KKKOOSOSOKKK......",
-                ".....KOOOOOOOOOOOOK.....",
-                "....KOOOSOOSSOOSOOOK....",
-                "...KOOOOOOKOOOKOOOOOK...",
-                "...KOOOOPCCCCCCPOOOOK...",
-                "....KOOOOCCCCCCOOOOK....",
-                ".....KKKKKKKKKKKKKK.....",
+                "....K.....K.............",
+                "...KOK...KOK............",
+                "...KOKKKKKOKKKK.........",
+                "..KOOOSOSOOOOOOOOKKK....",
+                "..KOOOOOOOOOOOOOOSSOK...",
+                "..KOOSOEOOSOOOOOOOOOK...",
+                "..KOPOEOEOPOOOOOOOOOK...",
+                "..KSSOOOOOOOOOOOOOSSK...",
+                "...KKKKKKKKKKKKKKKKK....",
                 "........................",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.PET, new String[]{
-                "...............RR.RR....",
-                "..............RRRRRRR...",
-                "...............RRRRR....",
-                "................RRR.....",
-                ".................R......",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOKEOOKEOOK..",
-                "......KGGKKOOPPCCPPOOK..",
-                "....KKKGYGKOOCCCCCCOK...",
-                "...KOTKGKKOOOOOOOOOOK...",
-                "..KOT.KKOOSOOSOOOOOOK...",
-                "..KO..KOOOOOOOOOOOOOK...",
-                "..KK..KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                "......KOOOOOOOCCCK......",
-                ".......KOOOOOOOOOK......",
-                ".......KOOOK.KOOOK......",
-                ".......KCKKK.KCKKK......",
-                ".......KKK...KKK........",
+                "....RR.RR...............",
+                "...RRRRRRR..............",
+                "....RRRRR...............",
+                ".....RRR................",
+                "....K.R...K.............",
+                "...KOK...KOK.......KK...",
+                "...KOKKKKKOK......KOSK..",
+                "..KOOOSOSOOOK.....KOOK..",
+                "..KOOSOEOOSOOOK...KOSK..",
+                "..KOPOEOEOPOKKKK.KKOOK..",
+                "..KOOOCCCOOOKGGGKKOOSK..",
+                "..KOOOCCCOOOKGYGKSOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOSSOOOOOOKKKOOOSSK..",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                ".....KOK.KOK..KOK.KOK...",
+                ".....KKK.KKK..KKK.KKK...",
                 "........................",
                 "........................"
         });
         CAT_GRIDS.put(Pose.CELEBRATE, new String[]{
-                ".........Y..........Y...",
-                "........YYY........YYY..",
-                ".........Y..........Y...",
-                ".............KK...KK....",
-                "............KOKK.KKOK...",
-                "............KOOSOSOK....",
-                "...........KOOOOOOOOOK..",
-                ".......KK..KOKEOOKEOOK..",
-                "......KGGKKOOPCCCCPOOK..",
-                "....KKKGYGKOOCCCCCCOK...",
-                "...KOTKGKKOOOOOOOOOOKK..",
-                "..KOT.KKOOSOOSOOOOOOKCK.",
-                "..KO..KOOOOOOOOOOOOOKKK.",
-                "..KK..KOOOSOOOSCCCCK....",
-                "......KOOOOOOOCCCCK.....",
-                ".......KOOOOOOOOOK......",
-                "......KOOOK...KOOOK.....",
-                ".....KCKKK.....KCKKK....",
-                ".....KKK.......KKK......",
-                "........................",
+                ".Y..........Y...........",
+                "YYY........YYY..........",
+                ".Y..K.....K.Y...........",
+                "...KOK...KOK.......KK...",
+                "...KOKKKKKOK......KOSK..",
+                "..KOOOSOSOOOK.....KOOK..",
+                "..KOOEOEOEOOOOK...KOSK..",
+                "..KOPOEOEOPOKKKK.KKOOK..",
+                "..KOOOCCCOOOKGGGKKOOSK..",
+                "..KOOOCCCOOOKGYGKSOOOK..",
+                "..KOOOOOOOOOKGGGKOOOOK..",
+                "..KOOSSOOOOOOKKKOOOSSK..",
+                "...KSSOOOOOOOOOOOSSK....",
+                "....KKKKKKKKKKKKKKKK....",
+                "....KOK...KOK...KOK.....",
+                "....KKK...KKK...KKK.....",
                 "........................",
                 "........................",
                 "........................",
@@ -453,7 +397,7 @@ final class PixelCatSprites {
         Bitmap cached = CACHE.get(key);
         if (cached != null) return cached;
 
-        Bitmap bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        Bitmap bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
         String[] grid = CAT_GRIDS.get(pose);
         if (grid == null) grid = CAT_GRIDS.get(Pose.IDLE_0);
 
@@ -463,21 +407,19 @@ final class PixelCatSprites {
             default -> G;
         };
 
-        for (int y = 0; y < SIZE; y++) {
+        for (int y = 0; y < HEIGHT; y++) {
             String row = grid[y];
-            for (int x = 0; x < SIZE; x++) {
-                char ch = row.charAt(x);
-                int color = colorFor(ch, packColor);
+            for (int x = 0; x < WIDTH; x++) {
+                int color = colorFor(row.charAt(x), packColor);
                 if (color != 0) bmp.setPixel(x, y, color);
             }
         }
 
-        // Apply pixel-accurate equipment overlays without breaking the 24x24 silhouette
         if (pose != Pose.SLEEP_0 && pose != Pose.SLEEP_1) {
-            int headShiftY = (pose == Pose.WALK_0 || pose == Pose.HAPPY_0 || pose == Pose.CELEBRATE) ? -1
-                    : (pose == Pose.TIRED_0 || pose == Pose.TIRED_1 ? 2 : (pose == Pose.CLIMB_0 ? -2 : 0));
-            applyHat(bmp, safe(hatId), headShiftY);
-            applyScarf(bmp, safe(scarfId), headShiftY);
+            int headY = (pose == Pose.WALK_0 || pose == Pose.CLIMB_0) ? 2
+                    : (pose == Pose.TIRED_0 || pose == Pose.TIRED_1 ? 5 : 3);
+            applyHat(bmp, safe(hatId), headY);
+            applyScarf(bmp, safe(scarfId), headY + 7);
         }
 
         CACHE.put(key, bmp);
@@ -523,21 +465,6 @@ final class PixelCatSprites {
                 ".KSSSSSSSSSSSSK.",
                 ".KYYYYYYYYYYYYK.",
                 "..KKKKKKKKKKKK.."
-        });
-    }
-
-    static Bitmap flag() {
-        return cachedGrid("prop_flag", new String[]{
-                ".KK........",
-                ".KRRRRR....",
-                ".KRYYYYR...",
-                ".KRRRRR....",
-                ".K.........",
-                ".K.........",
-                ".K.........",
-                ".K.........",
-                ".K.........",
-                "KKK........"
         });
     }
 
@@ -594,9 +521,23 @@ final class PixelCatSprites {
     }
 
     static void drawPixelBitmap(Canvas canvas, Bitmap bmp, float left, float top, int scale, Paint paint) {
-        Rect dst = new Rect(Math.round(left), Math.round(top),
-                Math.round(left) + bmp.getWidth() * scale, Math.round(top) + bmp.getHeight() * scale);
-        canvas.drawBitmap(bmp, null, dst, paint);
+        drawPixelBitmap(canvas, bmp, left, top, scale, false, paint);
+    }
+
+    static void drawPixelBitmap(Canvas canvas, Bitmap bmp, float left, float top, int scale,
+                                boolean flipHorizontal, Paint paint) {
+        int dstW = bmp.getWidth() * scale;
+        int dstH = bmp.getHeight() * scale;
+        int l = Math.round(left);
+        int t = Math.round(top);
+        if (!flipHorizontal) {
+            canvas.drawBitmap(bmp, null, new Rect(l, t, l + dstW, t + dstH), paint);
+        } else {
+            canvas.save();
+            canvas.scale(-1f, 1f, l + dstW / 2f, t + dstH / 2f);
+            canvas.drawBitmap(bmp, null, new Rect(l, t, l + dstW, t + dstH), paint);
+            canvas.restore();
+        }
     }
 
     private static Bitmap cachedGrid(String key, String[] grid) {
@@ -615,45 +556,39 @@ final class PixelCatSprites {
         return bmp;
     }
 
-    private static void applyHat(Bitmap bmp, String hatId, int dy) {
+    private static void applyHat(Bitmap bmp, String hatId, int topY) {
         if (hatId.isEmpty()) return;
-        int baseY = 4 + dy;
         switch (hatId) {
             case "hat_beanie" -> {
-                px(bmp, 15, baseY - 1, Y); px(bmp, 16, baseY - 1, Y);
-                fillRect(bmp, 13, baseY, 18, baseY + 1, R);
-                fillRect(bmp, 12, baseY + 1, 19, baseY + 1, K);
+                px(bmp, 7, topY - 1, Y); px(bmp, 8, topY - 1, Y);
+                fillRect(bmp, 5, topY, 10, topY + 1, R);
+                fillRect(bmp, 4, topY + 1, 11, topY + 1, K);
             }
             case "hat_explorer" -> {
-                fillRect(bmp, 13, baseY, 18, baseY + 1, G);
-                fillRect(bmp, 11, baseY + 1, 20, baseY + 1, M);
-                px(bmp, 15, baseY, Y); px(bmp, 16, baseY, Y);
+                fillRect(bmp, 5, topY, 10, topY + 1, G);
+                fillRect(bmp, 3, topY + 1, 12, topY + 1, M);
+                px(bmp, 7, topY, Y); px(bmp, 8, topY, Y);
             }
             case "hat_straw" -> {
-                fillRect(bmp, 13, baseY, 18, baseY, Y);
-                fillRect(bmp, 11, baseY + 1, 20, baseY + 1, Y);
-                fillRect(bmp, 13, baseY + 1, 18, baseY + 1, R);
+                fillRect(bmp, 5, topY, 10, topY, Y);
+                fillRect(bmp, 3, topY + 1, 12, topY + 1, Y);
+                fillRect(bmp, 5, topY + 1, 10, topY + 1, R);
             }
             case "hat_crown" -> {
-                px(bmp, 13, baseY - 1, Y); px(bmp, 15, baseY - 1, Y); px(bmp, 18, baseY - 1, Y);
-                fillRect(bmp, 13, baseY, 18, baseY + 1, Y);
-                px(bmp, 15, baseY, R); px(bmp, 16, baseY, R);
-            }
-            case "hat_flower" -> {
-                px(bmp, 18, baseY, W); px(bmp, 19, baseY - 1, W); px(bmp, 20, baseY, W);
-                px(bmp, 19, baseY + 1, W); px(bmp, 19, baseY, Y);
+                px(bmp, 5, topY - 1, Y); px(bmp, 8, topY - 1, Y); px(bmp, 10, topY - 1, Y);
+                fillRect(bmp, 5, topY, 10, topY + 1, Y);
+                px(bmp, 7, topY, R); px(bmp, 8, topY, R);
             }
             default -> { }
         }
     }
 
-    private static void applyScarf(Bitmap bmp, String scarfId, int dy) {
+    private static void applyScarf(Bitmap bmp, String scarfId, int y) {
         if (scarfId.isEmpty()) return;
-        int y = 12 + dy;
         int c = "scarf_crimson".equals(scarfId) ? R : M;
-        fillRect(bmp, 12, y, 18, y + 1, c);
-        px(bmp, 12, y + 2, c);
-        px(bmp, 13, y + 2, Y);
+        fillRect(bmp, 4, y, 10, y + 1, c);
+        px(bmp, 10, y + 2, c);
+        px(bmp, 9, y + 2, Y);
     }
 
     private static void fillRect(Bitmap bmp, int x0, int y0, int x1, int y1, int color) {
@@ -670,7 +605,8 @@ final class PixelCatSprites {
         return switch (ch) {
             case 'K' -> K;
             case 'O' -> O;
-            case 'S', 'T' -> S;
+            case 'L' -> L;
+            case 'S' -> S;
             case 'C' -> C;
             case 'P' -> P;
             case 'E' -> E;

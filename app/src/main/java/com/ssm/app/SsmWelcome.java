@@ -289,18 +289,18 @@ final class SsmWelcome {
                 canvas.drawRect(x, y + px * 5, x + step, h, fillPaint);
             }
 
-            // Large prominent 24x24 pixel 씀냥이 bouncing joyfully!
-            int catScale = Math.max(4, Math.round(getResources().getDisplayMetrics().density * 4.5f));
+            // Large prominent chubby loaf pixel 씀냥이 bouncing joyfully!
+            int catScale = Math.max(4, Math.round(getResources().getDisplayMetrics().density * 4.8f));
             int frame = ((int) (timeSec * 4.2f)) % 2;
             PixelCatSprites.Pose pose = frame == 0 ? PixelCatSprites.Pose.HAPPY_0 : PixelCatSprites.Pose.HAPPY_1;
-            Bitmap cat = PixelCatSprites.cat(pose, "hat_explorer", "scarf_moss", "");
+            Bitmap cat = PixelCatSprites.cat(pose, "", "", "");
             int hop = ValueAnimator.areAnimatorsEnabled()
-                    ? Math.round((float) Math.abs(Math.sin(timeSec * 5.2f)) * px * 2.5f) : 0;
+                    ? Math.round((float) Math.abs(Math.sin(timeSec * 5.2f)) * px * 2.2f) : 0;
 
             float groundY = Math.round((hillTop - h * 0.08f) / px) * px;
             float left = (w - cat.getWidth() * catScale) / 2f;
-            float top = groundY - (21 * catScale) - hop;
-            PixelCatSprites.drawPixelBitmap(canvas, cat, left, top, catScale, pixelPaint);
+            float top = groundY - (PixelCatSprites.FOOT_BASELINE_Y * catScale) - hop;
+            PixelCatSprites.drawPixelBitmap(canvas, cat, left, top, catScale, false, pixelPaint);
 
             // Tiny butterfly fluttering nearby
             Bitmap bf = PixelCatSprites.butterfly(((int) (timeSec * 8f)) % 2);

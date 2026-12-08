@@ -117,13 +117,17 @@ final class CampSceneView extends View {
             canvas.drawCircle(w * 0.76f, groundY - px * 2, px * 10, fillPaint);
             PixelCatSprites.drawPixelBitmap(canvas, fire, w * 0.70f, groundY - fire.getHeight() * propScale + px * 2, propScale, pixelPaint);
         } else {
-            // Flag post default
-            Bitmap flag = PixelCatSprites.flag();
-            PixelCatSprites.drawPixelBitmap(canvas, flag, w * 0.76f, groundY - flag.getHeight() * propScale + px * 2, propScale, pixelPaint);
+            // Cozy twilight fireflies floating over meadow
+            fillPaint.setColor(0xffe9e57d);
+            for (int i = 0; i < 4; i++) {
+                float fx = w * (0.68f + i * 0.06f) + (float) Math.sin(timeSec * 2f + i) * px * 2;
+                float fy = groundY - px * (5 + i * 2) + (float) Math.cos(timeSec * 2.5f + i) * px;
+                canvas.drawRect(fx, fy, fx + px * 1.4f, fy + px * 1.4f, fillPaint);
+            }
         }
 
-        // Resting / sleeping 씀냥이 at center
-        int catScale = Math.max(3, Math.round(getResources().getDisplayMetrics().density * 3.0f));
+        // Resting / sleeping chubby loaf 씀냥이 at center
+        int catScale = Math.max(3, Math.round(getResources().getDisplayMetrics().density * 3.4f));
         int frame = ((int) (timeSec * 2.2f)) % 2;
         PixelCatSprites.Pose pose = System.currentTimeMillis() < petUntilMs
                 ? PixelCatSprites.Pose.PET
@@ -133,7 +137,7 @@ final class CampSceneView extends View {
                 profile != null ? profile.equippedScarf() : "",
                 profile != null ? profile.equippedPack() : "");
         float left = w * 0.48f - (cat.getWidth() * catScale) / 2f;
-        float top = groundY - (20 * catScale) + px * 2;
+        float top = groundY - (PixelCatSprites.FOOT_BASELINE_Y * catScale) + px * 3;
         PixelCatSprites.drawPixelBitmap(canvas, cat, left, top, catScale, pixelPaint);
     }
 

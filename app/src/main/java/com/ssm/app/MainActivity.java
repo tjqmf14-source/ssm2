@@ -74,7 +74,8 @@ public final class MainActivity extends Activity {
 
     private enum Page {
         HOME("홈", Icon.HOME), TRANSACTIONS("거래", Icon.TRANSACTIONS),
-        ANALYSIS("분석", Icon.ANALYSIS), SETTINGS("설정", Icon.SETTINGS);
+        ANALYSIS("분석", Icon.ANALYSIS), ADVENTURE("모험", Icon.ADVENTURE),
+        SETTINGS("설정", Icon.SETTINGS);
 
         final String label;
         final Icon icon;
@@ -449,7 +450,8 @@ public final class MainActivity extends Activity {
         results = null;
         content.addView(header());
         int generation = ++renderGeneration;
-        if ((page == Page.HOME || page == Page.ANALYSIS) && (snapshot == null || !snapshot.month.equals(month))) {
+        if ((page == Page.HOME || page == Page.ANALYSIS || page == Page.ADVENTURE)
+                && (snapshot == null || !snapshot.month.equals(month))) {
             renderNavigation();
             ui.add(content, ui.text("소비 기록을 불러오고 있어요", 14, MUTED, false), 35);
             YearMonth selectedMonth = month;
@@ -476,6 +478,7 @@ public final class MainActivity extends Activity {
             case HOME -> renderHome();
             case TRANSACTIONS -> { if (showingReview) renderReview(); else renderTransactions(); }
             case ANALYSIS -> renderAnalysis();
+            case ADVENTURE -> renderAdventure();
             case SETTINGS -> renderSettings();
         }
         renderNavigation();
@@ -489,10 +492,9 @@ public final class MainActivity extends Activity {
         LinearLayout title = ui.row();
         if (page == Page.HOME) {
             ImageView mark = new ImageView(this);
-            mark.setImageResource(R.drawable.ic_ssm_mark);
-            mark.setBackground(ui.shape(BRAND_DARK, 13, 0));
+            mark.setImageResource(R.drawable.ic_ssm_app);
             mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            title.addView(mark, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+            title.addView(mark, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
             TextView brand = ui.heading("씀", 27);
             LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(-2, -2);
             brandParams.setMarginStart(ui.dp(10));
@@ -500,7 +502,8 @@ public final class MainActivity extends Activity {
         } else {
             String label = switch (page) {
                 case TRANSACTIONS -> showingReview ? "확인함" : "거래 내역";
-                case ANALYSIS -> "소비 분석";
+                case ANALYSIS -> "산행 리포트";
+                case ADVENTURE -> "치즈냥이 월드";
                 case SETTINGS -> "가계부 설정";
                 default -> page.label;
             };
@@ -508,6 +511,19 @@ public final class MainActivity extends Activity {
         }
         ui.weight(row, title, 0);
         if (page == Page.HOME) {
+            if (snapshot != null && snapshot.profile != null) {
+                TextView lv = ui.pixelLabel("Lv." + snapshot.profile.level(), 11, SURFACE);
+                lv.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
+                lv.setBackground(ui.shape(BRAND, 99, 0));
+                row.addView(lv);
+
+                TextView coins = ui.pixelLabel("● " + snapshot.profile.coinBalance(), 11, BRAND_DARK);
+                coins.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
+                coins.setBackground(ui.shape(GOLD, 99, 0));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+                clp.setMarginStart(ui.dp(6));
+                row.addView(coins, clp);
+            }
             Button visibility = ui.button(isAmountHidden() ? "금액 보기" : "금액 숨김", false, v -> {
                 getSharedPreferences("visual_preferences", MODE_PRIVATE).edit()
                         .putBoolean("hide_amounts", !isAmountHidden()).apply();
@@ -515,7 +531,11 @@ public final class MainActivity extends Activity {
                 renderPage();
             });
             visibility.setTextSize(11);
-            row.addView(visibility);
+            visibility.setMinHeight(ui.dp(38));
+            visibility.setMinimumHeight(ui.dp(38));
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2);
+            vlp.setMarginStart(ui.dp(6));
+            row.addView(visibility, vlp);
         }
         if (page == Page.TRANSACTIONS && !showingReview) {
             row.addView(ui.button("+ 거래 추가", true, v -> showTransactionForm(null)));
@@ -642,8 +662,15 @@ public final class MainActivity extends Activity {
         int count = snapshot.count;
         List<Transaction> recent = snapshot.recent;
         List<TransactionDb.CategoryTotal> categories = snapshot.categories;
-        ui.add(content, monthPicker(), 10);
-        ui.add(content, monthSummary(expense, income, count), 14);
+        long budget = LedgerPreferences.readBudget(this, month.toString());
+        long fixedBudget = readFixedBudget();
+        TerrainEngine.TerrainProfile terrain = TerrainEngine.build(month, snapshot.days, budget, fixedBudget, LocalDate.now());
+        SsmGameEngine.PlayerProfile profile = snapshot.profile != null ? snapshot.profile : SsmGameEngine.loadProfile(this);
+        SsmGameEngine.WorldDef world = SsmGameEngine.worldById(profile.selectedWorld());
+
+        ui.add(content, monthPicker(), 8);
+        ui.add(content, mountainHeroCard(terrain, world, profile, expense, income, count), 12);
+        renderHomeMissionStrip(terrain);
         renderHomeActions();
         renderBudget(content, expense);
         ui.add(content, leaderboard(categories, expense), 14);
@@ -672,6 +699,143 @@ public final class MainActivity extends Activity {
             ui.add(hint, ui.button("알림 접근 설정", false, v -> showNotificationAccessDisclosure()), 10);
             ui.add(content, hint, 16);
         }
+    }
+
+    private LinearLayout mountainHeroCard(TerrainEngine.TerrainProfile terrain, SsmGameEngine.WorldDef world,
+                                          SsmGameEngine.PlayerProfile profile, long expense, long income, int count) {
+        LinearLayout card = ui.column();
+        card.setBackground(ui.shape(BRAND_DARK, 26, 0));
+        card.setClipToOutline(true);
+
+        // Top editorial game & today-spend header inside unified hero
+        LinearLayout topArea = ui.column();
+        topArea.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(12));
+
+        LinearLayout topRow = ui.row();
+        TextView worldTag = ui.pixelLabel(world.name(), 11, BRAND_DARK);
+        worldTag.setPadding(ui.dp(9), ui.dp(3), ui.dp(9), ui.dp(3));
+        worldTag.setBackground(ui.shape(GOLD, 99, 0));
+        topRow.addView(worldTag);
+
+        TextView moodTag = ui.text(terrain.metrics().mood().label, 11, HERO_MUTED, true);
+        moodTag.setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3));
+        moodTag.setBackground(ui.shape(0x22ffffff, 99, 0));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, -2);
+        mlp.setMarginStart(ui.dp(6));
+        topRow.addView(moodTag, mlp);
+
+        ui.weight(topRow, new View(this), 0);
+
+        TextView countTag = ui.text(count + "건 기록", 11, BRAND_DARK, true);
+        countTag.setSingleLine(true);
+        countTag.setPadding(ui.dp(9), ui.dp(3), ui.dp(9), ui.dp(3));
+        countTag.setBackground(ui.shape(LIME, 99, 0));
+        topRow.addView(countTag, new LinearLayout.LayoutParams(-2, -2));
+        topArea.addView(topRow);
+
+        LinearLayout spendRow = ui.row();
+        LinearLayout spendCol = ui.column();
+        spendCol.addView(ui.text("오늘 지출", 12, HERO_MUTED, false));
+        TextView todayAmount = ui.text(money(terrain.metrics().todayExpense()), 30, SURFACE, true);
+        todayAmount.setLetterSpacing(-0.04f);
+        ui.add(spendCol, todayAmount, 2);
+        ui.weight(spendRow, spendCol, 0);
+
+        Button returnToday = ui.button("오늘로 복귀", false, null);
+        returnToday.setTextSize(11);
+        returnToday.setTextColor(BRAND_DARK);
+        returnToday.setBackground(ui.ripple(GOLD, 12, 0));
+        returnToday.setMinHeight(ui.dp(34));
+        returnToday.setMinimumHeight(ui.dp(34));
+        returnToday.setVisibility(View.GONE);
+        spendRow.addView(returnToday);
+        ui.add(topArea, spendRow, 10);
+
+        TextView quote = ui.text("“" + terrain.metrics().statusMessage() + "”", 12, GOLD, true);
+        ui.add(topArea, quote, 4);
+        card.addView(topArea);
+
+        // Live 10-layer 2.5D Pixel Art Spending Mountain + Animated 씀냥이!
+        MountainSceneView scene = new MountainSceneView(this);
+        boolean gyro = getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("gyro_enabled", true);
+        boolean minimal = getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("game_minimal", false);
+        scene.bind(terrain, world, profile, isAmountHidden(), gyro, minimal, new MountainSceneView.Listener() {
+            @Override public void onExploreDay(int dayIndex) {
+                returnToday.setVisibility(dayIndex >= 0 ? View.VISIBLE : View.GONE);
+            }
+
+            @Override public void onCatPetted() {
+                quote.setText("“골골골… 쓰다듬어 줘서 고맙다냥!”");
+            }
+        });
+        returnToday.setOnClickListener(v -> {
+            SsmHaptics.tick(v);
+            scene.returnToToday();
+            String msg = String.format(Locale.KOREA, "“%s”", terrain.metrics().statusMessage());
+            quote.setText(msg);
+        });
+        card.addView(scene, new LinearLayout.LayoutParams(-1, ui.dp(250)));
+
+        // Crisp Modern Financial Summary Strip inside Hero
+        LinearLayout finRow = ui.row();
+        finRow.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14));
+        finRow.setBackgroundColor(BRAND_DARK);
+
+        LinearLayout monthBox = ui.column();
+        monthBox.setPadding(ui.dp(12), ui.dp(9), ui.dp(12), ui.dp(9));
+        monthBox.setBackground(ui.shape(0x18ffffff, 14, 0));
+        monthBox.addView(ui.text("이번 달 순소비", 11, HERO_MUTED, false));
+        ui.add(monthBox, ui.text(money(expense), 15, SURFACE, true), 2);
+        ui.weight(finRow, monthBox, 0);
+
+        LinearLayout incomeBox = ui.column();
+        incomeBox.setPadding(ui.dp(12), ui.dp(9), ui.dp(12), ui.dp(9));
+        incomeBox.setBackground(ui.shape(0x18ffffff, 14, 0));
+        incomeBox.addView(ui.text("입금", 11, HERO_MUTED, false));
+        ui.add(incomeBox, ui.text(money(income), 15, GOLD, true), 2);
+        ui.weight(finRow, incomeBox, 8);
+        card.addView(finRow);
+        return card;
+    }
+
+    private void renderHomeMissionStrip(TerrainEngine.TerrainProfile terrain) {
+        List<SsmGameEngine.MissionStatus> missions = SsmGameEngine.evaluateMissions(this, snapshot, terrain, LocalDate.now());
+        SsmGameEngine.MissionStatus featured = null;
+        for (SsmGameEngine.MissionStatus m : missions) {
+            if (m.completed() && !m.claimed()) { featured = m; break; }
+        }
+        if (featured == null && !missions.isEmpty()) featured = missions.get(0);
+        if (featured == null) return;
+
+        final SsmGameEngine.MissionStatus target = featured;
+        boolean claimable = target.completed() && !target.claimed();
+        LinearLayout strip = ui.bentoCard(claimable ? LIME_SOFT : SURFACE, claimable ? LIME_LINE : LINE, 16);
+        LinearLayout row = ui.row();
+        LinearLayout copy = ui.column();
+        copy.addView(ui.pixelLabel(claimable ? "보상 상자 도착!" : "오늘의 산행 미션", 11, BRAND));
+        ui.add(copy, ui.text(target.title(), 15, INK, true), 3);
+        ui.add(copy, ui.text(target.detail(), 12, MUTED, false), 2);
+        ui.weight(row, copy, 0);
+
+        if (claimable) {
+            Button claimBtn = ui.button("상자 열기", true, v -> RewardChestDialog.show(
+                    this, ui, privateDialogs, target, this::refresh));
+            claimBtn.setBackground(ui.ripple(LIME, 14, 0));
+            claimBtn.setTextColor(BRAND_DARK);
+            claimBtn.setTextSize(12);
+            claimBtn.setMinHeight(ui.dp(42));
+            claimBtn.setMinimumHeight(ui.dp(42));
+            SsmHaptics.attachSpringPress(claimBtn, 0.94f);
+            row.addView(claimBtn);
+        } else {
+            Button goWorld = ui.button("모험 보기", false, v -> open(Page.ADVENTURE));
+            goWorld.setTextSize(12);
+            goWorld.setMinHeight(ui.dp(40));
+            goWorld.setMinimumHeight(ui.dp(40));
+            row.addView(goWorld);
+        }
+        strip.addView(row);
+        ui.add(content, strip, 12);
     }
 
     private LinearLayout leaderboard(List<TransactionDb.CategoryTotal> categories, long expense) {
@@ -795,65 +959,6 @@ public final class MainActivity extends Activity {
         scrollPositions[Page.TRANSACTIONS.ordinal()] = 0;
         open(Page.TRANSACTIONS);
     }
-
-    private LinearLayout monthSummary(long expense, long income, int count) {
-        LinearLayout hero = ui.column();
-        hero.setPadding(ui.dp(22), ui.dp(20), ui.dp(22), ui.dp(20));
-        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff161320, 0xff221b38, 0xff3b2968});
-        gradient.setCornerRadius(ui.dp(28));
-        hero.setBackground(gradient);
-
-        LinearLayout top = ui.row();
-        LinearLayout labelCol = ui.column();
-        labelCol.addView(ui.text("이번 달 순소비", 13, HERO_MUTED, true));
-        TextView total = ui.text(money(expense), 36, SURFACE, true);
-        total.setLetterSpacing(-0.045f);
-        ui.add(labelCol, total, 4);
-        ui.weight(top, labelCol, 0);
-
-        LinearLayout charmCol = ui.column();
-        charmCol.setGravity(Gravity.END);
-        TextView countText = ui.text(count + "건 기록", 11, BRAND_DARK, true);
-        countText.setSingleLine(true);
-        countText.setGravity(Gravity.CENTER);
-        countText.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-        countText.setBackground(ui.shape(LIME, 99, 0));
-        charmCol.addView(countText, new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout.LayoutParams buddyLp = new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46));
-        buddyLp.topMargin = ui.dp(6);
-        charmCol.addView(new SsmGraphics.SsmBuddy(this, SsmGraphics.Mood.HERO), buddyLp);
-        top.addView(charmCol);
-        hero.addView(top);
-
-        ui.add(hero, ui.text("확정 지출 − 연결된 환불 · 기록 기준", 11, HERO_MUTED, false), 2);
-        long[] daily = dailyTotals();
-        LedgerCharts.Trend trend = new LedgerCharts.Trend(this, daily, LIME);
-        ui.add(hero, trend, 12);
-        trend.getLayoutParams().height = ui.dp(56);
-
-        LinearLayout bottom = ui.row();
-        LinearLayout incomeBox = ui.column();
-        incomeBox.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
-        incomeBox.setBackground(ui.shape(0x18ffffff, 16, 0));
-        incomeBox.addView(ui.text("입금", 11, HERO_MUTED, false));
-        ui.add(incomeBox, ui.text(money(income), 16, SURFACE, true), 3);
-        ui.weight(bottom, incomeBox, 0);
-
-        LinearLayout changeBox = ui.column();
-        changeBox.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
-        changeBox.setBackground(ui.shape(0x18ffffff, 16, 0));
-        changeBox.addView(ui.text("지난달 같은 기간", 11, HERO_MUTED, false));
-        long past = snapshot.previousExpense;
-        String comparison = past > 0 && !isAmountHidden()
-                ? String.format(Locale.KOREA, "%+.0f%%", (expense - past) * 100d / past) : "비교 기록 없음";
-        ui.add(changeBox, ui.text(comparison, 16, LIME, true), 3);
-        ui.weight(bottom, changeBox, 10);
-        ui.add(hero, bottom, 14);
-        return hero;
-    }
-
-    private long[] dailyTotals() { return snapshot.days; }
 
     private void renderHomeActions() {
         LinearLayout actions = ui.row();
@@ -1279,30 +1384,267 @@ public final class MainActivity extends Activity {
 
     private long weekEnd(int week) { return millis(month.atDay(lastDay(week)).plusDays(1)); }
 
+    private void renderAdventure() {
+        SsmGameEngine.PlayerProfile profile = snapshot.profile != null ? snapshot.profile : SsmGameEngine.loadProfile(this);
+        long budget = LedgerPreferences.readBudget(this, month.toString());
+        TerrainEngine.TerrainProfile terrain = TerrainEngine.build(month, snapshot.days, budget, readFixedBudget(), LocalDate.now());
+        SsmGameEngine.WorldDef currentWorld = SsmGameEngine.worldById(profile.selectedWorld());
+
+        // 1. Player Profile & XP Progress Card
+        LinearLayout profileCard = ui.column();
+        profileCard.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(18));
+        profileCard.setBackground(ui.shape(BRAND_DARK, 26, 0));
+
+        LinearLayout topRow = ui.row();
+        ImageView catAvatar = new ImageView(this);
+        android.graphics.Bitmap catBmp = PixelCatSprites.cat(
+                PixelCatSprites.Pose.IDLE_0, profile.equippedHat(), profile.equippedScarf(), profile.equippedPack());
+        catAvatar.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(catBmp, ui.dp(64), ui.dp(64), false));
+        catAvatar.setBackground(ui.shape(0x22f5f0df, 18, 0));
+        catAvatar.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        catAvatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        topRow.addView(catAvatar, new LinearLayout.LayoutParams(ui.dp(68), ui.dp(68)));
+
+        LinearLayout infoCol = ui.column();
+        LinearLayout badgeRow = ui.row();
+        TextView lvBadge = ui.pixelLabel("Lv." + profile.level() + " 씀냥이", 14, GOLD);
+        badgeRow.addView(lvBadge);
+        TextView coinBadge = ui.pixelLabel("● " + profile.coinBalance() + " 코인", 12, BRAND_DARK);
+        coinBadge.setPadding(ui.dp(10), ui.dp(3), ui.dp(10), ui.dp(3));
+        coinBadge.setBackground(ui.shape(LIME, 99, 0));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+        clp.setMarginStart(ui.dp(8));
+        badgeRow.addView(coinBadge, clp);
+        infoCol.addView(badgeRow);
+        ui.add(infoCol, ui.text("현재 지역 · " + currentWorld.name(), 12, HERO_MUTED, false), 4);
+        ui.add(infoCol, ui.pixelLabel("XP " + profile.currentLevelXp() + " / " + profile.nextLevelXp(), 11, SURFACE), 6);
+
+        LinearLayout xpTrack = ui.row();
+        xpTrack.setBackground(ui.shape(0x30ffffff, 99, 0));
+        float xpFrac = Math.max(0.03f, Math.min(1f, profile.currentLevelXp() / (float) Math.max(1, profile.nextLevelXp())));
+        View xpFill = new View(this);
+        xpFill.setBackground(ui.shape(GOLD, 99, 0));
+        xpTrack.addView(xpFill, new LinearLayout.LayoutParams(0, ui.dp(7), xpFrac));
+        xpTrack.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(7), 1f - xpFrac));
+        ui.add(infoCol, xpTrack, 4);
+        ui.weight(topRow, infoCol, 14);
+        profileCard.addView(topRow);
+
+        List<String> badges = SsmGameEngine.unlockedAchievements(profile, snapshot, terrain);
+        if (!badges.isEmpty()) {
+            ui.add(profileCard, ui.text("칭호 · " + String.join("  ·  ", badges), 11, HERO_MUTED, false), 12);
+        }
+        ui.add(content, profileCard, 12);
+
+        // 2. Cozy Camping Shelter (PRD Section 16)
+        LinearLayout campCard = ui.card(0);
+        campCard.setClipToOutline(true);
+        LinearLayout campHead = ui.row();
+        campHead.setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(10));
+        ui.weight(campHead, ui.heading("치즈냥이의 캠핑 쉼터", 17), 0);
+        campHead.addView(ui.text("터치해서 쓰다듬기", 11, MUTED, false));
+        campCard.addView(campHead);
+
+        CampSceneView camp = new CampSceneView(this);
+        boolean minimal = getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("game_minimal", false);
+        camp.bind(profile, minimal);
+        campCard.addView(camp, new LinearLayout.LayoutParams(-1, ui.dp(165)));
+        ui.add(content, campCard, 14);
+
+        // 3. Missions & Reward Chests (PRD Sections 12 & 17)
+        LinearLayout missionCard = ui.card(18);
+        missionCard.addView(ui.heading("미션과 보상 상자", 18));
+        List<SsmGameEngine.MissionStatus> missions = SsmGameEngine.evaluateMissions(this, snapshot, terrain, LocalDate.now());
+        for (SsmGameEngine.MissionStatus m : missions) {
+            LinearLayout row = ui.row();
+            row.setPadding(0, ui.dp(10), 0, ui.dp(10));
+            LinearLayout copy = ui.column();
+            copy.addView(ui.text(m.title(), 14, INK, true));
+            ui.add(copy, ui.text(m.detail() + " · +" + m.xpReward() + " XP · +" + m.coinReward() + " 코인", 11, MUTED, false), 2);
+            ui.weight(row, copy, 0);
+
+            if (m.claimed()) {
+                TextView done = ui.pixelLabel("수령 완료", 11, MUTED);
+                done.setPadding(ui.dp(9), ui.dp(5), ui.dp(9), ui.dp(5));
+                done.setBackground(ui.shape(MIST, 99, 0));
+                row.addView(done);
+            } else if (m.completed()) {
+                Button claim = ui.button("상자 열기", true, v -> RewardChestDialog.show(
+                        this, ui, privateDialogs, m, this::refresh));
+                claim.setBackground(ui.ripple(LIME, 12, 0));
+                claim.setTextColor(BRAND_DARK);
+                claim.setTextSize(12);
+                claim.setMinHeight(ui.dp(38));
+                claim.setMinimumHeight(ui.dp(38));
+                SsmHaptics.attachSpringPress(claim, 0.94f);
+                row.addView(claim);
+            } else {
+                TextView status = ui.text(m.estimated() ? "진행 중" : "미달성", 11, MUTED, true);
+                status.setPadding(ui.dp(9), ui.dp(5), ui.dp(9), ui.dp(5));
+                status.setBackground(ui.shape(SOFT, 99, 0));
+                row.addView(status);
+            }
+            ui.add(missionCard, row, 4);
+        }
+        ui.add(content, missionCard, 14);
+
+        // 4. 10 Adventure Worlds Map (PRD Section 14)
+        LinearLayout worldCard = ui.card(18);
+        worldCard.addView(ui.heading("산행 월드 지도 (10개 지역)", 18));
+        ui.add(worldCard, ui.text("레벨이 오르면 새로운 산행 지역이 해금돼요.", 12, MUTED, false), 4);
+        for (SsmGameEngine.WorldDef w : SsmGameEngine.WORLDS) {
+            boolean unlocked = profile.level() >= w.requiredLevel();
+            boolean active = w.id().equals(profile.selectedWorld());
+            LinearLayout row = ui.row();
+            row.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+            row.setBackground(ui.shape(active ? LIME_SOFT : (unlocked ? SURFACE : MIST), 16, active ? LIME_LINE : LINE));
+
+            View swatch = new View(this);
+            swatch.setBackground(ui.shape(w.grassColor(), 8, BRAND_DARK));
+            row.addView(swatch, new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
+
+            LinearLayout copy = ui.column();
+            copy.addView(ui.text(w.name(), 14, unlocked ? INK : MUTED, true));
+            ui.add(copy, ui.text(w.subtitle(), 11, MUTED, false), 2);
+            ui.weight(row, copy, 10);
+
+            if (active) {
+                TextView tag = ui.pixelLabel("탐험 중", 11, SURFACE);
+                tag.setPadding(ui.dp(9), ui.dp(5), ui.dp(9), ui.dp(5));
+                tag.setBackground(ui.shape(BRAND, 99, 0));
+                row.addView(tag);
+            } else if (unlocked) {
+                Button select = ui.button("이동", false, v -> {
+                    SsmHaptics.confirm(v);
+                    runOperation(() -> SsmGameEngine.selectWorld(this, w.id()), w.name() + "으로 출발합니다!");
+                });
+                select.setTextSize(12);
+                select.setMinHeight(ui.dp(36));
+                select.setMinimumHeight(ui.dp(36));
+                row.addView(select);
+            } else {
+                TextView lock = ui.pixelLabel("Lv." + w.requiredLevel(), 11, MUTED);
+                lock.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
+                lock.setBackground(ui.shape(SURFACE, 99, LINE));
+                row.addView(lock);
+            }
+            ui.add(worldCard, row, 8);
+        }
+        ui.add(content, worldCard, 14);
+
+        // 5. Cosmetic & Camp Shop (PRD Section 15)
+        LinearLayout shopCard = ui.card(18);
+        shopCard.addView(ui.heading("치즈냥이 꾸미기 상점", 18));
+        ui.add(shopCard, ui.text("절약 코인으로 씀냥이 장비와 캠핑 소품을 모아보세요.", 12, MUTED, false), 4);
+        for (SsmGameEngine.ShopItem item : SsmGameEngine.SHOP) {
+            boolean owned = profile.ownedItems().contains(item.id());
+            boolean equipped = item.id().equals(profile.equippedHat())
+                    || item.id().equals(profile.equippedScarf())
+                    || item.id().equals(profile.equippedPack())
+                    || item.id().equals(profile.equippedCamp());
+            LinearLayout row = ui.row();
+            row.setPadding(0, ui.dp(10), 0, ui.dp(10));
+            LinearLayout copy = ui.column();
+            copy.addView(ui.text(item.name(), 14, INK, true));
+            ui.add(copy, ui.text(item.description(), 11, MUTED, false), 2);
+            ui.weight(row, copy, 0);
+
+            if (equipped) {
+                Button unequip = ui.button("착용 중", false, v -> {
+                    SsmHaptics.tick(v);
+                    runOperation(() -> SsmGameEngine.unequipSlot(this, item.slot()), item.name() + " 착용을 해제했어요");
+                });
+                unequip.setBackground(ui.ripple(SOFT, 12, BRAND_TINT));
+                unequip.setTextSize(12);
+                unequip.setMinHeight(ui.dp(38));
+                unequip.setMinimumHeight(ui.dp(38));
+                row.addView(unequip);
+            } else if (owned) {
+                Button equip = ui.button("착용", true, v -> {
+                    SsmHaptics.confirm(v);
+                    runOperation(() -> SsmGameEngine.equipItem(this, item.id()), item.name() + "을 착용했어요!");
+                });
+                equip.setTextSize(12);
+                equip.setMinHeight(ui.dp(38));
+                equip.setMinimumHeight(ui.dp(38));
+                row.addView(equip);
+            } else {
+                boolean canAfford = profile.coinBalance() >= item.price();
+                Button buy = ui.button(item.price() + " 코인", canAfford, v -> {
+                    if (!canAfford) {
+                        Toast.makeText(this, "산행 코인이 부족해요", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    SsmHaptics.confirm(v);
+                    runOperation(() -> {
+                        if (!SsmGameEngine.purchaseItem(this, item.id())) {
+                            throw new IllegalStateException("구매할 수 없거나 이미 보유 중입니다.");
+                        }
+                    }, item.name() + "을 구매하고 착용했어요!");
+                });
+                if (canAfford) {
+                    buy.setBackground(ui.ripple(LIME, 12, 0));
+                    buy.setTextColor(BRAND_DARK);
+                }
+                buy.setTextSize(12);
+                buy.setMinHeight(ui.dp(38));
+                buy.setMinimumHeight(ui.dp(38));
+                row.addView(buy);
+            }
+            ui.add(shopCard, row, 4);
+        }
+        ui.add(content, shopCard, 14);
+    }
+
+    private long readFixedBudget() {
+        return getSharedPreferences("visual_preferences", MODE_PRIVATE).getLong("fixed_budget_" + month, 0L);
+    }
+
+    private void showFixedBudgetDialog() {
+        LinearLayout form = ui.column();
+        form.setPadding(ui.dp(22), 0, ui.dp(22), ui.dp(12));
+        EditText amount = input("월 계획 고정비 (원)", InputType.TYPE_CLASS_NUMBER);
+        long prev = readFixedBudget();
+        if (prev > 0) amount.setText(String.valueOf(prev));
+        form.addView(amount);
+        dialogBuilder().setTitle("월 고정비 설정")
+                .setMessage("월세·통신비·보험 등 계획된 고정비를 입력하면 변동비 기준으로 씀냥이 산행 난이도를 계산해요.")
+                .setView(form).setPositiveButton("저장", (d, w) -> {
+                    long value = Math.max(0L, parseAmount(amount.getText().toString()));
+                    getSharedPreferences("visual_preferences", MODE_PRIVATE).edit()
+                            .putLong("fixed_budget_" + month, value).apply();
+                    refresh();
+                }).setNeutralButton("초기화", (d, w) -> {
+                    getSharedPreferences("visual_preferences", MODE_PRIVATE).edit()
+                            .remove("fixed_budget_" + month).apply();
+                    refresh();
+                }).setNegativeButton("취소", null).show();
+    }
+
     private void renderSettings() {
         LinearLayout identity = ui.row();
         identity.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(18));
         GradientDrawable idGrad = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff161320, 0xff281f42, 0xff3f2c70});
+                new int[]{0xff203028, 0xff2b4738, 0xff365b46});
         idGrad.setCornerRadius(ui.dp(26));
         identity.setBackground(idGrad);
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.ic_ssm_app);
-        identity.addView(mark, new LinearLayout.LayoutParams(ui.dp(54), ui.dp(54)));
+        ImageView catMark = new ImageView(this);
+        android.graphics.Bitmap catBmp = PixelCatSprites.cat(PixelCatSprites.Pose.HAPPY_0, "hat_explorer", "scarf_moss", "");
+        catMark.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(catBmp, ui.dp(56), ui.dp(56), false));
+        catMark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        identity.addView(catMark, new LinearLayout.LayoutParams(ui.dp(56), ui.dp(56)));
         LinearLayout copy = ui.column();
         LinearLayout titleLine = ui.row();
         titleLine.addView(ui.text("씀", 22, SURFACE, true));
-        TextView ver = ui.text("2.1", 11, BRAND_DARK, true);
+        TextView ver = ui.pixelLabel("3.0", 11, BRAND_DARK);
         ver.setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
-        ver.setBackground(ui.shape(LIME, 99, 0));
+        ver.setBackground(ui.shape(GOLD, 99, 0));
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2);
         vlp.setMarginStart(ui.dp(8));
         titleLine.addView(ver, vlp);
         copy.addView(titleLine);
-        ui.add(copy, ui.text("내 소비를 이해하는 가계부", 12, HERO_MUTED, false), 4);
+        ui.add(copy, ui.text("치즈냥이의 소비 산행 · 아낄수록 가벼워지는 발걸음", 12, HERO_MUTED, false), 4);
         ui.weight(identity, copy, 14);
-        identity.addView(new SsmGraphics.SsmBuddy(this, SsmGraphics.Mood.HERO),
-                new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
         ui.add(content, identity, 14);
 
         LinearLayout capture = settingsGroup("자동 기록");
@@ -1317,12 +1659,32 @@ public final class MainActivity extends Activity {
 
         LinearLayout data = settingsGroup("기록 관리");
         addSetting(data, "월 예산 설정", month.format(MONTH_FORMAT), this::showBudgetDialog);
+        addSetting(data, "월 고정비 설정", readFixedBudget() > 0 ? money(readFixedBudget()) : "미설정 (변동비 산행 기준)", this::showFixedBudgetDialog);
         addSetting(data, "분류 관리", "내 분류 추가", this::showCategoryManager);
         addSetting(data, "암호화 백업", "비밀번호로 보호한 복구 파일", fileTools::exportBackup);
         addSetting(data, "백업 복원", "파일 검증 후 가져오기", fileTools::importBackup);
         addSetting(data, "CSV 내보내기", "선택한 파일에 거래 저장", fileTools::exportCsv);
         addSetting(data, "휴지통", "삭제한 거래 복원", this::showTrash);
         ui.add(content, data, 18);
+
+        LinearLayout gamePrefs = settingsGroup("게임 및 모션");
+        var prefs = getSharedPreferences("visual_preferences", MODE_PRIVATE);
+        boolean gyro = prefs.getBoolean("gyro_enabled", true);
+        boolean haptic = prefs.getBoolean("haptic_enabled", true);
+        boolean minimal = prefs.getBoolean("game_minimal", false);
+        addSetting(gamePrefs, "2.5D 자이로스코프 패럴랙스", gyro ? "사용 중" : "꺼짐", () -> {
+            prefs.edit().putBoolean("gyro_enabled", !gyro).apply();
+            refresh();
+        });
+        addSetting(gamePrefs, "햅틱 피드백", haptic ? "사용 중" : "꺼짐", () -> {
+            prefs.edit().putBoolean("haptic_enabled", !haptic).apply();
+            refresh();
+        });
+        addSetting(gamePrefs, "게임 효과 최소화 모드", minimal ? "사용 중 (정적 장면)" : "꺼짐", () -> {
+            prefs.edit().putBoolean("game_minimal", !minimal).apply();
+            refresh();
+        });
+        ui.add(content, gamePrefs, 18);
 
         LinearLayout privacy = settingsGroup("개인정보와 보안");
         addSetting(privacy, "금액 숨김", isAmountHidden() ? "사용 중" : "꺼짐", () -> {

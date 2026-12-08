@@ -16,7 +16,7 @@ import java.util.Locale;
 
 public final class TransactionDb extends SQLiteOpenHelper implements AutoCloseable {
     private static final String DB_NAME = "ssm.db";
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
     private static final String ELIGIBLE = "deleted_at=0 AND status='confirmed' AND excluded=0";
     private static final String ELIGIBLE_TX = "t.deleted_at=0 AND t.status='confirmed' AND t.excluded=0";
     private static final String ELIGIBLE_ORIGINAL = "o.deleted_at=0 AND o.status='confirmed' AND o.excluded=0 AND o.kind='expense'";
@@ -38,6 +38,7 @@ public final class TransactionDb extends SQLiteOpenHelper implements AutoCloseab
     @Override public void onCreate(SQLiteDatabase db) {
         createSchema(db);
         addLedgerSchema(db);
+        SsmGameEngine.ensureSchema(db);
     }
 
     private static void createSchema(SQLiteDatabase db) {
@@ -156,6 +157,9 @@ public final class TransactionDb extends SQLiteOpenHelper implements AutoCloseab
                     db.insertOrThrow("notification_events", null, eventValues(event));
                 }
             }
+        }
+        if (oldVersion < 5) {
+            SsmGameEngine.ensureSchema(db);
         }
     }
 

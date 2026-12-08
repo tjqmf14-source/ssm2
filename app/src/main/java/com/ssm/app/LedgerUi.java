@@ -13,22 +13,24 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+/** Unified SSM 3.0 design tokens: warm 8-bit forest-cream nature palette + clean modern finance typography. */
 final class LedgerUi {
-    static final int PAPER = 0xfff6f5f0;
+    static final int PAPER = 0xfff5f0df;       // Warm Cream (PRD 4.4)
     static final int SURFACE = 0xffffffff;
-    static final int INK = 0xff15141c;
-    static final int MUTED = 0xff72707e;
-    static final int BRAND = 0xff6246ea;
-    static final int BRAND_DARK = 0xff1b1726;
-    static final int BRAND_TINT = 0xffece7ff;
-    static final int SOFT = 0xfff3f0ff;
-    static final int LIME = 0xffc9e84b;
-    static final int LIME_SOFT = 0xfff4f8e4;
-    static final int LIME_LINE = 0xffe0e8c2;
-    static final int MIST = 0xfff1f2f6;
-    static final int LINE = 0xffeae7df;
-    static final int DANGER = 0xffd13b4c;
-    static final int HERO_MUTED = 0xffcfc6e8;
+    static final int INK = 0xff29372f;         // Deep Charcoal
+    static final int MUTED = 0xff627066;       // Warm Moss Slate
+    static final int BRAND = 0xff365b46;       // Forest Green
+    static final int BRAND_DARK = 0xff29372f;  // Deep Charcoal
+    static final int BRAND_TINT = 0xffdce8d5;  // Sage Mist
+    static final int SOFT = 0xffeef4e8;        // Soft Sage
+    static final int LIME = 0xffe9a54e;        // Cheese Orange accent
+    static final int GOLD = 0xffe9c46a;        // Golden Coin
+    static final int LIME_SOFT = 0xfffbf4e2;   // Warm Butter Cream
+    static final int LIME_LINE = 0xffe6d7b2;
+    static final int MIST = 0xffeae5d5;
+    static final int LINE = 0xffe2dac5;
+    static final int DANGER = 0xffc84b44;
+    static final int HERO_MUTED = 0xffd7e2d5;
 
     private final Context context;
 
@@ -42,6 +44,16 @@ final class LedgerUi {
         view.setTextSize(size);
         view.setTextColor(color);
         view.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        return view;
+    }
+
+    /** Retro pixel-flavored monospace label reserved strictly for game badges, levels, coins, and world titles. */
+    TextView pixelLabel(String label, float size, int color) {
+        TextView view = new TextView(context);
+        view.setText(label);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         return view;
     }
 
@@ -72,7 +84,7 @@ final class LedgerUi {
     LinearLayout bentoCard(int fill, int stroke, int padding) {
         LinearLayout layout = column();
         layout.setPadding(dp(padding), dp(padding), dp(padding), dp(padding));
-        layout.setBackground(shape(fill, 26, stroke));
+        layout.setBackground(shape(fill, 24, stroke));
         return layout;
     }
 
@@ -103,7 +115,7 @@ final class LedgerUi {
     }
 
     RippleDrawable ripple(int fill, int radius, int stroke) {
-        return new RippleDrawable(ColorStateList.valueOf(0x226246ea),
+        return new RippleDrawable(ColorStateList.valueOf(0x22365b46),
                 shape(fill, radius, stroke), shape(SURFACE, radius, 0));
     }
 
@@ -131,13 +143,14 @@ final class LedgerUi {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
-    enum Icon { HOME, TRANSACTIONS, ANALYSIS, SETTINGS }
+    enum Icon { HOME, TRANSACTIONS, ANALYSIS, ADVENTURE, SETTINGS }
 
     View icon(Icon icon, int color) {
         int drawable = switch (icon) {
             case HOME -> R.drawable.ic_nav_home;
             case TRANSACTIONS -> R.drawable.ic_nav_transactions;
             case ANALYSIS -> R.drawable.ic_nav_analysis;
+            case ADVENTURE -> R.drawable.ic_nav_adventure;
             case SETTINGS -> R.drawable.ic_nav_settings;
         };
         ImageView image = new ImageView(context);
@@ -161,8 +174,7 @@ final class LedgerUi {
         image.setImageResource(drawable);
         image.setImageTintList(ColorStateList.valueOf(BRAND_DARK));
         image.setPadding(dp(10), dp(10), dp(10), dp(10));
-        // Cohesive tonal icon tiles (obsidian/lavender/cream-lime/mist) without clashing rainbow pastels.
-        int[] backgrounds = {SOFT, MIST, LIME_SOFT, BRAND_TINT};
+        int[] backgrounds = {SOFT, LIME_SOFT, MIST, BRAND_TINT};
         image.setBackground(shape(backgrounds[Math.floorMod(category.hashCode(), backgrounds.length)], 15, 0));
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return image;

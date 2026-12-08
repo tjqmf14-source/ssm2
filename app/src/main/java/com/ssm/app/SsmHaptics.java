@@ -10,8 +10,14 @@ import android.view.View;
 final class SsmHaptics {
     private SsmHaptics() {}
 
+    private static boolean enabled(View view) {
+        if (view == null || view.getContext() == null) return false;
+        return view.getContext().getSharedPreferences("visual_preferences", android.content.Context.MODE_PRIVATE)
+                .getBoolean("haptic_enabled", true);
+    }
+
     static void tick(View view) {
-        if (view == null) return;
+        if (!enabled(view)) return;
         int constant = Build.VERSION.SDK_INT >= 34
                 ? HapticFeedbackConstants.SEGMENT_TICK
                 : HapticFeedbackConstants.CLOCK_TICK;
@@ -19,7 +25,7 @@ final class SsmHaptics {
     }
 
     static void confirm(View view) {
-        if (view == null) return;
+        if (!enabled(view)) return;
         int constant = Build.VERSION.SDK_INT >= 30
                 ? HapticFeedbackConstants.CONFIRM
                 : HapticFeedbackConstants.KEYBOARD_TAP;
@@ -27,7 +33,7 @@ final class SsmHaptics {
     }
 
     static void boundary(View view) {
-        if (view == null) return;
+        if (!enabled(view)) return;
         int constant = Build.VERSION.SDK_INT >= 34
                 ? HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
                 : HapticFeedbackConstants.TEXT_HANDLE_MOVE;

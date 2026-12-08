@@ -1,6 +1,6 @@
 # 씀 가계부 (SSM) 작업 인수인계 문서 (HANDOFF)
 
-- **최종 갱신 시각**: 2026-12-08 17:12 KST
+- **최종 갱신 시각**: 2026-12-08 17:25 KST
 - **작업 주체**: Codex → Google Antigravity 연속 개발 완료 (집에서 Codex 또는 Antigravity로 즉시 이어서 개발 가능)
 - **프로젝트 경로**: `/Users/imac/Documents/ChatGPT/씀 가계부`
 - **백업 원격 저장소 (`ssm2`)**: `https://github.com/tjqmf14-source/ssm2.git` *(로컬 remote 등록 완료 — 터미널 인증 후 1줄 push 필요)*
@@ -54,8 +54,8 @@
 | **PASS** | Gradle 단위 테스트 (`testDebugUnitTest`) | **43/43 PASS** | `CoreLogicTest` 9, `IntegrationSyncTest` 5, `NotificationParserTest` 18, `SpringPhysicsTest` 5, `TerrainAndGameEngineTest` 6 (skipped 0, failures 0, errors 0) |
 | **PASS** | 독립 핵심 로직 QA (`qa/CoreLogicQa.java`) | **11/11 PASS** | 파서·ID·분류·재시도 검증 |
 | **PASS** | Android Lint (`lintDebug`) | **PASS** | `warningsAsErrors = true`, `abortOnError = true` 기준 0 warnings / 0 errors |
-| **PASS** | 빌드 산출물 (`assembleDebug`, `assembleRelease`, `bundleRelease`) | **PASS** | `app-debug.apk` (SHA-256 `a105f0172f843aa948e1015bc735f9bbf7e2f40ff7d763872d7f571b8e302c90`), `app-release-unsigned.apk` (SHA-256 `50e6166308022f7182c6e24e9ef9e52963890fefba37b35cee2bf1888c813035`), `app-release.aab` (SHA-256 `cadcad5af9250b319d2ee7a28e4aaea89e5318088e5c835d508702a26e790069`) |
-| **PASS** | 실기기 계측 회귀 테스트 (`com.ssm.app.renewalqa` on Galaxy S25+ SM_S936N) | **31/31 PASS** | `GameEngineInstrumentedTest` 1, `LedgerBackupInstrumentedTest` 9, `LedgerMigrationInstrumentedTest` 2 (v3→v5 181건 보존), `MainActivityUiTest` 7, `TransactionFlowInstrumentedTest` 12 (56.26s) |
+| **PASS** | 빌드 산출물 (`assembleDebug`, `assembleRelease`, `bundleRelease`) | **PASS** | `app-debug.apk` (SHA-256 `b00284978de7436b75b5ab433e6fbbe788ebd8b4e40ef6621c6d0a5b5b5e69d7`), `app-release-unsigned.apk` (SHA-256 `1f5b9d6aa9002de63d519e694e191eb0f0b6bf07572265e39a6891234ac2f33b`), `app-release.aab` (SHA-256 `65242fa86832915fb1f74c283a2f681787448372171b09e5818e3afc0e2607c6`) |
+| **PASS** | 실기기 계측 회귀 테스트 (`com.ssm.app.renewalqa` on Galaxy S25+ SM_S936N) | **31/31 PASS** | `GameEngineInstrumentedTest` 1, `LedgerBackupInstrumentedTest` 9, `LedgerMigrationInstrumentedTest` 2 (v3→v5 181건 보존), `MainActivityUiTest` 7, `TransactionFlowInstrumentedTest` 12 (57.43s) |
 | **PASS** | 실기기 시각 검수 (`com.ssm.app.renewalqa` on SM_S936N) | **5/5 핵심 화면 PASS** | 웰컴(레퍼런스 기반 통통한 식빵 치즈냥이), 풀블리드 홈(박스 제거·투명 하늘 HUD·부드러운 지출 산맥·자율 산책/등반 고양이·깃발 제거), 분석(주간 지출·이번 달 예산·소비 리더보드 통합), 모험(캠핑 쉼터·취침 `Z`·반딧불이), 설정 육안 검수 완료 |
 | **NOT RUN** | GitHub `ssm2` 원격 push | **인증 필요** | 터미널에서 `git push -u ssm2 main renewal/commercial-20261208 renewal/ssm-3.0-cheese-cat` 실행 필요 |
 | **NOT RUN** | 실제 개인용 `com.ssm.app` (`2.0.1 → 3.0.0`) 업데이트 & 181건 대조 | **승인 대기** | 실제 개인 거래 보호를 위해 사용자 승인 후 진행 |

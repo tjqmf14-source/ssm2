@@ -116,7 +116,7 @@ public class WorldAdventureEngineTest {
 
     @Test public void dopamineEngineCatalogsAndFormulasAreConsistent() {
         assertEquals(20, DopamineEngine.RECIPES.size());
-        assertEquals(6, DopamineEngine.CAT_SKINS.size());
+        assertEquals(7, DopamineEngine.CAT_SKINS.size());
         assertEquals(15, DopamineEngine.TROPHIES.size());
         assertEquals(4, DopamineEngine.STOCKS.size());
         assertEquals("황금 잉어탕", DopamineEngine.matchRecipe("gold_carp", "shroom").name());

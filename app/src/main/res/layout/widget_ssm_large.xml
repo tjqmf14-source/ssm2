@@ -4,9 +4,9 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_wide"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="13dp">
 
-    <!-- 상단 바: 픽셀 치즈냥이 + 월/레벨 배지 + 빠른 거래 추가 버튼 -->
+    <!-- 상단 바: 픽셀 치즈냥이(착용 장비·스킨 반영) + 스테이지/레벨 배지 + 빠른 거래 추가 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -15,8 +15,8 @@
 
         <ImageView
             android:id="@+id/widget_large_cat"
-            android:layout_width="46dp"
-            android:layout_height="38dp"
+            android:layout_width="52dp"
+            android:layout_height="44dp"
             android:background="@drawable/bg_widget_card_inner"
             android:contentDescription="@null"
             android:importantForAccessibility="no"
@@ -38,15 +38,15 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_wide_label_placeholder"
-                android:textColor="#FFF2E5"
-                android:textSize="13sp"
+                android:textColor="#F2DFD0"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_large_level"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:background="@drawable/bg_widget_month_pill"
                 android:ellipsize="end"
                 android:maxLines="1"
@@ -55,8 +55,8 @@
                 android:paddingEnd="8dp"
                 android:paddingBottom="1dp"
                 android:text="@string/widget_large_level_placeholder"
-                android:textColor="#FFD966"
-                android:textSize="12sp"
+                android:textColor="#FFE07A"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -73,14 +73,14 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- 중앙 핵심 금액 (대형 고대비 자동 크기 조절) -->
+    <!-- 중앙 핵심 금액 -->
     <TextView
         android:id="@+id/widget_large_amount"
         android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:layout_marginTop="8dp"
-        android:autoSizeMaxTextSize="36sp"
-        android:autoSizeMinTextSize="24sp"
+        android:layout_height="40dp"
+        android:layout_marginTop="7dp"
+        android:autoSizeMaxTextSize="34sp"
+        android:autoSizeMinTextSize="22sp"
         android:autoSizeStepGranularity="1sp"
         android:autoSizeTextType="uniform"
         android:ellipsize="end"
@@ -90,20 +90,20 @@
         android:maxLines="1"
         android:text="@string/widget_amount_placeholder"
         android:textColor="#FFFFFF"
-        android:textSize="34sp"
+        android:textSize="32sp"
         android:textStyle="bold" />
 
     <ProgressBar
         android:id="@+id/widget_large_progress"
         style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="6dp"
+        android:layout_height="8dp"
+        android:layout_marginTop="5dp"
         android:max="100"
         android:progress="35"
         android:progressDrawable="@drawable/bg_widget_progress" />
 
-    <!-- 하단 2열 지표 카드: 오늘 지출 / 남은 예산(또는 건수) -->
+    <!-- 하단 3열 RPG 지표 카드: 오늘 지출 / 남은 예산 / 방치 창고 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -117,9 +117,9 @@
             android:layout_weight="1"
             android:background="@drawable/bg_widget_card_inner"
             android:orientation="vertical"
-            android:paddingStart="10dp"
+            android:paddingStart="8dp"
             android:paddingTop="6dp"
-            android:paddingEnd="10dp"
+            android:paddingEnd="8dp"
             android:paddingBottom="6dp">
 
             <TextView
@@ -127,40 +127,39 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="@string/widget_large_today_label"
-                android:textColor="#F0DDD0"
-                android:textSize="12sp"
+                android:textColor="#E8D2C0"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_large_today"
                 android:layout_width="match_parent"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_marginTop="2dp"
-                android:autoSizeMaxTextSize="22sp"
-                android:autoSizeMinTextSize="15sp"
+                android:autoSizeMaxTextSize="19sp"
+                android:autoSizeMinTextSize="12sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
                 android:ellipsize="end"
                 android:gravity="center_vertical"
                 android:includeFontPadding="false"
-                android:letterSpacing="-0.02"
                 android:maxLines="1"
                 android:text="@string/widget_amount_placeholder"
                 android:textColor="#FFFFFF"
-                android:textSize="20sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_card_inner"
             android:orientation="vertical"
-            android:paddingStart="10dp"
+            android:paddingStart="8dp"
             android:paddingTop="6dp"
-            android:paddingEnd="10dp"
+            android:paddingEnd="8dp"
             android:paddingBottom="6dp">
 
             <TextView
@@ -169,27 +168,67 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="@string/widget_large_budget_label"
-                android:textColor="#F0DDD0"
-                android:textSize="12sp"
+                android:textColor="#E8D2C0"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_large_right_value"
                 android:layout_width="match_parent"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_marginTop="2dp"
-                android:autoSizeMaxTextSize="22sp"
-                android:autoSizeMinTextSize="15sp"
+                android:autoSizeMaxTextSize="19sp"
+                android:autoSizeMinTextSize="12sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
                 android:ellipsize="end"
                 android:gravity="center_vertical"
                 android:includeFontPadding="false"
-                android:letterSpacing="-0.02"
                 android:maxLines="1"
                 android:text="@string/widget_sub_placeholder"
-                android:textColor="#FFD966"
-                android:textSize="20sp"
+                android:textColor="#FFE07A"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_large_idle_box"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_card_inner"
+            android:orientation="vertical"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="@string/widget_large_idle_label"
+                android:textColor="#FFE07A"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_large_idle"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:layout_marginTop="2dp"
+                android:autoSizeMaxTextSize="19sp"
+                android:autoSizeMinTextSize="12sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_large_idle_placeholder"
+                android:textColor="#9EF0D8"
+                android:textSize="17sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
@@ -199,9 +238,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
+        android:background="@drawable/bg_widget_card_inner"
         android:ellipsize="end"
         android:maxLines="1"
+        android:paddingStart="10dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="4dp"
         android:text="@string/widget_large_quote_placeholder"
-        android:textColor="#F0DDD0"
-        android:textSize="12sp" />
+        android:textColor="#FFF2E5"
+        android:textSize="11sp" />
 </LinearLayout>

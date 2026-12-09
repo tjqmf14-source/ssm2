@@ -10,6 +10,8 @@
     <string name="widget_large_desc">이번 달 순소비·오늘 지출·예산 진행률과 지출냥이 상태를 크게 한눈에 확인해요</string>
     <string name="widget_large_today_label">오늘 지출</string>
     <string name="widget_large_budget_label">남은 예산</string>
+    <string name="widget_large_idle_label">방치 창고</string>
+    <string name="widget_large_idle_placeholder">0●</string>
     <string name="widget_large_level_placeholder">Lv.1 · 산행 중</string>
     <string name="widget_large_quote_placeholder">오늘도 천천히 가보자냥!</string>
     <string name="widget_month_placeholder">이번 달</string>

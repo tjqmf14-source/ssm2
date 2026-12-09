@@ -15,10 +15,10 @@ final class AdventurePhysics {
     static final float MAX_UPHILL_DEG = -25f;
     static final float MAX_DOWNHILL_DEG = 23f;
 
-    static final float FIRST_ENCOUNTER_MIN_DP = 240f;
-    static final float FIRST_ENCOUNTER_SPAN_DP = 150f;
-    static final float NEXT_ENCOUNTER_MIN_DP = 760f;
-    static final float NEXT_ENCOUNTER_SPAN_DP = 740f;
+    static final float FIRST_ENCOUNTER_MIN_DP = 440f;
+    static final float FIRST_ENCOUNTER_SPAN_DP = 280f;
+    static final float NEXT_ENCOUNTER_MIN_DP = 1420f;
+    static final float NEXT_ENCOUNTER_SPAN_DP = 1180f;
 
     static final float FIRST_OBSTACLE_MIN_DP = 170f;
     static final float FIRST_OBSTACLE_SPAN_DP = 100f;

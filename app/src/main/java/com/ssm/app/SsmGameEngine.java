@@ -21,6 +21,7 @@ import java.util.Set;
  */
 final class SsmGameEngine {
     static final String PLAYER_ID = "default";
+    static final int MAX_LEVEL = 999;
     static final String SLOT_HAT = "hat";
     static final String SLOT_SCARF = "scarf";
     static final String SLOT_PACK = "pack";
@@ -51,25 +52,25 @@ final class SsmGameEngine {
 
     static final List<WorldDef> WORLDS = List.of(
             new WorldDef("cheese_village", "지출냥이 마을", "평화로운 들판과 작은 집", 1,
-                    0xff9bc8dc, 0xffeef4e6, 0xff8ea99a, 0xff62846c, 0xff365b46, 0xff78945c, 0xff8b6c50, "butterfly"),
-            new WorldDef("green_forest", "초록숲", "푸른 나무와 나비", 2,
-                    0xff8fc5d9, 0xffe4f0dd, 0xff779b83, 0xff4e765c, 0xff2c4e3b, 0xff668a4f, 0xff7c5e44, "leaf"),
-            new WorldDef("sakura_hill", "벚꽃 언덕", "분홍빛 꽃잎이 날리는 언덕", 3,
-                    0xffa8cbe0, 0xfff8e8ec, 0xffb398a8, 0xff8f7489, 0xffd78fa4, 0xff8fa875, 0xff8d6d58, "petal"),
-            new WorldDef("mushroom_valley", "버섯 계곡", "아기자기한 버섯과 오솔길", 5,
-                    0xff8fb7c8, 0xffebe6d5, 0xff7e8f82, 0xff5a6e60, 0xff44634e, 0xff78915d, 0xff84634b, "spore"),
-            new WorldDef("blue_ridge", "푸른 능선", "넓고 시원한 산맥", 8,
-                    0xff7fb2d4, 0xffddebf4, 0xff6a8eab, 0xff4a6c89, 0xff34556d, 0xff6d9172, 0xff776659, "butterfly"),
-            new WorldDef("autumn_mountain", "단풍산", "붉은 가을 숲과 낙엽", 10,
-                    0xff9ebad0, 0xfff5e3cc, 0xffa67963, 0xff875642, 0xffb8573b, 0xffc78a47, 0xff7b533e, "autumn"),
-            new WorldDef("moonlight_lake", "달빛 호수", "별과 반딧불이가 빛나는 밤", 15,
-                    0xff1f2b3f, 0xff3b4f6e, 0xff2b3c57, 0xff223249, 0xff1e3537, 0xff4a6a5e, 0xff4c464a, "firefly"),
-            new WorldDef("snow_peak", "눈꽃 설산", "포근한 눈과 모닥불", 20,
-                    0xff93b6cf, 0xffeaf2f7, 0xff8ea6ba, 0xff6b8499, 0xff496678, 0xffe7eef3, 0xff778491, "snow"),
-            new WorldDef("cloud_summit", "구름 위 정상", "신비로운 구름과 햇살", 25,
-                    0xff87b9db, 0xfff9f1dc, 0xffc6d4df, 0xff9fb6c9, 0xff6c8da3, 0xff95b592, 0xff8e7b66, "sparkle"),
-            new WorldDef("aurora_range", "오로라 산맥", "오로라가 흐르는 겨울밤", 30,
-                    0xff18263b, 0xff2f5b63, 0xff244052, 0xff1c3242, 0xff244c49, 0xffd2e8e2, 0xff546573, "aurora")
+                    0xff8fc5e0, 0xffeef6e4, 0xff8ea99a, 0xff62876d, 0xff366146, 0xff78a156, 0xff8f6c4b, "butterfly"),
+            new WorldDef("green_forest", "초록숲", "깊고 푸른 전나무 숲과 햇살", 2,
+                    0xff74b8c9, 0xffd7efd4, 0xff5a8a72, 0xff35634b, 0xff1e4532, 0xff49854a, 0xff6b4f3a, "leaf"),
+            new WorldDef("sakura_hill", "벚꽃 언덕", "분홍빛 꽃잎이 흩날리는 언덕", 4,
+                    0xffa8c2e8, 0xffffe3ec, 0xffc49bb0, 0xffa67590, 0xffe384a6, 0xff92b878, 0xff946d5b, "petal"),
+            new WorldDef("mushroom_valley", "버섯 계곡", "거대 버섯과 반짝 포자의 계곡", 7,
+                    0xff699eb3, 0xffe3ebd0, 0xff587d7a, 0xff395e5c, 0xff285247, 0xff539162, 0xff6e4e3d, "spore"),
+            new WorldDef("blue_ridge", "푸른 능선", "시원한 바람과 높은 알프스 산맥", 12,
+                    0xff5d9fd6, 0xffd6ecfa, 0xff5a85ad, 0xff3b638a, 0xff284d6b, 0xff5a9480, 0xff6b635c, "wind"),
+            new WorldDef("autumn_mountain", "단풍산", "붉게 물든 가을 숲과 낙엽", 18,
+                    0xff8da6cc, 0xffffdfc0, 0xffb36c4f, 0xff944830, 0xffc94c2c, 0xffd6913a, 0xff7a4a33, "autumn"),
+            new WorldDef("moonlight_lake", "달빛 호수", "은빛 호수와 반딧불이의 밤", 26,
+                    0xff111c36, 0xff2a486e, 0xff1f3557, 0xff172945, 0xff15303d, 0xff366664, 0xff3c3b47, "firefly"),
+            new WorldDef("snow_peak", "눈꽃 설산", "새하얀 눈밭과 겨울 동물 친구들", 36,
+                    0xff7eaed4, 0xffedf6fc, 0xff8aa7bf, 0xff6787a3, 0xff4a6f87, 0xfff0f8ff, 0xff728699, "snow"),
+            new WorldDef("cloud_summit", "구름 위 정상", "뭉게구름 바다와 황금빛 햇살", 50,
+                    0xff63a8e0, 0xfffff1cf, 0xffd9e9f5, 0xffb3cfe3, 0xff6da89c, 0xff96cfa0, 0xff9c8469, "sparkle"),
+            new WorldDef("aurora_range", "오로라 산맥", "오로라가 춤추는 극지의 겨울밤", 70,
+                    0xff0d1b33, 0xff1c4d57, 0xff19394f, 0xff122b3d, 0xff1c4a4a, 0xffd9f7f0, 0xff455b6b, "aurora")
     );
 
     static final List<ShopItem> SHOP = List.of(
@@ -150,21 +151,51 @@ final class SsmGameEngine {
         db.insertWithOnConflict("player_profile", null, seed, SQLiteDatabase.CONFLICT_IGNORE);
     }
 
-    /** PRD 13.1: nextLevelXp = 100 + 50 * (level - 1) */
+    /**
+     * 장기 RPG 성장용 Lv.1 ~ Lv.999 묵직한 2차 곡선 XP 공식:
+     * nextLevelXp(Lv) = 320 + 130*(Lv-1) + 6*(Lv-1)^2
+     * (Lv.1→2: 320 XP, Lv.2→3: 456 XP, Lv.3→4: 604 XP, Lv.4→5: 764 XP, Lv.100→101: 71,996 XP)
+     */
     static int xpForNextLevel(int level) {
-        int safe = Math.max(1, level);
-        return 100 + 50 * (safe - 1);
+        int safe = Math.max(1, Math.min(MAX_LEVEL, level));
+        long n = safe - 1L;
+        long xp = 320L + 130L * n + 6L * n * n;
+        return (int) Math.min(Integer.MAX_VALUE, xp);
     }
 
-    /** Pure multi-level-up calculation from cumulative total XP. */
+    /** Pure multi-level-up calculation from cumulative total XP (capped at Lv.999). */
     static int[] computeLevelProgress(int totalXp) {
-        int remaining = Math.max(0, totalXp);
+        long remaining = Math.max(0L, totalXp);
         int level = 1;
-        while (remaining >= xpForNextLevel(level)) {
-            remaining -= xpForNextLevel(level);
+        while (level < MAX_LEVEL) {
+            int needed = xpForNextLevel(level);
+            if (remaining < needed) break;
+            remaining -= needed;
             level++;
         }
-        return new int[]{level, remaining, xpForNextLevel(level)};
+        int nextNeed = xpForNextLevel(level);
+        int curXp = level >= MAX_LEVEL ? nextNeed : (int) remaining;
+        return new int[]{level, curXp, nextNeed};
+    }
+
+    /** Lv.1 ~ Lv.999 장기 성장 등급 칭호. */
+    static String levelRankTitle(int level) {
+        if (level >= MAX_LEVEL) return "👑 초월 절약신 (MAX)";
+        if (level >= 700) return "🌌 은하 성수 제왕";
+        if (level >= 500) return "🔥 불멸의 황금 킹";
+        if (level >= 300) return "⚡ 전설의 성수 지휘관";
+        if (level >= 150) return "🌟 별빛 대모험가";
+        if (level >= 80)  return "🏔️ 설산 마스터";
+        if (level >= 40)  return "🧭 베테랑 산행가";
+        if (level >= 15)  return "🌿 숲속 탐험가";
+        if (level >= 5)   return "🐾 초원 산책냥";
+        return "🌱 새싹 견습냥";
+    }
+
+    /** 레벨 성장 영구 패시브 보너스: 레벨당 방치 생산 효율 +0.5% (Lv.999 시 +499%!). */
+    static float levelIdleMultiplier(int level) {
+        int safe = Math.max(1, Math.min(MAX_LEVEL, level));
+        return 1.0f + (safe - 1) * 0.005f;
     }
 
     static WorldDef worldById(String id) {
@@ -212,7 +243,10 @@ final class SsmGameEngine {
                 while (c.moveToNext()) equipped.put(c.getString(0), c.getString(1));
             }
             WorldDef selected = worldById(world);
-            if (selected.requiredLevel() > prog[0]) world = WORLDS.get(0).id();
+            int selIdx = AnimalCatalog.worldIndexOf(selected.id());
+            if (!IdleDefenseEngine.isStageUnlocked(context, selIdx, prog[0])) {
+                world = WORLDS.get(0).id();
+            }
             return new PlayerProfile(
                     prog[0], totalXp, prog[1], prog[2], coins, world,
                     equipped.getOrDefault(SLOT_HAT, ""),
@@ -272,21 +306,29 @@ final class SsmGameEngine {
                     update.put("updated_at", System.currentTimeMillis());
                     db.update("player_profile", update, "player_id=?", new String[]{PLAYER_ID});
 
-                    // Award the next unowned cute cat dress-up item directly from the reward chest!
+                    // 실제 미션 보상 상자 수령 시에만 리워드 드롭 아이템 지급! (전투 처치·출석·방치 수확 시 자동 지급 버그 수정)
                     String unlockedId = "";
-                    Set<String> alreadyOwned = new LinkedHashSet<>();
-                    try (Cursor c = db.rawQuery("SELECT item_id FROM game_inventory", null)) {
-                        while (c.moveToNext()) alreadyOwned.add(c.getString(0));
-                    }
-                    for (ShopItem drop : REWARD_DROPS) {
-                        if (!alreadyOwned.contains(drop.id())) {
-                            ContentValues inv = new ContentValues();
-                            inv.put("item_id", drop.id());
-                            inv.put("acquired_at", System.currentTimeMillis());
-                            inv.put("source", "reward_chest");
-                            db.insertWithOnConflict("game_inventory", null, inv, SQLiteDatabase.CONFLICT_IGNORE);
-                            unlockedId = drop.id();
-                            break;
+                    boolean isMissionChest = "daily_review".equals(rewardType)
+                            || "daily_budget".equals(rewardType)
+                            || "monthly_budget".equals(rewardType)
+                            || "weekly_boss".equals(rewardType)
+                            || "reward_chest".equals(rewardType)
+                            || "mission".equals(rewardType);
+                    if (isMissionChest) {
+                        Set<String> alreadyOwned = new LinkedHashSet<>();
+                        try (Cursor c = db.rawQuery("SELECT item_id FROM game_inventory", null)) {
+                            while (c.moveToNext()) alreadyOwned.add(c.getString(0));
+                        }
+                        for (ShopItem drop : REWARD_DROPS) {
+                            if (!alreadyOwned.contains(drop.id())) {
+                                ContentValues inv = new ContentValues();
+                                inv.put("item_id", drop.id());
+                                inv.put("acquired_at", System.currentTimeMillis());
+                                inv.put("source", "reward_chest");
+                                db.insertWithOnConflict("game_inventory", null, inv, SQLiteDatabase.CONFLICT_IGNORE);
+                                unlockedId = drop.id();
+                                break;
+                            }
                         }
                     }
 
@@ -440,10 +482,22 @@ final class SsmGameEngine {
         }
     }
 
+    /** 모자 · 목도리/망토 · 배낭/날개 착용 장비를 한 번에 모두 탈착. */
+    static void unequipAllWearables(Context context) {
+        synchronized (TransactionRepository.SYNC_LOCK) {
+            try (TransactionDb helper = new TransactionDb(context)) {
+                SQLiteDatabase db = helper.getWritableDatabase();
+                ensureSchema(db);
+                db.delete("game_equipped", "slot IN (?,?,?)", new String[]{SLOT_HAT, SLOT_SCARF, SLOT_PACK});
+            }
+        }
+    }
+
     static boolean selectWorld(Context context, String worldId) {
         WorldDef world = worldById(worldId);
         PlayerProfile profile = loadProfile(context);
-        if (profile.level() < world.requiredLevel()) return false;
+        int wIdx = AnimalCatalog.worldIndexOf(world.id());
+        if (!IdleDefenseEngine.isStageUnlocked(context, wIdx, profile.level())) return false;
         synchronized (TransactionRepository.SYNC_LOCK) {
             try (TransactionDb helper = new TransactionDb(context)) {
                 SQLiteDatabase db = helper.getWritableDatabase();
@@ -473,7 +527,7 @@ final class SsmGameEngine {
                 "review", "거래내역 검토 완료",
                 snapshot.reviewCount == 0 ? "확인함이 깨끗해요! 오늘 보상 수령 가능"
                         : "확인함에 " + snapshot.reviewCount + "건이 기다리고 있어요",
-                reviewEvent, 10, 5, reviewReady, isRewardClaimed(context, reviewEvent), false));
+                reviewEvent, 6, 3, reviewReady, isRewardClaimed(context, reviewEvent), false));
 
         // 2. Yesterday confirmed daily budget mission (PRD 12.2: confirmed after day ends)
         if (metrics.monthlyBudget() > 0 && today.getDayOfMonth() > 1 && month.equals(YearMonth.from(today))) {
@@ -482,8 +536,8 @@ final class SsmGameEngine {
             boolean yUnder = ySpend <= metrics.dailyBaseline();
             boolean yZero = ySpend == 0L;
             String yEvent = "daily_budget:" + yesterdayKey;
-            int xp = yZero ? 30 : 20;
-            int coins = yZero ? 15 : 10;
+            int xp = yZero ? 20 : 12;
+            int coins = yZero ? 8 : 5;
             list.add(new MissionStatus(
                     "yesterday_budget",
                     yZero ? "어제 무지출 산행 달성" : "어제 일일 예산 달성",
@@ -497,9 +551,9 @@ final class SsmGameEngine {
         list.add(new MissionStatus(
                 "today_budget", "오늘의 예산 지키기 (예상)",
                 !hasBudget ? "월 예산을 설정하면 오늘의 산행 보상이 열려요"
-                        : (todayOnTrack ? "오늘 종료 시 확정 보상 +20 XP · +10 코인 예정"
+                        : (todayOnTrack ? "오늘 종료 시 확정 보상 +12 XP · +5 코인 예정"
                         : "일일 기준 예산을 초과했어요"),
-                "daily_budget:" + dayKey, 20, 10, false, false, true));
+                "daily_budget:" + dayKey, 12, 5, false, false, true));
 
         // 4. Monthly completed budget mission (for past months)
         if (month.isBefore(YearMonth.from(today)) && metrics.monthlyBudget() > 0) {
@@ -508,9 +562,51 @@ final class SsmGameEngine {
             list.add(new MissionStatus(
                     "month_budget", month.getMonthValue() + "월 예산 산행 완주",
                     monthMet ? "정상 도착! 월간 완주 보상을 받을 수 있어요" : "예산을 초과해 산행을 마쳤어요",
-                    mEvent, 500, 250, monthMet, isRewardClaimed(context, mEvent), false));
+                    mEvent, 240, 100, monthMet, isRewardClaimed(context, mEvent), false));
         }
         return list;
+    }
+
+    /**
+     * 🔄 거래내역·예산·카테고리·금융알림 설정은 100% 보존하고
+     * 냥이 레벨·코인·장비·쉼터·도감·전투부대·방치마을 등 모든 게임 데이터를 메모리 캐시까지 완전히 초기화!
+     */
+    static void resetAllGameDataKeepingLedger(Context context) {
+        if (context == null) return;
+        synchronized (TransactionRepository.SYNC_LOCK) {
+            try (TransactionDb helper = new TransactionDb(context)) {
+                SQLiteDatabase db = helper.getWritableDatabase();
+                ensureSchema(db);
+                db.beginTransaction();
+                try {
+                    ContentValues resetProf = new ContentValues();
+                    resetProf.put("level", 1);
+                    resetProf.put("total_xp", 0);
+                    resetProf.put("coin_balance", 0);
+                    resetProf.put("selected_world", WORLDS.get(0).id());
+                    resetProf.put("updated_at", System.currentTimeMillis());
+                    db.update("player_profile", resetProf, "player_id=?", new String[]{PLAYER_ID});
+                    db.delete("reward_ledger", null, null);
+                    db.delete("game_inventory", null, null);
+                    db.delete("game_equipped", null, null);
+                    db.setTransactionSuccessful();
+                } finally {
+                    db.endTransaction();
+                }
+            }
+        }
+        String[] gamePrefs = {
+                "idle_defense_state",
+                "idle_tycoon_state",
+                "dopamine_game_state",
+                "addictive_game_state",
+                "adventure_dex",
+                "world_adventure_state"
+        };
+        for (String name : gamePrefs) {
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
+        }
+        PixelCatSprites.setActiveSkin("cheese");
     }
 
     static List<String> unlockedAchievements(PlayerProfile profile, LedgerSnapshot snapshot,
@@ -526,7 +622,10 @@ final class SsmGameEngine {
             badges.add("절약하는 고양이");
         }
         if (profile.level() >= 10) badges.add("정상 정복냥");
-        if (profile.level() >= 30) badges.add("전설의 치즈냥");
+        if (profile.level() >= 50) badges.add("전설의 치즈냥");
+        if (profile.level() >= 100) badges.add("백전노장 Lv.100");
+        if (profile.level() >= 500) badges.add("황금 제왕 Lv.500");
+        if (profile.level() >= MAX_LEVEL) badges.add("초월 절약신 Lv.999");
         return badges;
     }
 }

@@ -170,9 +170,13 @@ final class AddictiveGameEngine {
         float rareChance = (def.attractRare() ? 0.65f : 0.25f) + (hasFireSynergy ? 0.25f : 0f);
         for (int i = 0; i < count; i++) {
             AnimalCatalog.Species pick = null;
-            if (i == 0 && !undiscPool.isEmpty() && !"treat_anchovy".equals(def.id())) {
+            // 황금 츄르 배치 시 첫 슬롯에 8% 확률로 👑 4대 전설의 성수 초대! (전설 희귀도 유지)
+            if (i == 0 && "treat_gold_churu".equals(def.id()) && rng.nextFloat() < 0.08f) {
+                pick = AnimalCatalog.LEGENDARY_FOUR.get(rng.nextInt(AnimalCatalog.LEGENDARY_FOUR.size()));
+                AdventureDex.recordDiscovery(context, "wonder_MYTHIC_APPEAR");
+            } else if (i == 0 && !undiscPool.isEmpty() && !"treat_anchovy".equals(def.id()) && rng.nextFloat() < 0.50f) {
                 pick = undiscPool.get(rng.nextInt(undiscPool.size()));
-            } else if (rng.nextFloat() < rareChance && !rarePool.isEmpty()) {
+            } else if (rng.nextFloat() < rareChance * 0.55f && !rarePool.isEmpty()) {
                 pick = rarePool.get(rng.nextInt(rarePool.size()));
             }
             if (pick == null && !candidates.isEmpty()) {
@@ -181,7 +185,7 @@ final class AddictiveGameEngine {
             if (pick != null && used.add(pick.id())) {
                 guests.add(pick);
                 AdventureDex.recordDiscovery(context, pick.dexId());
-                boolean isShiny = rng.nextFloat() < def.shinyRate();
+                boolean isShiny = pick.isMythic() || rng.nextFloat() < def.shinyRate();
                 recordAnimalEncounter(context, pick.id(), isShiny, "treat_cheese".equals(def.id()) ? 2 : 1);
             }
         }
@@ -207,8 +211,8 @@ final class AddictiveGameEngine {
         ActiveTreat active = currentTreat(context, now);
         if (active.treat() == null || active.giftClaimed() || !active.giftReady()) return 0;
         float tierMult = campTierLevel >= 4 ? 1.25f : (campTierLevel >= 2 ? 1.10f : 1.0f);
-        int coins = Math.max(10, Math.round(active.treat().giftCoins() * tierMult * Math.max(1f, campBonusMult)));
-        int xp = 18 + active.treat().durationHours() * 5;
+        int coins = Math.max(6, Math.round(active.treat().giftCoins() * 0.65f * tierMult * Math.max(1f, campBonusMult)));
+        int xp = 10 + active.treat().durationHours() * 2;
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putBoolean("treat_gift_claimed", true).apply();
         SsmGameEngine.grantReward(context, "treat_gift:" + active.expiresAtMs(), "treat_gift",
@@ -273,9 +277,11 @@ final class AddictiveGameEngine {
             }
         }
         ed.apply();
+        // 만남·간식·부화 시 동물 조각 +1 적립 → ★1~★5 성급 승급 재화로 활용!
+        IdleDefenseEngine.addShard(context, speciesId, Math.max(1, delta));
         if (firstShiny) {
             SsmGameEngine.grantReward(context, "shiny_ani:" + speciesId, "shiny_animal",
-                    25, 25, LocalDate.now().toString());
+                    15, 12, LocalDate.now().toString());
         }
         return firstShiny;
     }
@@ -310,15 +316,15 @@ final class AddictiveGameEngine {
     static FishingCatch rollFishingCatch(boolean perfectTiming, Random rng) {
         float r = rng.nextFloat();
         if (perfectTiming) {
-            if (r < 0.16f) return new FishingCatch("gold_carp", "전설의 황금 잉어", 65, 40, 0xfff8d55c, true, "대박!! 황금 잉어를 낚았다냥!");
-            if (r < 0.42f) return new FishingCatch("chest", "가라앉은 보물 상자", 40, 25, 0xffe89643, true, "반짝이는 보물 상자다냥!");
-            if (r < 0.75f) return new FishingCatch("trout", "무지개 송어", 28, 16, 0xff5eb3db, false, "싱싱한 무지개 송어를 올렸다냥!");
-            return new FishingCatch("silver", "은빛 붕어", 18, 12, 0xffc6d6e2, false, "팔딱팔딱 은붕어다냥!");
+            if (r < 0.12f) return new FishingCatch("gold_carp", "전설의 황금 잉어", 32, 20, 0xfff8d55c, true, "대박!! 황금 잉어를 낚았다냥!");
+            if (r < 0.36f) return new FishingCatch("chest", "가라앉은 보물 상자", 20, 12, 0xffe89643, true, "반짝이는 보물 상자다냥!");
+            if (r < 0.72f) return new FishingCatch("trout", "무지개 송어", 14, 8, 0xff5eb3db, false, "싱싱한 무지개 송어를 올렸다냥!");
+            return new FishingCatch("silver", "은빛 붕어", 9, 6, 0xffc6d6e2, false, "팔딱팔딱 은붕어다냥!");
         } else {
-            if (r < 0.10f) return new FishingCatch("trout", "무지개 송어", 25, 14, 0xff5eb3db, false, "운 좋게 무지개 송어가 걸렸다냥!");
-            if (r < 0.45f) return new FishingCatch("silver", "은빛 붕어", 15, 10, 0xffc6d6e2, false, "은붕어를 낚았다냥!");
-            if (r < 0.78f) return new FishingCatch("minnow", "꼬마 송사리", 10, 8, 0xff8cd69e, false, "귀여운 송사리다냥!");
-            return new FishingCatch("boot", "낡은 고무장화", 5, 5, 0xff8b6c50, false, "장화가 낚였지만 안에서 5●이 나왔다냥!");
+            if (r < 0.08f) return new FishingCatch("trout", "무지개 송어", 12, 7, 0xff5eb3db, false, "운 좋게 무지개 송어가 걸렸다냥!");
+            if (r < 0.44f) return new FishingCatch("silver", "은빛 붕어", 8, 5, 0xffc6d6e2, false, "은붕어를 낚았다냥!");
+            if (r < 0.78f) return new FishingCatch("minnow", "꼬마 송사리", 5, 4, 0xff8cd69e, false, "귀여운 송사리다냥!");
+            return new FishingCatch("boot", "낡은 고무장화", 3, 2, 0xff8b6c50, false, "장화가 낚였지만 안에서 3●이 나왔다냥!");
         }
     }
 
@@ -333,6 +339,7 @@ final class AddictiveGameEngine {
         if ("gold_carp".equals(caught.id())) {
             DopamineEngine.addIngredient(context, "gold_carp", 1);
             DopamineEngine.addEggProgress(context, 20, DopamineEngine.EggTier.SILVER);
+            AdventureDex.recordDiscovery(context, "wonder_BIG_CATCH");
         } else {
             DopamineEngine.addIngredient(context, "silver_fish", 1);
             DopamineEngine.addEggProgress(context, 10, null);
@@ -352,21 +359,22 @@ final class AddictiveGameEngine {
         return context == null ? 0 : context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("best_jump_combo", 0);
     }
 
-    /** 점프 러시 코인 획득 / 콤보 달성 기록 (하루 최대 40코인 보너스). */
+    /** 점프 러시 코인 획득 / 콤보 달성 기록 (하루 최대 18코인 보너스). */
     static int recordJumpRushHit(Context context, int combo, int coinsToGrant) {
         if (context == null) return 0;
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int best = p.getInt("best_jump_combo", 0);
         String dayKey = "rush_coins_" + LocalDate.now();
         int todayEarned = p.getInt(dayKey, 0);
-        int allowed = Math.max(0, Math.min(coinsToGrant, 40 - todayEarned));
+        int allowed = Math.max(0, Math.min(coinsToGrant, 18 - todayEarned));
         SharedPreferences.Editor ed = p.edit();
         if (combo > best) ed.putInt("best_jump_combo", combo);
+        if (combo >= 5) AdventureDex.recordDiscovery(context, "wonder_JUMP_COMBO_5");
         if (allowed > 0) ed.putInt(dayKey, todayEarned + allowed);
         ed.apply();
         if (allowed > 0) {
             SsmGameEngine.grantReward(context, "rush:" + System.currentTimeMillis() + ":" + combo,
-                    "jump_rush", allowed * 2, allowed, LocalDate.now().toString());
+                    "jump_rush", allowed, allowed, LocalDate.now().toString());
         }
         return allowed;
     }

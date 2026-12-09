@@ -158,29 +158,32 @@ final class CampSceneView extends View {
         int propScale = Math.max(2, Math.round(density * 2.4f));
         long nowMs = System.currentTimeMillis();
 
-        // 1. 쉼터 단계별 진화하는 밤하늘 (Lv1 야영지 · Lv2 오두막 · Lv3 별빛 글램핑 · Lv4 구름 위 캐슬)
-        int skyTop = campTierLevel >= 4 ? 0xff1c2445 : (campTierLevel >= 3 ? 0xff162542 : 0xff1e2a3d);
-        int skyBot = campTierLevel >= 4 ? 0xff3b4270 : (campTierLevel >= 3 ? 0xff2b476b : 0xff2c3e57);
+        // 1. 쉼터 단계별 진화하는 밤하늘 (3단 그라데이션 + 원경 숲 실루엣)
+        int skyTop = campTierLevel >= 4 ? 0xff192040 : (campTierLevel >= 3 ? 0xff14223d : 0xff1c273b);
+        int skyMid = campTierLevel >= 4 ? 0xff2b335c : (campTierLevel >= 3 ? 0xff213859 : 0xff263850);
+        int skyBot = campTierLevel >= 4 ? 0xff464d7c : (campTierLevel >= 3 ? 0xff345378 : 0xff374d68);
         fillPaint.setColor(skyTop);
-        canvas.drawRect(0, 0, w, h * 0.42f, fillPaint);
+        canvas.drawRect(0, 0, w, h * 0.30f, fillPaint);
+        fillPaint.setColor(skyMid);
+        canvas.drawRect(0, h * 0.30f, w, h * 0.56f, fillPaint);
         fillPaint.setColor(skyBot);
-        canvas.drawRect(0, h * 0.42f, w, h * 0.72f, fillPaint);
+        canvas.drawRect(0, h * 0.56f, w, h * 0.74f, fillPaint);
 
         // Lv.3+ 은하수 별빛 띠
         if (campTierLevel >= 3) {
-            fillPaint.setColor(0x229ef0d8);
+            fillPaint.setColor(0x249ef0d8);
             for (int x = 0; x < w; x += px * 5) {
-                int wy = Math.round(h * 0.24f + (float) Math.sin(x * 0.018f + timeSec * 0.8f) * px * 4);
+                int wy = Math.round(h * 0.22f + (float) Math.sin(x * 0.018f + timeSec * 0.8f) * px * 5);
                 canvas.drawRect(x, wy, x + px * 5, wy + px * 3, fillPaint);
             }
         }
 
         // 반짝 별
         fillPaint.setColor(0xfff5f0df);
-        int starCount = campTierLevel >= 3 ? 24 : 16;
+        int starCount = campTierLevel >= 3 ? 28 : 20;
         for (int i = 0; i < starCount; i++) {
             int sx = Math.round(((i * 67 + 19) % 100) / 100f * w);
-            int sy = Math.round(((i * 31 + 9) % 44) / 100f * h);
+            int sy = Math.round(((i * 29 + 7) % 48) / 100f * h);
             if (((int) (timeSec * 2f + i)) % 3 != 0) canvas.drawRect(sx, sy, sx + px, sy + px, fillPaint);
         }
 
@@ -188,7 +191,7 @@ final class CampSceneView extends View {
         if (nowMs < starWishUntilMs) {
             float prog = 1f - (starWishUntilMs - nowMs) / 1600f;
             float sx = w * (0.88f - prog * 0.72f);
-            float sy = h * (0.10f + prog * 0.30f);
+            float sy = h * (0.09f + prog * 0.32f);
             fillPaint.setColor(0xfffff2a6);
             canvas.drawRect(sx, sy, sx + px * 3, sy + px * 2, fillPaint);
             fillPaint.setColor(0x88f8d55c);
@@ -196,9 +199,25 @@ final class CampSceneView extends View {
         }
 
         Bitmap moon = PixelCatSprites.moon(0);
-        PixelCatSprites.drawPixelBitmap(canvas, moon, w * 0.80f, h * 0.08f, Math.max(2, propScale - 1), pixelPaint);
+        PixelCatSprites.drawPixelBitmap(canvas, moon, w * 0.80f, h * 0.07f, Math.max(2, propScale - 1), pixelPaint);
 
-        int groundY = Math.round(h * 0.72f);
+        int groundY = Math.round(h * 0.74f);
+
+        // 원경 산맥 & 소나무 숲 실루엣 (세로 공간에 아늑한 깊이감 부여)
+        fillPaint.setColor(campTierLevel >= 4 ? 0xff2c385a : 0xff243b42);
+        for (int x = 0; x < w; x += px * 4) {
+            float ridge = (float) Math.sin(x * 0.014f) * px * 6f + (float) Math.cos(x * 0.031f) * px * 3.5f;
+            int ry = Math.round(groundY - h * 0.14f - ridge);
+            canvas.drawRect(x, ry, x + px * 4, groundY, fillPaint);
+        }
+        fillPaint.setColor(campTierLevel >= 4 ? 0xff223347 : 0xff1e3733);
+        int treeStep = Math.max(px * 10, w / 11);
+        for (int tx = px * 2; tx < w; tx += treeStep) {
+            int th = px * (9 + ((tx * 7) % 6));
+            canvas.drawRect(tx + px * 2, groundY - th, tx + px * 4, groundY - th + px * 3, fillPaint);
+            canvas.drawRect(tx + px, groundY - th + px * 3, tx + px * 5, groundY - th + px * 7, fillPaint);
+            canvas.drawRect(tx, groundY - th + px * 7, tx + px * 6, groundY, fillPaint);
+        }
 
         // Lv.2+ 통나무 오두막 실루엣 & 따뜻한 창문 불빛
         if (campTierLevel >= 2 && campTierLevel < 4) {
@@ -245,11 +264,33 @@ final class CampSceneView extends View {
             }
         }
 
-        // 3. 풀밭 지면
-        fillPaint.setColor(campTierLevel >= 4 ? 0xff5a7a68 : 0xff49684e);
+        // 3. 풀밭 지면 (3단 잔디 + 전경 들꽃·돌길·풀잎 디테일)
+        fillPaint.setColor(campTierLevel >= 4 ? 0xff628571 : 0xff527556);
         canvas.drawRect(0, groundY, w, groundY + px * 3, fillPaint);
-        fillPaint.setColor(campTierLevel >= 4 ? 0xff415e4f : 0xff365b46);
-        canvas.drawRect(0, groundY + px * 3, w, h, fillPaint);
+        fillPaint.setColor(campTierLevel >= 4 ? 0xff496857 : 0xff3c614a);
+        canvas.drawRect(0, groundY + px * 3, w, groundY + px * 11, fillPaint);
+        fillPaint.setColor(campTierLevel >= 4 ? 0xff364f44 : 0xff2c4b3a);
+        canvas.drawRect(0, groundY + px * 11, w, h, fillPaint);
+
+        // 잔디 결 + 작은 들꽃 + 돌 디딤돌
+        int tuftStep = Math.max(px * 11, w / 12);
+        for (int gx = px * 3; gx < w - px * 4; gx += tuftStep) {
+            int gy = groundY + px * (6 + ((gx * 3) % 8));
+            fillPaint.setColor(campTierLevel >= 4 ? 0xff759c86 : 0xff618a62);
+            canvas.drawRect(gx, gy, gx + px, gy + px * 2, fillPaint);
+            canvas.drawRect(gx + px * 2, gy + px, gx + px * 3, gy + px * 2, fillPaint);
+            if ((gx / tuftStep) % 3 == 1) {
+                fillPaint.setColor(((gx / tuftStep) % 2 == 0) ? 0xffffdf73 : 0xffffb8cc);
+                canvas.drawRect(gx + px, gy - px, gx + px * 2, gy, fillPaint);
+            }
+        }
+        // 중앙 앞쪽 아기자기 디딤돌 3개
+        fillPaint.setColor(0xff7d7a72);
+        canvas.drawRect(w * 0.45f, groundY + px * 10, w * 0.45f + px * 5, groundY + px * 12, fillPaint);
+        canvas.drawRect(w * 0.51f, groundY + px * 13, w * 0.51f + px * 6, groundY + px * 15, fillPaint);
+        fillPaint.setColor(0xffa19c92);
+        canvas.drawRect(w * 0.46f, groundY + px * 10, w * 0.46f + px * 3, groundY + px * 11, fillPaint);
+        canvas.drawRect(w * 0.52f, groundY + px * 13, w * 0.52f + px * 4, groundY + px * 14, fillPaint);
 
         int animFrame = ((int) (timeSec * 4.2f)) & 1;
 
@@ -468,19 +509,27 @@ final class CampSceneView extends View {
             visitorHitboxes[i].set(left - px * 2, top - px * 2, left + drawW + px * 2, top + drawH + px * 2);
         }
 
-        // 8. 중앙(또는 캣타워 위!)에서 쉬고 있는 지출냥이
+        // 8. 중앙(또는 캣타워 위!)에서 쉬고 있는 지출냥이 + 진화 스킨 임팩트 오라!
         int catScale = Math.max(2, Math.round(density * 3.0f));
         int frame = ((int) (timeSec * 2.2f)) & 1;
         boolean onTower = nowMs < catOnTowerUntilMs && placedCamp.contains("camp_tower");
         PixelCatSprites.Pose pose = (petActive || onTower)
                 ? PixelCatSprites.Pose.PET
                 : (frame == 0 ? PixelCatSprites.Pose.SLEEP_0 : PixelCatSprites.Pose.SLEEP_1);
+        String activeSkin = DopamineEngine.selectedSkinId(getContext());
         Bitmap cat = PixelCatSprites.cat(pose,
                 profile != null ? profile.equippedHat() : "",
                 profile != null ? profile.equippedScarf() : "",
-                profile != null ? profile.equippedPack() : "");
-        float left = (onTower ? towerTopX : w * 0.50f) - (cat.getWidth() * catScale) / 2f;
+                profile != null ? profile.equippedPack() : "",
+                activeSkin);
+        float catDrawW = cat.getWidth() * catScale;
+        float catDrawH = cat.getHeight() * catScale;
+        float left = (onTower ? towerTopX : w * 0.50f) - catDrawW / 2f;
         float top = (onTower ? towerTopY : groundY) - (PixelCatSprites.FOOT_BASELINE_Y * catScale) + px * 4;
+        if (!minimalMode) {
+            PixelCatSprites.drawSkinAura(canvas, activeSkin, left + catDrawW * 0.5f, top + catDrawH * 0.52f,
+                    catDrawW * 0.58f, timeSec, fillPaint);
+        }
         PixelCatSprites.drawPixelBitmap(canvas, cat, left, top, catScale, pixelPaint);
 
         // 9. 소품/동물 터치 감성 말풍선

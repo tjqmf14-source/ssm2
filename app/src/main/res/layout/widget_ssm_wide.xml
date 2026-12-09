@@ -11,46 +11,43 @@
     android:paddingEnd="12dp"
     android:paddingBottom="8dp">
 
+    <ImageView
+        android:id="@+id/widget_wide_cat"
+        android:layout_width="46dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_widget_card_inner"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_ssm_mark" />
+
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
-        <LinearLayout
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/widget_wide_label"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            tools:ignore="UseCompoundDrawables">
-
-            <ImageView
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_ssm_mark" />
-
-            <TextView
-                android:id="@+id/widget_wide_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/widget_wide_label_placeholder"
-                android:textColor="#FFF2E5"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/widget_wide_label_placeholder"
+            android:textColor="#F2DFD0"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_wide_amount"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="2dp"
-            android:autoSizeMaxTextSize="28sp"
-            android:autoSizeMinTextSize="18sp"
+            android:layout_height="32dp"
+            android:layout_marginTop="1dp"
+            android:autoSizeMaxTextSize="26sp"
+            android:autoSizeMinTextSize="16sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
             android:ellipsize="end"
@@ -60,7 +57,7 @@
             android:maxLines="1"
             android:text="@string/widget_amount_placeholder"
             android:textColor="#FFFFFF"
-            android:textSize="26sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
 
         <TextView
@@ -71,8 +68,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_sub_placeholder"
-            android:textColor="#FFD966"
-            android:textSize="13sp"
+            android:textColor="#F7C95C"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -85,7 +82,7 @@
         android:contentDescription="@string/widget_quick_add_desc"
         android:gravity="center"
         android:text="@string/widget_plus_symbol"
-        android:textColor="#1B1726"
+        android:textColor="#2B1C14"
         android:textSize="22sp"
         android:textStyle="bold" />
 </LinearLayout>

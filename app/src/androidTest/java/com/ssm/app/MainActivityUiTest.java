@@ -78,6 +78,7 @@ public class MainActivityUiTest {
     @Test public void detailLeadsToEditAndPreservesPaymentMethod() {
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
             visible("홈");
+            tap("거래");
             tap("UI 테스트 상점");
             visible("거래 상세");
             visible("페이코");
@@ -93,7 +94,7 @@ public class MainActivityUiTest {
             }
             await(time, "거래 시간");
             tap("저장");
-            visible("홈");
+            visible("거래");
             tap("UI 테스트 상점");
             visible("페이코");
         }
@@ -121,6 +122,7 @@ public class MainActivityUiTest {
         Context context = ApplicationProvider.getApplicationContext();
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             visible("홈");
+            tap("거래");
             tap("UI 테스트 상점");
             visible("거래 상세");
             context.getSharedPreferences("visual_preferences", Context.MODE_PRIVATE)
@@ -131,13 +133,14 @@ public class MainActivityUiTest {
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
             assertTrue(find(automation.getRootInActiveWindow(),
                     item -> "거래 상세".equals(string(item.getText()))) == null);
-            visible("홈");
+            visible("거래");
         }
     }
 
     @Test public void savingWhileSyncLockIsBusyKeepsTheScreenResponsive() throws Exception {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             visible("홈");
+            tap("거래");
             tap("UI 테스트 상점");
             tap("수정");
             java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);

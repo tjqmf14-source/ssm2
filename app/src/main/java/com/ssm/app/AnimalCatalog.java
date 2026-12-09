@@ -79,13 +79,13 @@ final class AnimalCatalog {
         }
     }
 
-    /** 실제 동물 크기를 지출냥이(catScale=3.0dp) 기준으로 5단계 현실 비율로 반영. */
+    /** 실제 동물 크기를 지출냥이(24×20, catScale=3.0dp) 기준으로 5단계 현실 비율로 반영 (24×22 고해상도 스프라이트 기준). */
     enum SizeTier {
-        TINY(1.00f, 2.00f, "초소형"),
-        SMALL(1.00f, 2.40f, "소형"),
-        MEDIUM(1.16f, 2.85f, "중형"),
-        LARGE(1.38f, 2.95f, "대형"),
-        GIANT(1.64f, 3.00f, "초대형");
+        TINY(1.00f, 1.55f, "초소형"),
+        SMALL(1.00f, 1.90f, "소형"),
+        MEDIUM(1.06f, 2.25f, "중형"),
+        LARGE(1.20f, 2.40f, "대형"),
+        GIANT(1.38f, 2.55f, "초대형");
 
         final float bodyRatio;
         final float renderDp;
@@ -98,10 +98,31 @@ final class AnimalCatalog {
         }
     }
 
+    /** 도감 동물 5단계 희귀도 (방치 일꾼 생산 배수 및 도감 테두리·출현 연출 연동). */
+    enum Rarity {
+        COMMON("일반", 0xff6e8570, 0xffeef4ea, 1.15f),
+        RARE("레어", 0xff3b87d6, 0xffe6f2fc, 1.30f),
+        EPIC("에픽", 0xff8b5ce0, 0xfff1eaff, 1.55f),
+        UNIQUE("유니크", 0xffd96b27, 0xfffdebd8, 1.85f),
+        MYTHIC("4대 전설 👑", 0xffd49412, 0xfffff4cc, 2.50f);
+
+        final String label;
+        final int color;
+        final int bgColor;
+        final float idleMult;
+
+        Rarity(String label, int color, int bgColor, float idleMult) {
+            this.label = label;
+            this.color = color;
+            this.bgColor = bgColor;
+            this.idleMult = idleMult;
+        }
+    }
+
     record Species(
             String id,
             String name,
-            int worldIndex,     // 0..9 (SsmGameEngine.WORLDS 인덱스)
+            int worldIndex,     // 0..9 (SsmGameEngine.WORLDS 인덱스), 10 = 4대 전설 성수
             Shape shape,
             int features,
             int primary,        // 주 털/몸 색
@@ -112,8 +133,30 @@ final class AnimalCatalog {
         String dexId() { return "ani_" + id; }
         boolean isFlyer() { return moveStyle == MoveStyle.FLY; }
         boolean isHopper() { return moveStyle == MoveStyle.HOP; }
+        boolean isMythic() { return worldIndex >= 10; }
         SizeTier sizeTier() { return resolveSizeTier(this); }
         MotionKind motionKind() { return resolveMotionKind(this); }
+        Rarity rarity() { return resolveRarity(this); }
+    }
+
+    static Rarity resolveRarity(Species s) {
+        if (s == null) return Rarity.COMMON;
+        if (s.worldIndex() >= 10) return Rarity.MYTHIC;
+        return switch (s.id()) {
+            case "UNICORN", "GRIFFIN", "PHOENIX", "STAR_DRAGON", "NARWHAL",
+                 "PANDA", "ELEPHANT", "GIRAFFE", "LION_CUB", "TIGER_CUB",
+                 "SNOW_LEOPARD", "PEACOCK", "MOOSE", "POLAR_BEAR" -> Rarity.UNIQUE;
+            case "RED_PANDA", "FOX", "ARCTIC_FOX", "WOLF", "LYNX", "FLAMINGO",
+                 "SWAN", "CRANE", "OWL", "SNOW_OWL", "PENGUIN", "KOALA",
+                 "AXOLOTL", "PLATYPUS", "TOUCAN", "ZEBRA", "BEAR", "REINDEER",
+                 "ELK", "CAPYBARA", "ALPACA", "EAGLE", "FALCON", "SEAL", "WALRUS" -> Rarity.EPIC;
+            case "CORGI", "SHIBA", "HUSKY", "DEER", "FAWN", "RACCOON", "OTTER",
+                 "BEAVER", "BADGER", "FERRET", "HEDGEHOG", "CHAMELEON", "KINGFISHER",
+                 "PARROT", "HUMMINGBIRD", "PONY", "LLAMA", "MEERKAT", "WALLABY",
+                 "QUOKKA", "SLOTH", "PUFFIN", "PELICAN", "HERON", "MACAQUE",
+                 "BIGHORN", "MTN_GOAT", "SNOW_HARE", "FIREFLY_BUG", "TURTLE" -> Rarity.RARE;
+            default -> Rarity.COMMON;
+        };
     }
 
     static MotionKind resolveMotionKind(Species s) {
@@ -125,15 +168,15 @@ final class AnimalCatalog {
             case "FROG", "TOAD" -> MotionKind.FROG_BOING;
             // 3. 뒤뚱뒤뚱 펭귄·오리·돼지·물범 걸음
             case "PENGUIN", "DUCK", "PLATYPUS", "PIGLET", "BEAVER", "WALRUS", "SEAL" -> MotionKind.WADDLE_SWAY;
-            // 4. 경쾌한 질주·구보 (말·사슴·늑대·맹수)
+            // 4. 경쾌한 질주·구보 (말·사슴·늑대·맹수·백호)
             case "PONY", "ZEBRA", "UNICORN", "DEER", "REINDEER", "ELK", "MOOSE",
-                 "WOLF", "LION_CUB", "TIGER_CUB", "SNOW_LEOPARD", "LYNX" -> MotionKind.GALLOP_BOUND;
+                 "WOLF", "LION_CUB", "TIGER_CUB", "SNOW_LEOPARD", "LYNX", "WHITE_TIGER_GOD" -> MotionKind.GALLOP_BOUND;
             // 5. 총총 다다닥 질주 & 경계 멈춤
             case "SQUIRREL", "CHIPMUNK", "HAMSTER", "GUINEA_PIG", "WEASEL", "FERRET",
                  "MARTEN", "MEERKAT", "MOLE", "CHICK", "QUAIL", "PTARMIGAN", "MARMOT" -> MotionKind.SCURRY_DART;
-            // 6. 묵직 쿵쿵 거인 걸음
+            // 6. 묵직 쿵쿵 거인 걸음 (곰·코끼리·현무)
             case "BEAR", "POLAR_BEAR", "PANDA", "ELEPHANT", "GIRAFFE", "BOAR",
-                 "CAPYBARA", "CALF" -> MotionKind.HEAVY_STOMP;
+                 "CAPYBARA", "CALF", "BLACK_TORTOISE" -> MotionKind.HEAVY_STOMP;
             // 7. 엉금엉금 파동 기어감
             case "TURTLE", "SNAIL", "SALAMANDER", "CHAMELEON", "GECKO", "AXOLOTL",
                  "SLOTH", "ARMADILLO", "HEDGEHOG", "FIREFLY_BUG" -> MotionKind.CREEP_SLITHER;
@@ -145,8 +188,8 @@ final class AnimalCatalog {
                  "WOODPECKER", "KINGFISHER", "PUFFIN" -> MotionKind.FLUTTER_DART;
             // 10. 웅장한 활강 비행 (맹금류·부엉이·박쥐·그리핀)
             case "EAGLE", "FALCON", "OWL", "SNOW_OWL", "BAT", "TOUCAN", "GRIFFIN" -> MotionKind.GLIDE_SOAR;
-            // 11. 신비로운 부유 유영 + 별빛 잔상
-            case "PHOENIX", "STAR_DRAGON", "NARWHAL" -> MotionKind.MYSTIC_FLOAT;
+            // 11. 신비로운 부유 유영 + 별빛 잔상 (청룡·주작 포함!)
+            case "PHOENIX", "STAR_DRAGON", "NARWHAL", "AZURE_DRAGON", "VERMILION_BIRD" -> MotionKind.MYSTIC_FLOAT;
             // 12. 발랄한 통통 트롯 (시바견·코기·여우·너구리·양·염소·원숭이 등)
             default -> MotionKind.TROTTING_BOUNCE;
         };
@@ -300,9 +343,10 @@ final class AnimalCatalog {
                  "MTN_GOAT", "LLAMA", "BIGHORN", "CRANE", "CAPYBARA", "SWAN", "PELICAN",
                  "HERON", "SEAL", "REINDEER", "WOLF", "SNOW_LEOPARD", "NARWHAL",
                  "GRIFFIN", "PHOENIX" -> SizeTier.LARGE;
-            // 초대형 (압도적 대형 동물: 곰·판다·기린·코끼리·말코손바닥사슴·유니콘·별빛용 등)
+            // 초대형 (압도적 대형 동물 + 4대 전설 성수!)
             case "BEAR", "ELK", "POLAR_BEAR", "WALRUS", "PANDA", "GIRAFFE", "ELEPHANT",
-                 "ZEBRA", "MOOSE", "UNICORN", "STAR_DRAGON" -> SizeTier.GIANT;
+                 "ZEBRA", "MOOSE", "UNICORN", "STAR_DRAGON",
+                 "AZURE_DRAGON", "WHITE_TIGER_GOD", "VERMILION_BIRD", "BLACK_TORTOISE" -> SizeTier.GIANT;
             default -> switch (s.shape()) {
                 case TINY_BIRD, FROG_AMPHIB, BEETLE_GLOW -> SizeTier.TINY;
                 case RABBIT, RODENT_ROUND, SHELL_CREATURE, LIZARD_TAIL, SPINY_HEDGEHOG,
@@ -444,6 +488,32 @@ final class AnimalCatalog {
             sp("STAR_DRAGON", "별빛 아기 용", 9, Shape.RAPTOR_WING, F_HORN_SINGLE | F_GLOW, 0xff5c7ee0, 0xffa6d8ff, 0xfff8e26b, MoveStyle.FLY)
     );
 
+    /** 👑 4대 전설의 성수 (청룡 · 백호 · 주작 · 현무 — 황금 알·황금 츄르·피버 초희귀 조우!) */
+    static final List<Species> LEGENDARY_FOUR = List.of(
+            sp("AZURE_DRAGON", "청룡 아오류", 10, Shape.RAPTOR_WING, F_HORN_BRANCH | F_GLOW, 0xff28b89a, 0xff9ef0e6, 0xfff8d55c, MoveStyle.FLY),
+            sp("WHITE_TIGER_GOD", "백호 시로가", 10, Shape.BIG_CAT, F_STRIPES | F_MANE | F_GLOW, 0xfff4f8fc, 0xffcde8ff, 0xff3b5878, MoveStyle.STROLL),
+            sp("VERMILION_BIRD", "주작 아카네", 10, Shape.RAPTOR_WING, F_CREST | F_GLOW, 0xffe83c38, 0xffffb838, 0xfffff29e, MoveStyle.FLY),
+            sp("BLACK_TORTOISE", "현무 겐부", 10, Shape.SHELL_CREATURE, F_GLOW, 0xff2c5c6b, 0xff62d4c8, 0xfff8d55c, MoveStyle.WANDER)
+    );
+
+    static List<Species> allWithLegends() {
+        List<Species> combined = new ArrayList<>(ALL.size() + LEGENDARY_FOUR.size());
+        combined.addAll(ALL);
+        combined.addAll(LEGENDARY_FOUR);
+        return combined;
+    }
+
+    static String mythicGuardianHint(Species s) {
+        if (s == null) return "";
+        return switch (s.id()) {
+            case "AZURE_DRAGON" -> "동방의 하늘 성수 · 방치 수익 +35% · 보물 +3●";
+            case "WHITE_TIGER_GOD" -> "서방의 번개 성수 · 레이드·보스 +40% · 격퇴 +3●";
+            case "VERMILION_BIRD" -> "남방의 불꽃 성수 · 알 부화·피버 충전 2배!";
+            case "BLACK_TORTOISE" -> "북방의 별빛 성수 · 오프라인 창고 +4시간 · 잭팟 +0.5x";
+            default -> "";
+        };
+    }
+
     private AnimalCatalog() {}
 
     private static Species sp(String id, String name, int worldIndex, Shape shape, int features,
@@ -469,6 +539,9 @@ final class AnimalCatalog {
 
     static Species findById(String id) {
         if (id == null) return ALL.get(0);
+        for (Species s : LEGENDARY_FOUR) {
+            if (s.id().equals(id)) return s;
+        }
         for (Species s : ALL) {
             if (s.id().equals(id)) return s;
         }
@@ -476,26 +549,45 @@ final class AnimalCatalog {
     }
 
     /**
-     * 현재 월드 단계에 따라 출현할 동물 종 선택:
-     * - 76% 확률로 현재 월드 전용 10종 중 선택
-     * - 24% 확률로 이전 해금 월드(0..currentWorldIndex-1) 동물 중 선택
-     * - 최근 만난 4종과는 중복 방지!
+     * 현재 스테이지(월드) 테마에 100% 어울리는 고유 동물 10종 중 희귀도 가중치로 선택:
+     * - 일반(120) · 레어(50) · 에픽(18) · 유니크(2 — 아주 드물게 등장!)
+     * - 최근 만난 4종은 가중치를 크게 낮춰(유니크는 0) 중복을 줄이면서도 유니크가 강제 출현하지 않도록 설계!
      */
     static Species pickForWorld(int currentWorldIndex, String[] recentIds, Random rng) {
         int clamped = Math.max(0, Math.min(SsmGameEngine.WORLDS.size() - 1, currentWorldIndex));
-        boolean useCurrentWorld = (clamped == 0) || (rng.nextFloat() < 0.76f);
-        List<Species> pool = new ArrayList<>();
-        for (Species s : ALL) {
-            if (useCurrentWorld ? (s.worldIndex() == clamped) : (s.worldIndex() < clamped)) {
-                if (!containsRecent(recentIds, s.id())) {
-                    pool.add(s);
-                }
+        List<Species> pool = byWorld(clamped);
+        int totalWeight = 0;
+        int[] weights = new int[pool.size()];
+        for (int i = 0; i < pool.size(); i++) {
+            Species sp = pool.get(i);
+            int w = spawnWeightForRarity(sp.rarity());
+            if (containsRecent(recentIds, sp.id())) {
+                w = (sp.rarity() == Rarity.UNIQUE) ? 0 : Math.max(2, w / 5);
             }
+            weights[i] = w;
+            totalWeight += w;
         }
-        if (pool.isEmpty()) {
-            pool = byWorld(clamped);
+        if (totalWeight <= 0) {
+            return pool.get(rng.nextInt(pool.size()));
         }
-        return pool.get(rng.nextInt(pool.size()));
+        int roll = rng.nextInt(totalWeight);
+        int acc = 0;
+        for (int i = 0; i < pool.size(); i++) {
+            acc += weights[i];
+            if (roll < acc) return pool.get(i);
+        }
+        return pool.get(pool.size() - 1);
+    }
+
+    static int spawnWeightForRarity(Rarity rarity) {
+        if (rarity == null) return 120;
+        return switch (rarity) {
+            case COMMON -> 120;
+            case RARE -> 50;
+            case EPIC -> 18;
+            case UNIQUE -> 2;
+            case MYTHIC -> 1;
+        };
     }
 
     private static boolean containsRecent(String[] recentIds, String id) {
@@ -506,39 +598,37 @@ final class AnimalCatalog {
         return false;
     }
 
-    /** 100종 각 동물의 고유 실루엣·파츠 + 실제 크기 비율 + 자동 1px 검은 외곽선 8비트 픽셀 스프라이트 생성. */
+    /** 100종 각 동물의 고유 해부학적 실루엣(24×22 고해상도 픽셀 조형) + 명암 + 자동 1px 외곽선 스프라이트 생성. */
     static Bitmap sprite(Species s, int frame) {
         return sprite(s, frame, false);
     }
 
-    /** 반짝이(이로치 ✨) 변종까지 지원하는 8비트 픽셀 스프라이트 생성 (2프레임, LruCache 캐싱). */
+    /** 반짝이(이로치 ✨) 변종까지 지원하는 24×22 8비트 픽셀 스프라이트 생성 (2프레임, LruCache 캐싱). */
     static Bitmap sprite(Species s, int frame, boolean shiny) {
         int f = frame & 1;
-        String key = "ani100_" + s.id() + "_" + f + (shiny ? "_sh" : "");
+        String key = "ani100v2_" + s.id() + "_" + f + (shiny ? "_sh" : "");
         Bitmap cached = CACHE.get(key);
         if (cached != null) return cached;
 
-        int w = 18;
-        int h = 16;
+        int w = 24;
+        int h = 22;
         int[][] px = new int[h][w];
         int p = shiny ? toShinyColor(s.primary(), true) : s.primary();
         int sec = shiny ? toShinyColor(s.secondary(), false) : s.secondary();
         int acc = shiny ? GOLD : s.accent();
         int ft = s.features();
 
-        drawShape(px, s.shape(), f, p, sec, acc, ft);
-        applyFeatures(px, s.shape(), f, p, sec, acc, ft);
+        drawSpeciesSculpted(px, s, f, p, sec, acc, ft);
 
-        // 중형·대형·초대형은 본체 그리드를 먼저 비율 확장한 뒤 1px 외곽선을 둘러 선 굵기를 지출냥이와 통일!
+        // 중형·대형·초대형은 본체 그리드를 비율 확장한 뒤 1px 외곽선을 둘러 선 굵기를 지출냥이와 통일!
         float ratio = s.sizeTier().bodyRatio;
         int[][] finalGrid = ratio > 1.02f ? upscaleBodyGrid(px, w, h, ratio) : px;
         int fw = finalGrid[0].length;
         int fh = finalGrid.length;
         Bitmap bmp = bakeWith1pxOutline(finalGrid, fw, fh);
-        if (shiny) {
-            // 반짝이 개체 전용 4각 금빛 스파클 픽셀 2개 오버레이
-            int sx = Math.max(1, Math.min(fw - 2, f == 0 ? 2 : fw - 3));
-            int sy = Math.max(1, Math.min(fh - 2, f == 0 ? 2 : 3));
+        if (shiny || s.isMythic()) {
+            int sx = Math.max(1, Math.min(fw - 2, f == 0 ? 3 : fw - 4));
+            int sy = Math.max(1, Math.min(fh - 2, f == 0 ? 3 : 4));
             bmp.setPixel(sx, sy, WHITE);
             bmp.setPixel(Math.max(0, sx - 1), sy, GOLD);
             bmp.setPixel(Math.min(fw - 1, sx + 1), sy, GOLD);
@@ -553,7 +643,6 @@ final class AnimalCatalog {
         int r = (argb >> 16) & 0xff;
         int g = (argb >> 8) & 0xff;
         int b = argb & 0xff;
-        // 황금빛 샴페인·진주 톤으로 품격 있게 블렌딩 (단순 노랑 칠 방지)
         int targetR = primary ? 0xfa : 0xff;
         int targetG = primary ? 0xd8 : 0xf4;
         int targetB = primary ? 0x6b : 0xcc;
@@ -561,6 +650,23 @@ final class AnimalCatalog {
         int nr = Math.min(255, Math.round(r + (targetR - r) * t));
         int ng = Math.min(255, Math.round(g + (targetG - g) * t));
         int nb = Math.min(255, Math.round(b + (targetB - b) * t));
+        return 0xff000000 | (nr << 16) | (ng << 8) | nb;
+    }
+
+    private static int shade(int argb, float factor) {
+        int r = Math.max(0, Math.min(255, Math.round(((argb >> 16) & 0xff) * factor)));
+        int g = Math.max(0, Math.min(255, Math.round(((argb >> 8) & 0xff) * factor)));
+        int b = Math.max(0, Math.min(255, Math.round((argb & 0xff) * factor)));
+        return 0xff000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static int tint(int argb, float amount) {
+        int r = (argb >> 16) & 0xff;
+        int g = (argb >> 8) & 0xff;
+        int b = argb & 0xff;
+        int nr = Math.min(255, Math.round(r + (255 - r) * amount));
+        int ng = Math.min(255, Math.round(g + (255 - g) * amount));
+        int nb = Math.min(255, Math.round(b + (255 - b) * amount));
         return 0xff000000 | (nr << 16) | (ng << 8) | nb;
     }
 
@@ -582,7 +688,7 @@ final class AnimalCatalog {
 
     /** 미발견 도감용 실루엣 아이콘 생성. */
     static Bitmap silhouette(Species s) {
-        String key = "ani100_sil_" + s.id();
+        String key = "ani100v2_sil_" + s.id();
         Bitmap cached = CACHE.get(key);
         if (cached != null) return cached;
         Bitmap src = sprite(s, 0);
@@ -599,380 +705,1205 @@ final class AnimalCatalog {
         return out;
     }
 
-    private static void drawShape(int[][] g, Shape shape, int f, int p, int s, int a, int ft) {
+    /**
+     * 24×22 고해상도 8비트 픽셀 조형기:
+     * - 둥근 곡선 실루엣(oval/pill/line) + 명암 음영 + 종별 고유 해부학(코·귀·뿔·부리·날개·꼬리·등껍질·갈기)
+     * - 같은 Shape 내에서도 실루엣이 크게 다른 대표 동물(펭귄/미어캣/왈라비, 거북/달팽이, 판다/코알라/곰,
+     *   부엉이/박쥐/용/불사조/그리핀, 일각고래/바다코끼리/물범, 카피바라/돼지/멧돼지, 오리/오리너구리,
+     *   홍학/백조/펠리컨/두루미, 알파카/양, 아홀로틀/개구리 등)을 개별 조형!
+     */
+    private static void drawSpeciesSculpted(int[][] g, Species sp, int f, int p, int s, int a, int ft) {
+        String id = sp.id();
         int step = f == 0 ? 0 : 1;
-        switch (shape) {
+        int dark = shade(p, 0.76f);
+        int light = tint(p, 0.22f);
+        int darkA = shade(a, 0.78f);
+
+        // ===== 👑 4대 전설의 성수 & 종별 전용 고유 실루엣 우선 처리 =====
+        switch (id) {
+            case "AZURE_DRAGON" -> {
+                // 청룡 아오류: S자 하늘을 가르는 에메랄드 동양 용 + 황금 사슴뿔 + 긴 수염 + 빛나는 여의주!
+                line(g, 2, 14 - step, 6, 17, p); line(g, 3, 13 - step, 7, 16, s); // 꼬리 물결
+                oval(g, 7.2f, 15.5f, 3.2f, 2.2f, p);
+                oval(g, 11.4f, 12.2f, 3.6f, 2.5f, p);
+                oval(g, 11.4f, 13.5f, 2.4f, 1.3f, s); // 옥빛 배 비늘
+                // 등 황금 갈기 지느러미
+                set(g, 5, 13, GOLD); set(g, 8, 12, GOLD); set(g, 10, 9, GOLD); set(g, 12, 8, GOLD);
+                // 용 머리 + 황금 갈래 뿔 + 용 수염
+                oval(g, 16.5f, 8.2f, 3.6f, 2.6f, p);
+                line(g, 14, 6, 12, 2, GOLD); set(g, 11, 3, GOLD);
+                line(g, 16, 6, 15, 2, GOLD); set(g, 17, 3, GOLD);
+                line(g, 19, 9, 22, 11 + step, s); // 긴 용 수염
+                eye(g, 17, 7, true);
+                set(g, 20, 8, WHITE);
+                // 손에 든 황금 여의주 (반짝!)
+                oval(g, 18.8f, 15.0f - step, 1.8f, 1.8f, GOLD);
+                set(g, 18, 14 - step, WHITE);
+                // 구름 발
+                oval(g, 8.5f, 18.8f, 2.2f, 1.1f, WHITE);
+                oval(g, 14.5f, 18.5f, 2.2f, 1.1f, WHITE);
+                return;
+            }
+            case "WHITE_TIGER_GOD" -> {
+                // 백호 시로가: 거대 순백 신수 호랑이 + 청빛 번개 갈기 + 강렬한 푸른 줄무늬 + 번개 꼬리!
+                line(g, 5, 13, 2, 8 - step, p); line(g, 2, 8 - step, 4, 6 - step, s); // 번개 꼬리
+                oval(g, 10.2f, 13.4f, 5.6f, 3.8f, p);
+                oval(g, 11.2f, 15.0f, 3.8f, 1.8f, WHITE);
+                // 청빛 번개 목 갈기
+                oval(g, 15.2f, 9.5f, 4.4f, 4.2f, s);
+                oval(g, 16.6f, 8.8f, 3.6f, 3.2f, p);
+                set(g, 14, 5, p); set(g, 18, 5, p);
+                // 선명한 흑청 줄무늬
+                for (int sx = 7; sx <= 13; sx += 2) { set(g, sx, 11, a); set(g, sx, 12, a); set(g, sx, 13, a); }
+                set(g, 16, 6, a); set(g, 17, 6, a); set(g, 15, 7, a);
+                // 청빛 신수 눈
+                set(g, 17, 8, 0xff28c8ff); set(g, 18, 8, EYE); set(g, 17, 7, WHITE);
+                set(g, 20, 10, BLUSH);
+                // 번개 앞발 스파크
+                rect(g, 6 + step, 16, 8 + step, 20, p); set(g, 7 + step, 20, s);
+                rect(g, 13 - step, 16, 15 - step, 20, p); set(g, 14 - step, 20, s);
+                set(g, 17, 17 - step, GOLD); set(g, 18, 16 - step, WHITE);
+                return;
+            }
+            case "VERMILION_BIRD" -> {
+                // 주작 아카네: 찬란한 진홍·황금 불새 + 5가닥 화려한 화염 꼬리 + 황금 왕관 벼슬!
+                line(g, 9, 12, 1, 8 - step, a);
+                line(g, 9, 13, 1, 12, s);
+                line(g, 9, 14, 2, 16, p);
+                line(g, 9, 15, 4, 19 + step, s);
+                set(g, 1, 8 - step, WHITE); set(g, 1, 12, GOLD); set(g, 2, 16, GOLD);
+                oval(g, 12.6f, 12.0f - step, 4.4f, 3.2f, p);
+                oval(g, 13.4f, 12.8f - step, 2.8f, 2.0f, s);
+                // 화려한 대형 불꽃 날개
+                int wy = f == 0 ? 5 : 14;
+                oval(g, 10.6f, wy, 5.4f, 2.8f, p);
+                oval(g, 10.4f, wy, 3.8f, 1.8f, s);
+                oval(g, 10.2f, wy, 2.0f, 1.0f, a);
+                // 우아한 목 & 머리 + 황금 3갈래 벼슬
+                rect(g, 15, 7 - step, 17, 11 - step, p);
+                oval(g, 17.6f, 7.0f - step, 2.6f, 2.2f, p);
+                line(g, 15, 5 - step, 13, 1 - step, GOLD);
+                line(g, 17, 5 - step, 17, 1 - step, a);
+                line(g, 18, 5 - step, 20, 2 - step, GOLD);
+                rect(g, 20, 7 - step, 22, 8 - step, GOLD);
+                eye(g, 18, 7 - step, true);
+                return;
+            }
+            case "BLACK_TORTOISE" -> {
+                // 현무 겐부: 수정·별빛 등껍질 거북 신수 + 등 위를 감싸고 솟은 푸른 신수 뱀!
+                // 거대 수정 육각 등껍질
+                oval(g, 10.5f, 13.0f, 6.6f, 4.8f, p);
+                rect(g, 4, 16, 16, 17, a); // 황금 테두리
+                oval(g, 10.5f, 12.2f, 4.0f, 2.8f, s);
+                set(g, 8, 11, WHITE); set(g, 11, 10, GOLD); set(g, 13, 12, WHITE);
+                // 등 뒤로 솟아오른 푸른 신수 뱀! (현무의 상징!)
+                line(g, 5, 13, 3, 8, s); line(g, 3, 8, 6, 5 - step, s);
+                oval(g, 7.5f, 5.0f - step, 2.2f, 1.6f, s);
+                set(g, 8, 5 - step, GOLD); set(g, 10, 5 - step, RED); // 뱀 눈·혀
+                // 위풍당당 거북 머리
+                rect(g, 16, 12, 18, 15, s);
+                oval(g, 19.6f, 11.4f, 2.8f, 2.4f, s);
+                set(g, 18, 9, GOLD); // 황금 뿔
+                eye(g, 20, 11, true);
+                // 튼튼한 신수 다리
+                rect(g, 6 + step, 17, 8 + step, 20, p); set(g, 6 + step, 20, GOLD);
+                rect(g, 13 - step, 17, 15 - step, 20, p); set(g, 13 - step, 20, GOLD);
+                return;
+            }
+            case "PENGUIN" -> {
+                // 황제펭귄: 둥근 턱시도 타원 + 하얀 배 + 황금 귀패치 + 주황 부리·발 + 플리퍼
+                oval(g, 11.5f, 13.5f, 5.2f, 5.8f, p);
+                oval(g, 12.2f, 6.2f, 3.8f, 3.5f, p);
+                oval(g, 13.2f, 14.0f, 3.2f, 4.6f, s); // 하얀 배
+                rect(g, 11, 7, 13, 8, a); // 황금 목·귀 패치
+                // 뒤쪽/앞쪽 날개 플리퍼
+                line(g, 7, 11, 5, 15 + step, dark);
+                line(g, 8, 11, 6, 15 + step, p);
+                line(g, 14, 12, 16, 15 - step, dark);
+                // 주황 부리
+                rect(g, 16, 6, 18, 7, a); set(g, 19, 7, a);
+                eye(g, 14, 5, true);
+                // 주황 물갈퀴 발
+                rect(g, 9 + step, 19, 11 + step, 20, a);
+                rect(g, 13 - step, 19, 15 - step, 20, a);
+                return;
+            }
+            case "MEERKAT" -> {
+                // 미어캣: 꼿꼿이 선 망보기 직립 자세 + 눈 주위 다크 패치 + 접은 앞발 + 균형 꼬리
+                oval(g, 12.5f, 5.2f, 3.2f, 2.8f, p);
+                set(g, 10, 4, a); set(g, 15, 4, a); // 작은 귀
+                rect(g, 13, 4, 15, 6, a); // 다크 아이패치
+                eye(g, 14, 5, false);
+                set(g, 16, 6, EYE); // 코
+                // 길쭉한 직립 몸통
+                pill(g, 9, 8, 14, 18, p);
+                rect(g, 11, 9, 14, 17, s); // 밝은 배
+                // 등 줄무늬
+                rect(g, 9, 10, 10, 10, a); rect(g, 9, 12, 10, 12, a); rect(g, 9, 14, 10, 14, a);
+                // 가슴에 모은 작은 앞발
+                rect(g, 14, 11, 16, 12, dark);
+                // 바닥을 짚는 길쭉한 꼬리
+                line(g, 9, 16, 4, 19, p); line(g, 9, 17, 5, 19, dark); set(g, 3, 19, a);
+                rect(g, 10 + step, 19, 11 + step, 20, dark);
+                rect(g, 13 - step, 19, 14 - step, 20, a);
+                return;
+            }
+            case "WALLABY" -> {
+                // 왈라비(캥거루과): 큰 굽은 뒷다리 + 긴 캥거루 발 + 쫑긋 귀 + 굵은 긴 꼬리
+                // 긴 꼬리
+                line(g, 7, 16, 2, 18 - step, dark);
+                line(g, 8, 15, 3, 17 - step, p);
+                line(g, 8, 16, 4, 18 - step, p);
+                // 비스듬히 선 몸통 & 큰 허벅지
+                oval(g, 10.5f, 13.5f, 4.2f, 4.6f, p);
+                oval(g, 12.2f, 13.8f, 2.2f, 3.6f, s);
+                // 긴 목 & 머리 + 큰 캥거루 귀
+                rect(g, 12, 6, 14, 10, p);
+                oval(g, 14.5f, 6.2f, 3.2f, 2.3f, p);
+                rect(g, 12, 2, 13, 5, p); set(g, 13, 3, s);
+                rect(g, 14, 2, 15, 5, p); set(g, 15, 3, s);
+                set(g, 18, 6, EYE); // 코
+                eye(g, 15, 5, true);
+                // 작은 앞발
+                rect(g, 14, 11, 16, 12, dark);
+                // 큰 뒷발
+                rect(g, 10, 17, 12, 19, dark);
+                rect(g, 10 + step, 19, 15 + step, 20, a);
+                return;
+            }
+            case "SNAIL" -> {
+                // 달팽이: 둥근 나선형 껍질 + 길쭉 미끄러지는 몸 + 긴 눈 더듬이 2개!
+                // 부드러운 몸체
+                pill(g, 4, 16, 19, 19, s);
+                rect(g, 6, 18, 18, 19, shade(s, 0.85f));
+                // 큰 나선 껍질
+                oval(g, 10.5f, 11.5f, 5.8f, 5.4f, p);
+                oval(g, 10.5f, 11.5f, 4.0f, 3.7f, a);
+                oval(g, 10.5f, 11.5f, 2.4f, 2.2f, p);
+                oval(g, 10.5f, 11.5f, 1.0f, 1.0f, a);
+                set(g, 8, 8, light); set(g, 9, 8, light);
+                // 머리 & 2개의 긴 눈 더듬이
+                oval(g, 18.0f, 15.5f, 2.5f, 2.4f, s);
+                line(g, 18, 13, 17, 9 - step, s); set(g, 17, 8 - step, EYE);
+                line(g, 19, 13, 21, 9 + step, s); set(g, 21, 8 + step, EYE);
+                set(g, 20, 16, BLUSH);
+                return;
+            }
+            case "TURTLE" -> {
+                // 숲거북: 육각 무늬 돔 등껍질 + 앞으로 뻗은 거북 목·머리 + 튼튼한 다리 4개
+                oval(g, 10.5f, 12.2f, 6.4f, 4.8f, p);
+                // 등껍질 테두리 & 육각 무늬
+                rect(g, 4, 15, 16, 16, a);
+                oval(g, 10.5f, 11.5f, 3.6f, 2.6f, shade(p, 0.80f));
+                rect(g, 9, 9, 12, 13, p);
+                set(g, 8, 9, light); set(g, 10, 8, light);
+                // 꼬리
+                set(g, 3, 16, s); set(g, 2, 16, s);
+                // 앞으로 쭉 내민 거북 머리
+                rect(g, 16, 12, 18, 15, s);
+                oval(g, 19.5f, 11.5f, 2.6f, 2.4f, s);
+                eye(g, 20, 11, true);
+                set(g, 21, 13, shade(s, 0.72f)); // 미소 입선
+                // 튼튼한 거북 다리
+                rect(g, 6 + step, 17, 8 + step, 20, s);
+                rect(g, 13 - step, 17, 15 - step, 20, s);
+                return;
+            }
+            case "AXOLOTL" -> {
+                // 아홀로틀: 분홍 아가미 3갈래(양옆!) + 넓은 웃는 얼굴 + 지느러미 꼬리
+                // 지느러미 꼬리
+                oval(g, 5.5f, 14.5f, 4.2f, 2.2f, s);
+                line(g, 2, 14, 9, 14, p);
+                // 통통 몸통
+                oval(g, 11.0f, 14.5f, 4.6f, 3.0f, p);
+                oval(g, 11.5f, 15.8f, 3.2f, 1.5f, s);
+                // 큰 동글 머리
+                oval(g, 16.5f, 11.8f, 4.0f, 3.5f, p);
+                // 양옆 3갈래 깃털 아가미 (핵심 식별 포인트!)
+                line(g, 13, 10, 10, 7 - step, a);
+                line(g, 12, 11, 9, 10, a);
+                line(g, 13, 12, 10, 13, a);
+                line(g, 19, 9, 21, 7 - step, a);
+                line(g, 20, 10, 22, 10, a);
+                eye(g, 15, 11, false); eye(g, 19, 11, false);
+                set(g, 16, 13, a); set(g, 17, 13, a); set(g, 18, 13, a); // 귀여운 미소
+                rect(g, 9 + step, 17, 10 + step, 19, p);
+                rect(g, 14 - step, 17, 15 - step, 19, p);
+                return;
+            }
+            case "PLATYPUS" -> {
+                // 오리너구리: 납작 유선형 몸 + 넓고 어두운 오리 주둥이 + 넓은 납작 비버 꼬리
+                oval(g, 4.0f, 14.8f, 3.0f, 1.8f, a); // 납작 패들 꼬리
+                oval(g, 11.0f, 13.8f, 5.8f, 3.4f, p);
+                oval(g, 11.2f, 15.2f, 4.2f, 1.6f, s);
+                oval(g, 16.2f, 11.6f, 2.8f, 2.6f, p);
+                // 넓적 오리 부리
+                pill(g, 18, 11, 22, 13, a);
+                set(g, 21, 11, tint(a, 0.25f));
+                eye(g, 17, 11, false);
+                rect(g, 8 + step, 17, 10 + step, 19, a);
+                rect(g, 14 - step, 17, 16 - step, 19, a);
+                return;
+            }
+            case "PANDA" -> {
+                // 자이언트 판다: 하얀 머리 + 검은 눈 패치 + 검은 둥근 귀 + 검은 어깨띠·다리!
+                oval(g, 9.8f, 13.2f, 5.8f, 4.8f, p); // 하얀 둥근 몸
+                // 검은 어깨 띠 (판다 핵심!)
+                rect(g, 11, 9, 15, 17, a);
+                oval(g, 15.8f, 8.8f, 4.2f, 3.8f, p); // 하얀 큰 머리
+                // 검은 둥근 귀 2개
+                oval(g, 13.0f, 4.6f, 1.6f, 1.6f, a);
+                oval(g, 18.2f, 4.6f, 1.6f, 1.6f, a);
+                // 검은 눈 패치 + 눈 + 검은 코
+                rect(g, 14, 8, 16, 10, a); set(g, 15, 9, WHITE);
+                rect(g, 18, 8, 19, 10, a); set(g, 18, 9, WHITE);
+                set(g, 17, 11, a);
+                // 검은 4다리 + 하얀 몽글 꼬리
+                rect(g, 5 + step, 17, 7 + step, 20, a);
+                rect(g, 12 - step, 17, 14 - step, 20, a);
+                oval(g, 3.8f, 14.2f, 1.3f, 1.3f, p);
+                return;
+            }
+            case "KOALA" -> {
+                // 코알라: 거대한 솜털 둥근 귀 + 크고 까만 타원 코 + 통통 회색 몸!
+                oval(g, 9.8f, 13.8f, 5.0f, 4.4f, p);
+                oval(g, 10.8f, 14.8f, 3.0f, 2.8f, s);
+                // 큰 솜털 귀 (뒤귀 & 앞귀)
+                oval(g, 12.5f, 7.2f, 2.8f, 2.8f, p); oval(g, 12.5f, 7.4f, 1.6f, 1.6f, s);
+                oval(g, 19.0f, 7.2f, 2.5f, 2.5f, p); oval(g, 19.0f, 7.4f, 1.3f, 1.3f, s);
+                // 동글 머리
+                oval(g, 16.0f, 9.2f, 3.8f, 3.5f, p);
+                // 코알라 시그니처 큰 까만 타원 코!
+                oval(g, 18.8f, 9.8f, 1.3f, 1.8f, a);
+                eye(g, 16, 8, false);
+                rect(g, 7 + step, 18, 9 + step, 20, dark);
+                rect(g, 12 - step, 18, 14 - step, 20, dark);
+                return;
+            }
+            case "OWL", "SNOW_OWL" -> {
+                // 부엉이·흰올빼미: 동그란 올빼미 체형 + 정면 얼굴 원반 + 거대한 황금 눈 2개 + 깃털 날개!
+                oval(g, 11.5f, 12.0f, 5.4f, 6.2f, p);
+                oval(g, 11.5f, 13.8f, 3.5f, 3.8f, s);
+                // 좌우 날개 (비행/펄럭)
+                if (f == 0) {
+                    oval(g, 5.2f, 10.5f, 3.4f, 2.2f, dark);
+                    oval(g, 17.8f, 10.5f, 3.4f, 2.2f, dark);
+                } else {
+                    oval(g, 5.4f, 13.5f, 3.2f, 2.4f, dark);
+                    oval(g, 17.6f, 13.5f, 3.2f, 2.4f, dark);
+                }
+                // 얼굴 원반 + 거대 황금 눈!
+                oval(g, 11.5f, 7.6f, 4.4f, 3.4f, s);
+                if ("OWL".equals(id)) {
+                    // 수리부엉이 귀깃 2개
+                    line(g, 8, 5, 6, 2, dark); line(g, 15, 5, 17, 2, dark);
+                } else {
+                    // 흰올빼미 배 점박이
+                    set(g, 9, 13, dark); set(g, 12, 14, dark); set(g, 14, 13, dark); set(g, 11, 16, dark);
+                }
+                oval(g, 9.4f, 7.4f, 1.5f, 1.5f, GOLD); set(g, 9, 7, EYE);
+                oval(g, 13.6f, 7.4f, 1.5f, 1.5f, GOLD); set(g, 14, 7, EYE);
+                set(g, 11, 9, a); set(g, 12, 9, a); set(g, 11, 10, a); // 작은 갈고리 부리
+                // 발톱
+                rect(g, 9, 18, 10, 19, GOLD); rect(g, 13, 18, 14, 19, GOLD);
+                return;
+            }
+            case "BAT" -> {
+                // 과일박쥐: 뾰족 박쥐 귀 + 넓게 펼친 갈퀴형 박쥐 날개!
+                oval(g, 11.5f, 11.5f, 3.0f, 3.8f, p);
+                oval(g, 11.5f, 12.2f, 1.8f, 2.4f, s);
+                // 뾰족 큰 박쥐 귀
+                line(g, 9, 8, 8, 4, p); set(g, 9, 6, a);
+                line(g, 14, 8, 15, 4, p); set(g, 14, 6, a);
+                // 갈퀴 박쥐 날개 (상하 펄럭)
+                int wy = f == 0 ? 7 : 12;
+                line(g, 8, 10, 2, wy, p); line(g, 2, wy, 3, wy + 4, dark);
+                line(g, 3, wy + 4, 6, wy + 2, dark); line(g, 6, wy + 2, 8, 13, dark);
+                rect(g, 4, Math.min(wy + 1, 11), 8, Math.max(wy + 2, 12), dark);
+                line(g, 15, 10, 21, wy, p); line(g, 21, wy, 20, wy + 4, dark);
+                line(g, 20, wy + 4, 17, wy + 2, dark); line(g, 17, wy + 2, 15, 13, dark);
+                rect(g, 15, Math.min(wy + 1, 11), 19, Math.max(wy + 2, 12), dark);
+                eye(g, 10, 10, false); eye(g, 13, 10, false);
+                set(g, 11, 11, a); set(g, 12, 11, a);
+                return;
+            }
+            case "NARWHAL" -> {
+                // 일각고래 요정: 하늘빛 고래 몸 + 갈라진 고래 꼬리지느러미 + 황금 긴 나선 외뿔!
+                // 고래 꼬리 지느러미
+                line(g, 5, 12, 2, 8 - step, p); line(g, 5, 12, 2, 15 + step, p);
+                rect(g, 3, 11, 6, 13, p);
+                // 둥근 고래 몸체
+                oval(g, 11.2f, 12.2f, 5.8f, 4.0f, p);
+                oval(g, 11.8f, 14.0f, 4.4f, 1.8f, s);
+                // 가슴 지느러미
+                oval(g, 11.5f, 16.0f, 2.2f, 1.1f, dark);
+                // 황금 긴 나선 외뿔! (핵심 식별)
+                line(g, 16, 10, 22, 6, GOLD);
+                line(g, 16, 11, 22, 7, WHITE);
+                set(g, 18, 9, GOLD); set(g, 20, 7, GOLD);
+                eye(g, 14, 11, true);
+                set(g, 15, 13, BLUSH);
+                return;
+            }
+            case "WALRUS" -> {
+                // 바다코끼리: 육중한 몸 + 수염 콧수염 + 길게 내려온 흰 상아 2개!
+                oval(g, 4.0f, 16.5f, 2.6f, 2.0f, dark); // 뒷지느러미
+                oval(g, 10.5f, 13.8f, 6.2f, 4.6f, p);
+                oval(g, 11.0f, 15.6f, 4.5f, 2.2f, s);
+                oval(g, 16.5f, 9.6f, 3.6f, 3.4f, p);
+                // 풍성한 콧수염 주둥이
+                oval(g, 18.8f, 11.2f, 2.2f, 1.8f, s);
+                // 길게 아래로 뻗은 하얀 상아 2개!
+                rect(g, 18, 13, 18, 17, WHITE);
+                rect(g, 20, 13, 20, 17, WHITE);
+                eye(g, 16, 8, false);
+                oval(g, 13.0f + step, 18.0f, 2.6f, 1.3f, dark);
+                return;
+            }
+            case "CAPYBARA" -> {
+                // 카피바라: 네모나고 평온한 큰 주둥이 + 반쯤 감은 힐링 눈 + 묵직 통통 몸
+                oval(g, 9.5f, 13.5f, 6.0f, 4.5f, p);
+                oval(g, 10.0f, 15.2f, 4.4f, 2.0f, s);
+                // 카피바라 시그니처 각진 네모 머리!
+                pill(g, 14, 6, 21, 12, p);
+                rect(g, 19, 8, 21, 11, dark); // 네모난 코끝
+                set(g, 15, 5, a); set(g, 16, 5, a); // 작은 둥근 귀
+                rect(g, 17, 8, 18, 8, EYE); // 평온한 가로 일자 눈!
+                rect(g, 6 + step, 17, 8 + step, 20, dark);
+                rect(g, 13 - step, 17, 15 - step, 20, dark);
+                return;
+            }
+            case "ALPACA" -> {
+                // 알파카: 폭신한 솜털 몸 + 아주 긴 솜털 목 + 쫑긋 바나나 귀!
+                oval(g, 9.2f, 13.2f, 5.2f, 3.6f, p);
+                oval(g, 7.0f, 11.6f, 2.8f, 2.5f, light);
+                oval(g, 11.2f, 11.8f, 2.8f, 2.5f, light);
+                // 길고 폭신한 목
+                pill(g, 13, 5, 16, 13, p);
+                oval(g, 16.2f, 5.2f, 2.8f, 2.4f, p);
+                rect(g, 17, 5, 19, 7, s); // 귀여운 주둥이
+                // 쫑긋 알파카 귀 2개
+                line(g, 14, 3, 13, 1, p); line(g, 16, 3, 16, 1, p);
+                eye(g, 16, 5, false);
+                // 가늘고 긴 4다리
+                rect(g, 6 + step, 16, 7 + step, 20, a);
+                rect(g, 12 - step, 16, 13 - step, 20, a);
+                oval(g, 3.6f, 13.0f, 1.3f, 1.5f, p); // 꼬리
+                return;
+            }
+            case "BEAVER" -> {
+                // 비버: 통통 갈색 몸 + 앞니 + 넓적한 격자무늬 검은 패들 꼬리!
+                oval(g, 4.0f, 16.0f, 3.6f, 2.0f, a); // 넓은 패들 꼬리
+                set(g, 3, 15, dark); set(g, 5, 16, dark); set(g, 3, 17, dark);
+                oval(g, 11.2f, 13.5f, 5.0f, 4.2f, p);
+                oval(g, 12.4f, 14.5f, 3.0f, 2.6f, s);
+                oval(g, 16.0f, 9.5f, 3.4f, 3.0f, p);
+                set(g, 14, 6, a); set(g, 16, 6, a);
+                eye(g, 17, 9, true);
+                set(g, 19, 10, EYE); // 코
+                rect(g, 18, 12, 19, 13, WHITE); // 귀여운 앞니 2개!
+                rect(g, 9 + step, 17, 11 + step, 20, a);
+                rect(g, 14 - step, 17, 16 - step, 20, a);
+                return;
+            }
+            case "TOUCAN" -> {
+                // 큰부리새: 까만 몸 + 노란 가슴 + 머리만큼 거대한 주황·황금 곡선 부리!
+                oval(g, 9.8f, 12.2f - step, 4.6f, 3.8f, p);
+                oval(g, 12.0f, 10.5f - step, 2.8f, 2.8f, s); // 노란 목·가슴
+                oval(g, 12.0f, 7.2f - step, 2.8f, 2.6f, p);
+                // 날개
+                if (f == 0) oval(g, 7.5f, 8.2f, 3.6f, 2.0f, dark);
+                else oval(g, 7.5f, 13.8f, 3.6f, 2.0f, dark);
+                // 거대 곡선 투칸 부리!
+                pill(g, 14, 5 - step, 21, 8 - step, a);
+                rect(g, 15, 6 - step, 20, 7 - step, GOLD);
+                set(g, 21, 8 - step, EYE); // 부리 끝 검은 포인트
+                eye(g, 13, 7 - step, true);
+                rect(g, 3, 12 - step, 6, 14 - step, dark); // 꼬리깃
+                return;
+            }
+            case "CHAMELEON" -> {
+                // 카멜레온: 나선형으로 또아리 튼 꼬리 + 뾰족 투구 머리 + 둥근 포탑 눈!
+                // 또아리 나선 꼬리
+                oval(g, 4.2f, 14.5f, 2.8f, 2.8f, p);
+                oval(g, 4.2f, 14.5f, 1.4f, 1.4f, a);
+                // 둥글 아치 등 + 줄무늬
+                oval(g, 10.8f, 12.2f, 5.2f, 3.6f, p);
+                rect(g, 8, 10, 8, 14, a); rect(g, 11, 9, 11, 14, a); rect(g, 14, 10, 14, 14, a);
+                // 높은 투구 머리 + 포탑 눈
+                oval(g, 17.2f, 10.5f, 3.2f, 2.8f, p);
+                line(g, 15, 8, 14, 5, a); line(g, 16, 8, 15, 5, p); // 머리 투구
+                oval(g, 17.8f, 10.2f, 1.5f, 1.5f, s); set(g, 18, 10, EYE);
+                rect(g, 8 + step, 16, 9 + step, 19, dark);
+                rect(g, 14 - step, 16, 15 - step, 19, dark);
+                return;
+            }
+            case "STAR_DRAGON" -> {
+                // 별빛 아기 용: 뿔 달린 용 머리 + 등 갈기 + 날개 + 끝이 하트/창 모양인 긴 용 꼬리!
+                line(g, 7, 15, 2, 13 - step, p); line(g, 7, 16, 3, 14 - step, dark);
+                set(g, 1, 12 - step, GOLD); set(g, 2, 12 - step, GOLD); // 꼬리 스페이드
+                oval(g, 10.8f, 13.6f, 4.6f, 3.4f, p);
+                oval(g, 11.5f, 15.0f, 3.2f, 1.8f, s);
+                // 펼친 용 날개
+                if (f == 0) {
+                    line(g, 9, 11, 4, 4, a); line(g, 10, 11, 6, 5, s);
+                    rect(g, 5, 5, 9, 10, s);
+                } else {
+                    line(g, 9, 11, 4, 9, a); rect(g, 5, 8, 9, 12, s);
+                }
+                // 목 & 용 머리 + 황금 뿔
+                rect(g, 13, 8, 15, 12, p);
+                oval(g, 17.2f, 8.2f, 3.6f, 2.6f, p);
+                line(g, 15, 6, 13, 3, GOLD); line(g, 17, 6, 16, 3, GOLD);
+                eye(g, 18, 7, true);
+                set(g, 20, 8, WHITE);
+                rect(g, 8 + step, 17, 10 + step, 20, dark);
+                rect(g, 13 - step, 17, 15 - step, 20, dark);
+                return;
+            }
+            case "PHOENIX" -> {
+                // 불사조: 타오르는 황금 날개 + 머리 불꽃 벼슬 + 길게 흐르는 3가닥 불꽃 꼬리!
+                line(g, 8, 13, 2, 11 - step, a);
+                line(g, 8, 14, 1, 15, s);
+                line(g, 8, 15, 3, 18 + step, p);
+                oval(g, 12.2f, 12.4f - step, 4.4f, 3.2f, p);
+                oval(g, 13.0f, 13.2f - step, 2.6f, 1.8f, s);
+                // 넓은 불꽃 날개
+                int wy = f == 0 ? 5 : 14;
+                oval(g, 10.5f, wy, 4.8f, 2.4f, s);
+                oval(g, 10.0f, wy, 3.2f, 1.4f, a);
+                // 우아한 목·머리 + 3갈래 불꽃 벼슬
+                rect(g, 15, 7 - step, 17, 11 - step, p);
+                oval(g, 17.5f, 7.2f - step, 2.4f, 2.2f, p);
+                line(g, 16, 5 - step, 14, 2 - step, a);
+                line(g, 17, 5 - step, 17, 2 - step, s);
+                rect(g, 20, 7 - step, 22, 8 - step, GOLD);
+                eye(g, 18, 7 - step, true);
+                return;
+            }
+            case "GRIFFIN" -> {
+                // 아기 그리핀: 사자 하체·꼬리 + 독수리 머리·부리 + 황금 독수리 날개!
+                line(g, 6, 14, 2, 11 - step, p); set(g, 2, 10 - step, a); // 사자 꼬리
+                oval(g, 10.5f, 13.8f, 4.8f, 3.4f, p);
+                oval(g, 11.2f, 15.2f, 3.4f, 1.6f, s);
+                // 황금 독수리 날개
+                if (f == 0) oval(g, 9.2f, 7.2f, 4.6f, 2.6f, s);
+                else oval(g, 9.2f, 11.2f, 4.4f, 2.2f, s);
+                // 독수리 머리 + 깃털 갈기 + 갈고리 부리
+                oval(g, 16.5f, 8.2f, 3.2f, 2.8f, s);
+                line(g, 15, 5, 14, 3, a); // 귀깃
+                rect(g, 19, 8, 22, 9, GOLD); set(g, 22, 10, GOLD); // 갈고리 부리
+                eye(g, 17, 7, true);
+                rect(g, 7 + step, 17, 9 + step, 20, dark);
+                rect(g, 13 - step, 17, 15 - step, 20, a);
+                return;
+            }
+            default -> { /* 아래 30종 해부학 Shape 조형기로 진행 */ }
+        }
+
+        switch (sp.shape()) {
             case RABBIT -> {
-                // 긴 귀 2개 + 통통 몸 + 꼬리방울 (오른쪽 보기 기준)
-                rect(g, 8, 2, 9, 5, p); set(g, 9, 3, a); set(g, 9, 4, a);
-                rect(g, 11, 1 + step, 12, 5, p); set(g, 12, 2 + step, a); set(g, 12, 3 + step, a);
-                rect(g, 8, 6, 13, 9, p);
-                rect(g, 4, 8, 11, 12, p);
-                rect(g, 6, 10, 10, 12, s);
-                rect(g, 2, 9, 3, 10, WHITE); // 방울 꼬리
-                set(g, 12, 7, EYE); set(g, 11, 8, BLUSH);
-                rect(g, 5 + step, 13, 6 + step, 14, p);
-                rect(g, 10 - step, 13, 11 - step, 14, p);
+                // 토끼: 쫑긋 긴 토끼 귀 2개 + 둥글 볼 + 큰 솜방울 꼬리 + 굽은 뒷발
+                // 뒷귀 & 앞귀
+                pill(g, 11, 2, 13, 8, p); line(g, 12, 3, 12, 7, a);
+                pill(g, 15, 1 + step, 17, 8, p); line(g, 16, 2 + step, 16, 7, a);
+                if ((ft & F_EAR_TUFT) != 0) {
+                    set(g, 11, 2, a); set(g, 12, 2, a); set(g, 15, 1 + step, a); set(g, 16, 1 + step, a);
+                }
+                // 둥근 엉덩이 몸체 + 솜방울 꼬리
+                oval(g, 9.5f, 14.5f, 5.2f, 4.0f, p);
+                oval(g, 11.2f, 16.0f, 3.2f, 2.2f, s);
+                oval(g, 3.8f, 14.5f, 2.0f, 2.0f, WHITE); // 방울 꼬리
+                // 동그란 머리 + 볼터치
+                oval(g, 15.5f, 10.2f, 3.8f, 3.3f, p);
+                eye(g, 17, 9, true);
+                set(g, 19, 11, a); // 분홍 코
+                set(g, 16, 11, BLUSH);
+                // 토끼 뒷발 & 앞발
+                rect(g, 7 + step, 18, 11 + step, 20, s);
+                rect(g, 14 - step, 18, 16 - step, 20, p);
             }
             case TINY_BIRD -> {
-                // 아기자기 둥글 몸 + 날개 파닥임 + 부리
-                rect(g, 6, 6 - step, 12, 11 - step, p);
-                rect(g, 7, 8 - step, 11, 11 - step, s);
-                rect(g, 5, 7 - step, 9, 9 - step, a); // 날개
-                if (f == 1) rect(g, 6, 4, 9, 6, a);
-                set(g, 11, 7 - step, EYE);
-                rect(g, 13, 8 - step, 14, 8 - step, a); // 부리
-                rect(g, 4, 8 - step, 5, 9 - step, p); // 꼬리
-                set(g, 8, 12, a); set(g, 10, 12, a);
-                set(g, 8 + step, 13, a); set(g, 10 - step, 13, a);
+                if ("HUMMINGBIRD".equals(id)) {
+                    // 벌새: 보석빛 작은 몸 + 초고속 날개 + 길고 가느다란 바늘 부리!
+                    oval(g, 10.2f, 12.2f - step, 3.8f, 2.8f, p);
+                    oval(g, 11.0f, 13.2f - step, 2.4f, 1.6f, s);
+                    if (f == 0) oval(g, 8.2f, 7.2f, 3.4f, 2.0f, tint(p, 0.30f));
+                    else oval(g, 8.2f, 15.2f, 3.2f, 1.8f, tint(p, 0.30f));
+                    oval(g, 14.2f, 9.8f - step, 2.4f, 2.2f, p);
+                    set(g, 14, 11 - step, a); set(g, 15, 11 - step, a); // 붉은 목
+                    line(g, 17, 9 - step, 22, 9 - step, darkA); // 긴 바늘 부리
+                    line(g, 4, 13 - step, 7, 13 - step, dark); // 꼬리
+                    eye(g, 15, 9 - step, false);
+                } else {
+                    // 병아리·참새·메추라기·뇌조: 동글 아기새 + 겹친 날개 + 뾰족 부리 + 앙증 발
+                    oval(g, 11.2f, 12.2f - step, 5.2f, 4.6f, p);
+                    oval(g, 12.4f, 13.8f - step, 3.6f, 2.8f, s);
+                    // 날개 (펄럭)
+                    if (f == 0) oval(g, 9.2f, 12.0f, 3.2f, 2.2f, dark);
+                    else oval(g, 9.2f, 8.2f, 3.2f, 2.2f, dark);
+                    // 꼬리깃
+                    line(g, 4, 11 - step, 7, 12 - step, dark);
+                    line(g, 4, 13 - step, 7, 13 - step, p);
+                    // 뾰족 부리
+                    rect(g, 17, 11 - step, 19, 12 - step, a); set(g, 19, 11 - step, tint(a, 0.2f));
+                    if ((ft & F_MASK) != 0) rect(g, 13, 10 - step, 15, 12 - step, a); // 참새 볼 점
+                    if ((ft & F_CREST) != 0) {
+                        // 메추라기 앞으로 말린 머리 깃!
+                        line(g, 13, 7 - step, 14, 4 - step, a); set(g, 15, 4 - step, a);
+                    }
+                    if ((ft & F_RED_NOSE) != 0) rect(g, 13, 8 - step, 15, 8 - step, RED); // 뇌조 붉은 눈썹
+                    if ((ft & F_SPOTS) != 0) {
+                        set(g, 9, 11 - step, a); set(g, 11, 13 - step, a); set(g, 8, 13 - step, s);
+                    }
+                    eye(g, 14, 10 - step, true);
+                    // 가느다란 새 다리
+                    rect(g, 10, 17, 10, 19, a); rect(g, 9 + step, 20, 11 + step, 20, a);
+                    rect(g, 13, 17, 13, 19, a); rect(g, 12 - step, 20, 14 - step, 20, a);
+                }
             }
             case WATERFOWL -> {
-                // 오리·오리너구리: 둥근 머리 + 넓은 부리 + 수면/들판 체형
-                rect(g, 9, 4, 13, 7, p);
-                rect(g, 4, 8, 12, 12, p);
-                rect(g, 6, 9, 10, 11, s);
-                rect(g, 2, 7, 4, 9, p); // 뾰족 꼬리
-                rect(g, 14, 6, 16, 7, a); // 넓적 부리
-                set(g, 12, 5, EYE);
-                rect(g, 6 + step, 13, 7 + step, 14, a);
-                rect(g, 10 - step, 13, 11 - step, 14, a);
+                // 들판 오리: S곡선 오리 머리·목 + 넓적 주황 부리 + 보트형 몸 + 뾰족 꼬리 + 물갈퀴
+                oval(g, 10.2f, 13.6f, 5.8f, 3.8f, p);
+                oval(g, 10.0f, 13.8f, 3.6f, 2.2f, s); // 접힌 날개
+                line(g, 3, 11, 6, 13, p); line(g, 3, 12, 6, 14, light); // 뾰족 꼬리
+                rect(g, 13, 8, 15, 12, p); // 오리 목
+                oval(g, 15.2f, 7.2f, 3.0f, 2.8f, p);
+                pill(g, 18, 7, 22, 9, a); // 넓적 오리 부리
+                eye(g, 16, 6, true);
+                rect(g, 8 + step, 17, 9 + step, 19, a); rect(g, 8 + step, 20, 11 + step, 20, a);
+                rect(g, 12 - step, 17, 13 - step, 19, a); rect(g, 12 - step, 20, 15 - step, 20, a);
             }
             case LONG_DOG -> {
-                // 웰시코기·시바·허스키: 큰 귀 + 긴 몸통 + 말린 꼬리
-                rect(g, 10, 3, 11, 5, p); rect(g, 13, 3, 14, 5, p);
-                rect(g, 10, 5, 15, 9, p); rect(g, 12, 7, 15, 9, s);
-                rect(g, 4, 8, 12, 12, p); rect(g, 6, 11, 11, 12, s);
-                rect(g, 2, 6, 4, 8, p); set(g, 3, 6, s); // 말린 꼬리
-                set(g, 14, 6, EYE); set(g, 15, 7, EYE);
-                rect(g, 5 + step, 13, 6 + step, 14, s);
-                rect(g, 11 - step, 13, 12 - step, 14, s);
+                // 웰시코기·시바견·허스키: 큰 삼각 귀 + 긴 몸/우라지로 + 말린 꼬리
+                boolean isCorgi = "CORGI".equals(id);
+                // 몸통
+                oval(g, 9.8f, isCorgi ? 14.5f : 13.2f, isCorgi ? 6.0f : 5.2f, isCorgi ? 3.2f : 3.4f, p);
+                oval(g, 10.8f, isCorgi ? 16.0f : 14.8f, 4.4f, 1.8f, s); // 하얀 배·가슴
+                // 꼬리 (코기는 짧고 동글, 시바·허스키는 둥글게 말린 도넛 꼬리!)
+                if (isCorgi) {
+                    oval(g, 3.6f, 13.8f, 1.5f, 1.4f, s);
+                } else {
+                    oval(g, 4.5f, 9.8f, 2.6f, 2.6f, p);
+                    oval(g, 4.8f, 10.0f, 1.3f, 1.3f, s);
+                }
+                // 머리 & 볼
+                int hy = isCorgi ? 10 : 8;
+                oval(g, 16.5f, hy, 3.8f, 3.3f, p);
+                oval(g, 18.0f, hy + 1.4f, 2.8f, 1.8f, s); // 밝은 볼·주둥이
+                // 큰 삼각 귀 2개
+                pill(g, 13, hy - 6, 15, hy - 2, p); set(g, 14, hy - 4, isCorgi ? BLUSH : s);
+                pill(g, 17, hy - 6, 19, hy - 2, p); set(g, 18, hy - 4, isCorgi ? BLUSH : s);
+                if ((ft & F_MASK) != 0) {
+                    // 허스키 이마 마스크
+                    rect(g, 15, hy - 3, 19, hy - 1, a);
+                    rect(g, 16, hy, 18, hy + 1, s);
+                }
+                eye(g, 17, hy - 1, true);
+                set(g, 20, hy + 1, EYE); // 까만 코
+                // 다리 (코기는 짧고 앙증맞은 흰 다리!)
+                int legTop = isCorgi ? 17 : 16;
+                rect(g, 6 + step, legTop, 8 + step, 20, s);
+                rect(g, 13 - step, legTop, 15 - step, 20, s);
             }
             case FLUFFY_SHEEP -> {
-                // 폭신 구름 양털 몸체 + 얼굴 + 짧은 다리
-                rect(g, 4, 5, 12, 11, p);
-                rect(g, 3, 6, 13, 10, p);
-                rect(g, 6, 4, 10, 5, p);
-                rect(g, 12, 6, 15, 10, s); // 얼굴
-                set(g, 14, 7, EYE);
-                set(g, 12, 5, a); set(g, 13, 5, a); // 귀/뿔
-                rect(g, 5 + step, 12, 6 + step, 14, s);
-                rect(g, 10 - step, 12, 11 - step, 14, s);
+                // 몽글 양: 겹친 구름 솜털 실루엣 + 까만 얼굴·귀 + 까만 발굽
+                oval(g, 7.0f, 12.2f, 3.6f, 3.6f, p);
+                oval(g, 11.2f, 10.5f, 4.0f, 3.8f, p);
+                oval(g, 12.5f, 13.6f, 4.0f, 3.4f, p);
+                oval(g, 8.2f, 14.2f, 3.4f, 3.0f, p);
+                oval(g, 10.0f, 11.0f, 2.2f, 1.8f, light);
+                // 까만 양 얼굴 + 양옆 처진 귀 + 머리 위 솜털
+                oval(g, 17.4f, 11.2f, 3.0f, 3.2f, s);
+                oval(g, 16.4f, 7.8f, 2.4f, 1.5f, p); // 앞머리 양털
+                rect(g, 14, 10, 15, 12, s); // 처진 귀
+                set(g, 18, 10, WHITE); set(g, 19, 10, EYE);
+                // 짧은 까만 다리
+                rect(g, 6 + step, 17, 8 + step, 20, s);
+                rect(g, 12 - step, 17, 14 - step, 20, s);
             }
             case HORNED_GOAT -> {
-                // 염소·산양·큰뿔양: 뿔 + 턱수염 + 날렵한 다리
-                rect(g, 11, 5, 15, 8, p);
-                rect(g, 13, 9, 14, 10, s); // 턱수염
-                rect(g, 10, 2, 11, 4, a); rect(g, 12, 2, 13, 4, a); // 뿔
-                rect(g, 4, 7, 12, 11, p); rect(g, 6, 10, 11, 11, s);
-                rect(g, 3, 6, 4, 7, s); // 꼬리
-                set(g, 14, 6, EYE);
-                rect(g, 5 + step, 12, 6 + step, 14, a);
-                rect(g, 10 - step, 12, 11 - step, 14, a);
+                // 염소·산양·큰뿔양: 굽은 뿔 + 턱수염 + 날렵한 체형 + 발굽
+                oval(g, 9.8f, 12.8f, 5.2f, 3.4f, p);
+                oval(g, 10.4f, 14.2f, 3.8f, 1.6f, s);
+                rect(g, 4, 10, 5, 12, p); // 짧은 꼬리
+                if ((ft & F_MANE) != 0) oval(g, 14.0f, 11.5f, 2.6f, 3.0f, s); // 산양 목털
+                // 목 & 머리 + 턱수염
+                rect(g, 13, 7, 15, 11, p);
+                oval(g, 17.2f, 7.6f, 3.4f, 2.4f, p);
+                line(g, 18, 10, 19, 12, s); set(g, 18, 11, s); // 턱수염!
+                // 뿔 (큰뿔양은 굵은 나선 뿔, 일반 염소·산양은 뒤로 휜 뿔!)
+                if ((ft & F_HORN_SPIRAL) != 0) {
+                    oval(g, 13.8f, 4.6f, 3.0f, 2.4f, a);
+                    oval(g, 14.2f, 5.0f, 1.4f, 1.2f, p);
+                } else {
+                    line(g, 15, 5, 12, 2, a); line(g, 16, 5, 13, 2, darkA);
+                    line(g, 17, 5, 15, 2, a);
+                }
+                eye(g, 18, 7, false);
+                set(g, 20, 8, EYE);
+                rect(g, 6 + step, 16, 7 + step, 20, dark); set(g, 6 + step, 20, a);
+                rect(g, 13 - step, 16, 14 - step, 20, dark); set(g, 13 - step, 20, a);
             }
             case PIG_BODY -> {
-                // 돼지·멧돼지·카피바라: 묵직하고 통통한 몸 + 넓은 코
-                rect(g, 3, 6, 13, 12, p);
-                rect(g, 12, 7, 15, 11, p);
-                rect(g, 15, 8, 16, 10, s); // 코
-                rect(g, 11, 4, 12, 5, a); // 귀
-                set(g, 2, 8, a); set(g, 2, 9, a); // 꼬리
-                set(g, 13, 8, EYE);
-                rect(g, 4 + step, 13, 5 + step, 14, a);
-                rect(g, 11 - step, 13, 12 - step, 14, a);
+                // 꽃돼지·아기 멧돼지: 통통 몸 + 납작 코(콧구멍 2개!) + 말린 꼬리 / 엄니
+                oval(g, 10.2f, 13.4f, 6.2f, 4.5f, p);
+                oval(g, 10.8f, 15.2f, 4.5f, 2.0f, s);
+                oval(g, 16.5f, 10.6f, 3.6f, 3.4f, p);
+                // 납작 둥근 돼지코 + 콧구멍
+                oval(g, 20.2f, 11.4f, 1.6f, 2.0f, s);
+                set(g, 20, 11, a); set(g, 21, 11, a);
+                // 귀
+                line(g, 14, 7, 13, 5, a); line(g, 15, 7, 15, 5, p);
+                // 말린 꼬리
+                set(g, 3, 12, a); set(g, 2, 13, a); set(g, 3, 14, a);
+                if ((ft & F_MANE) != 0) {
+                    // 멧돼지 등 갈기
+                    for (int mx = 7; mx <= 15; mx += 2) { set(g, mx, 8, a); set(g, mx + 1, 9, a); }
+                }
+                if ((ft & F_TUSKS) != 0) {
+                    // 멧돼지 위로 휜 하얀 엄니!
+                    line(g, 19, 13, 21, 10, WHITE);
+                }
+                eye(g, 17, 10, true);
+                rect(g, 6 + step, 17, 8 + step, 20, a);
+                rect(g, 13 - step, 17, 15 - step, 20, a);
             }
             case RODENT_ROUND -> {
-                // 햄스터·기니피그·마멋·두더지·쿼카: 동글 통통 체형
-                rect(g, 5, 6, 13, 12, p);
-                rect(g, 7, 8, 13, 12, s);
-                set(g, 9, 5, a); set(g, 12, 5, a); // 동글 귀
-                set(g, 12, 8, EYE); set(g, 11, 9, BLUSH);
-                rect(g, 6 + step, 13, 7 + step, 13, a);
-                rect(g, 10 - step, 13, 11 - step, 13, a);
+                // 햄스터·기니피그·두더지·마멋·쿼카: 볼빵빵 둥근 체형 + 작은 앞발
+                oval(g, 11.2f, 13.6f, 5.8f, 4.8f, p);
+                oval(g, 12.8f, 15.2f, 4.0f, 2.8f, s);
+                // 동그란 귀
+                oval(g, 12.2f, 8.2f, 1.4f, 1.4f, p); set(g, 12, 8, a);
+                oval(g, 16.2f, 8.2f, 1.4f, 1.4f, p); set(g, 16, 8, a);
+                if ("MOLE".equals(id)) {
+                    // 두더지 분홍 별코 + 땅파는 큰 앞발!
+                    rect(g, 17, 12, 20, 14, a);
+                    rect(g, 15, 17, 19, 19, s); // 큰 삽 앞발
+                    set(g, 15, 11, EYE);
+                } else {
+                    if ((ft & F_SPOTS) != 0) {
+                        // 기니피그 삼색 얼룩 패치
+                        oval(g, 8.5f, 12.2f, 2.8f, 2.6f, s);
+                        oval(g, 13.5f, 11.8f, 2.2f, 2.2f, a);
+                    }
+                    eye(g, 16, 11, true);
+                    set(g, 15, 13, BLUSH); set(g, 18, 12, EYE);
+                    if ("QUOKKA".equals(id)) {
+                        set(g, 16, 14, darkA); set(g, 17, 14, darkA); // 쿼카 미소!
+                        line(g, 5, 16, 2, 17, dark); // 짧은 꼬리
+                    }
+                }
+                rect(g, 8 + step, 18, 10 + step, 20, a);
+                rect(g, 13 - step, 18, 15 - step, 20, a);
             }
             case CALF_BOVINE -> {
-                // 송아지: 큰 머리 + 분홍 주둥이 + 긴 꼬리
-                rect(g, 11, 4, 15, 8, p);
-                rect(g, 14, 7, 16, 9, s); // 분홍 주둥이
-                set(g, 11, 3, a); set(g, 14, 3, a); // 작은 뿔
-                rect(g, 4, 7, 12, 11, p);
-                rect(g, 2, 8, 3, 11, p); set(g, 2, 12, a); // 꼬리술
-                set(g, 14, 5, EYE);
-                rect(g, 5 + step, 12, 6 + step, 14, a);
-                rect(g, 10 - step, 12, 11 - step, 14, a);
+                // 얼룩 송아지: 큰 젖소 머리 + 넓은 분홍 주둥이 + 검은 얼룩 + 꼬리술
+                oval(g, 9.6f, 12.8f, 5.4f, 3.8f, p);
+                // 젖소 검은 얼룩 패치
+                oval(g, 7.6f, 11.5f, 2.4f, 2.0f, a);
+                oval(g, 12.2f, 13.5f, 2.0f, 1.8f, a);
+                // 긴 꼬리 + 꼬리술
+                line(g, 4, 12, 3, 17, p); oval(g, 3.0f, 18.0f, 1.2f, 1.2f, a);
+                // 송아지 머리 + 넓은 분홍 주둥이 + 작은 뿔 & 옆 귀
+                oval(g, 16.8f, 8.8f, 3.6f, 3.2f, p);
+                oval(g, 19.2f, 10.6f, 2.6f, 1.8f, s); // 분홍 주둥이
+                set(g, 19, 10, darkA); set(g, 21, 10, darkA);
+                set(g, 14, 5, a); set(g, 18, 5, a); // 작은 뿔
+                rect(g, 12, 7, 14, 8, a); // 귀
+                eye(g, 17, 8, true);
+                rect(g, 6 + step, 16, 8 + step, 20, p); set(g, 6 + step, 20, a); set(g, 7 + step, 20, a);
+                rect(g, 12 - step, 16, 14 - step, 20, a);
             }
             case BUSHY_SQUIRREL -> {
-                // 다람쥐·줄다람쥐·레서판다: 거대한 말린 꼬리가 시그니처!
-                rect(g, 2, 4, 6, 11, p); rect(g, 3, 3, 5, 6, s); // 큰 복슬 꼬리
-                rect(g, 6, 8, 12, 12, p); rect(g, 8, 10, 11, 12, s);
-                rect(g, 10, 5, 14, 8, p);
-                set(g, 10, 4, a); set(g, 13, 4, a);
-                set(g, 13, 6, EYE);
-                rect(g, 7 + step, 13, 8 + step, 14, a);
-                rect(g, 11 - step, 13, 12 - step, 14, a);
+                if ("RED_PANDA".equals(id)) {
+                    // 레서판다: 흰 귀·볼 + 검은 다리 + 굵은 줄무늬 꼬리!
+                    pill(g, 2, 12, 8, 15, p);
+                    rect(g, 3, 12, 3, 15, a); rect(g, 6, 12, 6, 15, a); // 줄무늬 꼬리
+                    oval(g, 11.4f, 13.2f, 4.6f, 3.4f, p);
+                    oval(g, 16.8f, 9.2f, 3.6f, 3.2f, p);
+                    oval(g, 14.2f, 6.2f, 1.4f, 1.4f, WHITE);
+                    oval(g, 18.8f, 6.2f, 1.4f, 1.4f, WHITE);
+                    oval(g, 17.8f, 10.6f, 2.4f, 1.6f, s); // 하얀 볼·주둥이
+                    set(g, 16, 10, a); set(g, 19, 10, a); // 눈물 무늬
+                    eye(g, 17, 9, true); set(g, 19, 10, EYE);
+                    rect(g, 8 + step, 16, 10 + step, 20, a);
+                    rect(g, 13 - step, 16, 15 - step, 20, a);
+                } else {
+                    // 다람쥐·줄다람쥐: 몸보다 큰 거대한 S곡선 복슬 꼬리!
+                    oval(g, 5.2f, 11.2f, 3.8f, 6.0f, p);
+                    oval(g, 6.2f, 6.8f, 3.2f, 3.2f, p);
+                    oval(g, 5.6f, 10.8f, 2.0f, 3.8f, s);
+                    // 통통 몸 + 작은 앞발
+                    oval(g, 12.0f, 14.2f, 4.2f, 3.6f, p);
+                    oval(g, 13.4f, 15.2f, 2.6f, 2.4f, s);
+                    if ((ft & F_STRIPES) != 0) {
+                        // 줄다람쥐 등 줄무늬!
+                        line(g, 9, 12, 13, 12, a); line(g, 9, 13, 13, 13, s); line(g, 9, 14, 13, 14, a);
+                    }
+                    // 귀여운 머리 + 쫑긋 귀
+                    oval(g, 16.0f, 9.4f, 3.2f, 2.8f, p);
+                    set(g, 14, 6, p); set(g, 15, 6, a); set(g, 17, 6, p);
+                    eye(g, 17, 9, true);
+                    set(g, 19, 10, EYE); set(g, 17, 11, BLUSH);
+                    rect(g, 16, 14, 18, 15, dark); // 모은 앞발
+                    rect(g, 10 + step, 18, 12 + step, 20, a);
+                    rect(g, 14 - step, 18, 16 - step, 20, a);
+                }
             }
             case FOX_CANID -> {
-                // 여우·늑대·너구리: 뾰족 귀 + 날렵 주둥이 + 풍성 꼬리
-                rect(g, 10, 3, 11, 4, a); rect(g, 13, 3, 14, 4, a);
-                rect(g, 10, 5, 15, 8, p); rect(g, 14, 7, 16, 8, s);
-                rect(g, 5, 8, 12, 11, p); rect(g, 7, 10, 11, 11, s);
-                rect(g, 1, 7, 5, 10, p); rect(g, 1, 7, 2, 8, s); // 끝이 밝은 꼬리
-                set(g, 14, 6, EYE);
-                rect(g, 6 + step, 12, 7 + step, 14, a);
-                rect(g, 10 - step, 12, 11 - step, 14, a);
+                // 여우·북극여우·너구리·너구리개·늑대: 뾰족 귀 + 날렵 주둥이 + 거대 풍성 꼬리!
+                // 풍성한 대각선 꼬리
+                oval(g, 4.6f, 12.2f, 3.6f, 2.6f, p);
+                if ((ft & F_RING_TAIL) != 0) {
+                    rect(g, 3, 10, 3, 14, a); rect(g, 6, 11, 6, 14, a);
+                } else {
+                    oval(g, 2.8f, 11.2f, 1.8f, 1.6f, s); // 밝은 꼬리 끝!
+                }
+                // 날렵 몸통
+                oval(g, 10.6f, 13.4f, 4.8f, 3.2f, p);
+                oval(g, 11.8f, 14.8f, 3.4f, 1.6f, s);
+                if ((ft & F_MANE) != 0) oval(g, 14.5f, 11.4f, 2.8f, 2.8f, s); // 늑대 목 갈기
+                // 머리 + 날렵한 주둥이 + 뾰족 삼각 귀
+                oval(g, 16.0f, 8.8f, 3.4f, 2.8f, p);
+                pill(g, 18, 9, 21, 10, s); // 뾰족 주둥이
+                set(g, 21, 9, EYE); // 코
+                // 뾰족 귀 2개
+                line(g, 14, 6, 13, 3, a); line(g, 15, 6, 14, 4, p);
+                line(g, 17, 6, 18, 3, a); line(g, 16, 6, 17, 4, p);
+                if ((ft & F_MASK) != 0) {
+                    // 너구리·너구리개 도둑 마스크!
+                    rect(g, 15, 7, 18, 9, a);
+                } else {
+                    rect(g, 15, 10, 18, 11, s); // 여우 흰 볼
+                }
+                eye(g, 17, 8, true);
+                rect(g, 7 + step, 16, 8 + step, 20, a);
+                rect(g, 13 - step, 16, 14 - step, 20, a);
             }
             case SPINY_HEDGEHOG -> {
-                // 고슴도치·아르마딜로: 둥근 가시/갑옷 등 + 뾰족 코
-                rect(g, 3, 6, 12, 11, p);
-                for (int x = 3; x <= 11; x += 2) set(g, x, 5, a); // 등 가시
-                rect(g, 11, 8, 15, 11, s);
-                set(g, 13, 9, EYE); set(g, 15, 10, EYE);
-                set(g, 5 + step, 12, a); set(g, 10 - step, 12, a);
+                if ("ARMADILLO".equals(id)) {
+                    // 아르마딜로: 띠 무늬 갑옷 껍질 + 쫑긋 귀 + 긴 꼬리
+                    line(g, 5, 16, 1, 17, a); line(g, 5, 17, 2, 18, p);
+                    oval(g, 10.5f, 13.5f, 5.8f, 4.0f, p);
+                    // 갑옷 밴드 3줄
+                    rect(g, 8, 10, 8, 17, a); rect(g, 11, 9, 11, 17, a); rect(g, 14, 10, 14, 17, a);
+                    oval(g, 17.5f, 14.0f, 3.0f, 2.2f, s);
+                    line(g, 16, 11, 15, 9, a); line(g, 17, 11, 17, 9, a);
+                    eye(g, 18, 13, false); set(g, 21, 14, EYE);
+                    rect(g, 7 + step, 17, 8 + step, 19, a);
+                    rect(g, 13 - step, 17, 14 - step, 19, a);
+                } else {
+                    // 고슴도치: 부채꼴 뾰족 가시 등 + 앙증맞은 크림 얼굴·까만 코!
+                    oval(g, 9.8f, 13.2f, 6.0f, 4.6f, p);
+                    // 방사형 뾰족 가시들!
+                    for (int gx = 4; gx <= 14; gx += 2) {
+                        int gy = gx < 7 ? 9 : (gx > 12 ? 9 : 7);
+                        set(g, gx, gy, a); set(g, gx - 1, gy + 1, dark);
+                    }
+                    set(g, 3, 11, a); set(g, 3, 14, a);
+                    // 귀여운 크림 얼굴 & 뾰족 코
+                    oval(g, 16.5f, 14.0f, 3.6f, 2.8f, s);
+                    set(g, 14, 11, p); // 작은 귀
+                    eye(g, 17, 13, true);
+                    set(g, 20, 14, EYE); // 까만 뾰족 코
+                    set(g, 17, 15, BLUSH);
+                    rect(g, 7 + step, 18, 9 + step, 19, a);
+                    rect(g, 13 - step, 18, 15 - step, 19, a);
+                }
             }
             case DEER_ANTLER -> {
-                // 사슴·노루·순록·와피티·말코: 우아한 긴 목 + 긴 다리
-                rect(g, 11, 4, 15, 7, p);
-                rect(g, 10, 6, 12, 9, p); // 목
-                rect(g, 4, 8, 12, 11, p); rect(g, 6, 10, 11, 11, s);
-                set(g, 3, 8, WHITE); // 꼬리
-                set(g, 14, 5, EYE);
-                rect(g, 5 + step, 12, 5 + step, 14, a);
-                rect(g, 11 - step, 12, 11 - step, 14, a);
+                // 꽃사슴·노루·순록·와피티·말코손바닥사슴: 우아한 긴 목·다리 + 뿔 + 흰 꼬리!
+                oval(g, 9.6f, 12.6f, 5.2f, 3.0f, p);
+                oval(g, 10.2f, 14.0f, 3.6f, 1.4f, s);
+                if ((ft & F_SPOTS) != 0) {
+                    set(g, 7, 11, s); set(g, 10, 11, s); set(g, 12, 12, s); set(g, 8, 13, s);
+                }
+                oval(g, 4.0f, 11.6f, 1.4f, 1.2f, WHITE); // 흰 꼬리
+                // 우아한 긴 목
+                line(g, 13, 12, 15, 7, p); line(g, 14, 12, 16, 7, p); line(g, 15, 12, 16, 8, p);
+                if ((ft & F_MANE) != 0) oval(g, 14.2f, 10.6f, 2.6f, 2.6f, s); // 와피티 갈기
+                // 머리 & 큰 귀
+                boolean isMoose = "MOOSE".equals(id);
+                oval(g, 17.5f, 7.2f, isMoose ? 3.8f : 3.0f, isMoose ? 2.4f : 2.0f, p);
+                if (isMoose) {
+                    set(g, 17, 10, dark); // 말코사슴 턱수염
+                }
+                line(g, 14, 6, 13, 4, p); // 큰 사슴 귀
+                // 뿔 종류별 정교 조형!
+                if ((ft & F_HORN_PALM) != 0) {
+                    // 말코손바닥사슴 넓은 손바닥 뿔!
+                    oval(g, 15.2f, 2.8f, 3.6f, 1.6f, a);
+                    set(g, 13, 1, a); set(g, 15, 1, a); set(g, 17, 1, a);
+                    rect(g, 15, 4, 16, 5, a);
+                } else if ((ft & F_HORN_BRANCH) != 0) {
+                    // 갈라진 사슴뿔
+                    line(g, 15, 5, 13, 1, a); set(g, 12, 2, a); set(g, 14, 2, a);
+                    line(g, 17, 5, 18, 1, a); set(g, 19, 2, a); set(g, 16, 2, a);
+                }
+                eye(g, 17, 7, false);
+                set(g, isMoose ? 21 : 20, 7, (ft & F_RED_NOSE) != 0 ? RED : EYE);
+                if ((ft & F_RED_NOSE) != 0) set(g, 21, 7, RED); // 루돌프 빨간코 강조!
+                // 가늘고 긴 4다리
+                rect(g, 6 + step, 15, 7 + step, 20, p); set(g, 6 + step, 20, darkA);
+                rect(g, 12 - step, 15, 13 - step, 20, p); set(g, 12 - step, 20, darkA);
             }
             case LONG_WEASEL -> {
-                // 족제비·수달·담비·페럿·오소리·비버: 길고 낮은 유선형 체형
-                rect(g, 3, 9, 13, 12, p);
-                rect(g, 5, 11, 12, 12, s);
-                rect(g, 12, 7, 16, 10, p);
-                rect(g, 1, 9, 3, 10, p); // 긴 꼬리
-                set(g, 12, 6, a);
-                set(g, 15, 8, EYE);
-                set(g, 5 + step, 13, a); set(g, 11 - step, 13, a);
+                // 족제비·수달·담비·페럿·오소리: 길고 유연한 유선형 몸 + 긴 꼬리
+                line(g, 5, 15, 1, 13 - step, p); line(g, 5, 16, 2, 14 - step, dark);
+                pill(g, 5, 12, 16, 16, p);
+                rect(g, 7, 14, 15, 16, s); // 밝은 배
+                if ("BADGER".equals(id)) {
+                    // 오소리 흰-검 줄무늬 얼굴!
+                    oval(g, 18.0f, 12.2f, 3.4f, 2.6f, s);
+                    rect(g, 16, 11, 20, 12, a); // 검은 얼굴 줄무늬
+                    rect(g, 16, 10, 19, 10, WHITE); // 정수리 흰 줄
+                } else {
+                    oval(g, 17.8f, 11.2f, 3.2f, 2.6f, p);
+                    set(g, 15, 8, a); set(g, 17, 8, a);
+                    if ((ft & F_MASK) != 0) rect(g, 17, 10, 19, 12, a); // 페럿 마스크
+                }
+                eye(g, 18, 11, true);
+                set(g, 21, 12, EYE);
+                rect(g, 7 + step, 17, 9 + step, 19, a);
+                rect(g, 13 - step, 17, 15 - step, 19, a);
             }
             case SWOOP_BIRD -> {
-                // 파랑새·딱따구리·제비·앵무·물총새·큰부리새·코뿔바다오리
-                rect(g, 6, 6 - step, 12, 10 - step, p);
-                rect(g, 7, 8 - step, 11, 10 - step, s);
+                // 파랑새·딱따구리·제비·사랑앵무·물총새·코뿔바다오리: 비행 새 실루엣!
+                oval(g, 11.6f, 12.0f - step, 4.8f, 3.2f, p);
+                oval(g, 12.2f, 13.2f - step, 3.2f, 1.8f, s);
+                // 겹친 날개 파닥임
                 if (f == 0) {
-                    rect(g, 5, 3, 10, 6, p);
+                    oval(g, 9.8f, 6.8f, 4.2f, 2.4f, p);
+                    oval(g, 9.8f, 7.6f, 2.8f, 1.4f, light);
                 } else {
-                    rect(g, 5, 9, 10, 12, p);
+                    oval(g, 9.8f, 15.2f, 4.0f, 2.2f, dark);
                 }
-                rect(g, 2, 7 - step, 5, 9 - step, a); // 꼬리깃
-                rect(g, 13, 7 - step, 14, 8 - step, a); // 부리
-                set(g, 11, 7 - step, EYE);
+                // 꼬리 (제비는 깊은 V자 갈래 꼬리!)
+                if ("SWALLOW".equals(id)) {
+                    line(g, 6, 12 - step, 2, 9 - step, p);
+                    line(g, 6, 13 - step, 2, 16 - step, p);
+                    set(g, 15, 11 - step, a); set(g, 16, 11 - step, a); // 제비 붉은 목
+                } else {
+                    line(g, 3, 11 - step, 7, 12 - step, a);
+                    line(g, 3, 13 - step, 7, 13 - step, p);
+                }
+                // 머리 & 부리
+                oval(g, 15.8f, 9.2f - step, 2.6f, 2.4f, p);
+                if ("PUFFIN".equals(id)) {
+                    oval(g, 16.0f, 9.2f - step, 1.8f, 1.8f, WHITE); // 흰 얼굴
+                    pill(g, 18, 8 - step, 21, 10 - step, a); set(g, 19, 9 - step, GOLD); // 삼색 부리
+                } else if ("PARROT".equals(id)) {
+                    rect(g, 18, 9 - step, 20, 10 - step, GOLD); set(g, 20, 11 - step, GOLD); // 갈고리 부리
+                } else if ((ft & F_LONG_BEAK) != 0) {
+                    line(g, 18, 9 - step, 22, 9 - step, a);
+                    set(g, 19, 10 - step, a);
+                } else {
+                    rect(g, 18, 9 - step, 20, 10 - step, a);
+                }
+                if ((ft & F_CREST) != 0) {
+                    line(g, 14, 6 - step, 13, 4 - step, a);
+                    line(g, 15, 6 - step, 15, 4 - step, a);
+                    line(g, 16, 6 - step, 17, 4 - step, a);
+                }
+                eye(g, 16, 9 - step, false);
             }
             case TALL_WADER -> {
-                // 홍학·두루미·백조·펠리컨·왜가리: S자 긴 목 + 긴 다리
-                rect(g, 11, 2, 14, 4, p);
-                rect(g, 11, 4, 12, 8, p); // 긴 목
-                rect(g, 4, 7, 12, 11, p); rect(g, 6, 8, 10, 10, s);
-                rect(g, 14, 3, 16, 4, a); // 부리
-                set(g, 13, 3, EYE);
-                rect(g, 7 + step, 12, 7 + step, 14, a);
-                rect(g, 9 - step, 12, 9 - step, 14, a);
+                // 홍학·두루미·백조·펠리컨·왜가리: 우아한 S자 긴 목 + 긴 다리
+                boolean isSwan = "SWAN".equals(id);
+                boolean isFlamingo = "FLAMINGO".equals(id);
+                boolean isPelican = "PELICAN".equals(id);
+                // 몸통
+                oval(g, 10.2f, isSwan ? 13.8f : 11.4f, 5.4f, 3.2f, p);
+                oval(g, 9.6f, isSwan ? 12.6f : 11.2f, 3.6f, 2.0f, isSwan ? light : s);
+                // S자 긴 목
+                line(g, 14, isSwan ? 13 : 10, 16, 7, p);
+                line(g, 15, isSwan ? 13 : 10, 16, 5, p);
+                oval(g, 16.5f, 4.4f, 2.2f, 2.0f, p);
+                // 종별 특징 부리!
+                if (isFlamingo) {
+                    rect(g, 18, 4, 20, 5, s); rect(g, 20, 5, 21, 7, a); // 아래로 꺾인 검은 끝 홍학 부리!
+                } else if (isPelican) {
+                    line(g, 18, 4, 22, 4, a);
+                    oval(g, 20.0f, 6.2f, 2.2f, 1.8f, a); // 펠리컨 거대 목주머니!
+                } else if (isSwan) {
+                    rect(g, 18, 4, 21, 5, a); set(g, 18, 4, EYE); // 주황 백조 부리
+                } else {
+                    line(g, 18, 4, 22, 4, a); // 두루미·왜가리 긴 창 부리
+                }
+                if ((ft & F_CREST) != 0) {
+                    set(g, 15, 2, a); set(g, 16, 2, a); // 두루미 붉은 정수리 / 왜가리 깃
+                }
+                eye(g, 17, 4, false);
+                // 다리 (홍학은 한쪽 다리 접은 클래식 포즈!)
+                if (!isSwan) {
+                    rect(g, 9, 14, 9, 20, isFlamingo ? p : a);
+                    if (isFlamingo) {
+                        line(g, 11, 14, 13, 17, p); line(g, 13, 17, 10, 18, p);
+                    } else {
+                        rect(g, 11 + step, 14, 11 + step, 20, a);
+                    }
+                } else {
+                    rect(g, 9 + step, 17, 11 + step, 19, a);
+                }
             }
             case PEACOCK_PHEASANT -> {
-                // 공작새·꿩: 화려한 긴 꼬리 + 우아한 목
-                rect(g, 11, 4, 14, 6, p);
-                rect(g, 11, 6, 12, 8, p);
-                rect(g, 6, 8, 12, 11, p);
-                rect(g, 1, 5, 6, 11, s); // 화려한 긴 꼬리
-                set(g, 2, 6, a); set(g, 4, 7, a); set(g, 2, 9, a);
-                set(g, 13, 5, EYE); set(g, 15, 5, a);
-                set(g, 8 + step, 12, a); set(g, 10 - step, 12, a);
-                set(g, 8 + step, 13, a); set(g, 10 - step, 13, a);
+                // 공작새·꿩: 화려한 대형 부채 꼬리 / 긴 장식 꼬리 + 깃털 왕관
+                if ("PEACOCK".equals(id)) {
+                    // 거대 부채 공작 꼬리 + 눈알 무늬!
+                    oval(g, 7.6f, 10.6f, 6.4f, 6.2f, s);
+                    set(g, 4, 8, a); set(g, 7, 6, a); set(g, 10, 7, a);
+                    set(g, 3, 12, a); set(g, 6, 11, a); set(g, 9, 10, a);
+                    set(g, 4, 9, p); set(g, 7, 7, p); set(g, 6, 12, p);
+                } else {
+                    // 꿩 길쭉한 줄무늬 꼬리깃
+                    line(g, 10, 13, 1, 9 - step, p);
+                    line(g, 10, 14, 2, 11 - step, a);
+                    line(g, 10, 15, 3, 13 - step, s);
+                }
+                oval(g, 13.0f, 13.8f, 3.8f, 3.0f, p);
+                rect(g, 15, 8, 16, 12, p); // 우아한 목
+                oval(g, 17.0f, 7.2f, 2.4f, 2.2f, p);
+                if ((ft & F_CREST) != 0) {
+                    set(g, 15, 4, a); set(g, 17, 3, a); set(g, 18, 4, a);
+                }
+                if ((ft & F_RED_NOSE) != 0) set(g, 18, 8, RED);
+                eye(g, 17, 7, false);
+                rect(g, 19, 7, 21, 8, a);
+                rect(g, 11 + step, 17, 11 + step, 20, a);
+                rect(g, 14 - step, 17, 14 - step, 20, a);
             }
             case HORSE_EQUINE -> {
-                // 조랑말·얼룩말·유니콘·라마: 늘씬한 말 체형 + 긴 꼬리
-                rect(g, 12, 3, 16, 6, p);
-                rect(g, 11, 5, 13, 8, p);
-                rect(g, 4, 7, 12, 11, p);
-                rect(g, 2, 7, 3, 11, a); // 말꼬리
-                set(g, 12, 2, p);
-                set(g, 14, 4, EYE);
-                rect(g, 5 + step, 12, 5 + step, 14, a);
-                rect(g, 11 - step, 12, 11 - step, 14, a);
+                // 조랑말·얼룩말·유니콘·라마: 늘씬 말 체형 + 긴 목·주둥이 + 갈기·꼬리!
+                if ("LLAMA".equals(id)) {
+                    oval(g, 9.6f, 13.2f, 5.0f, 3.4f, p);
+                    pill(g, 13, 5, 16, 13, p);
+                    oval(g, 16.8f, 5.5f, 3.0f, 2.0f, p);
+                    line(g, 14, 3, 13, 1, a); line(g, 16, 3, 17, 1, a); // 라마 긴 귀
+                    eye(g, 16, 5, false); set(g, 19, 6, EYE);
+                    rect(g, 6 + step, 16, 7 + step, 20, a);
+                    rect(g, 12 - step, 16, 13 - step, 20, a);
+                } else {
+                    // 말 꼬리
+                    line(g, 5, 11, 2, 16 + step, a); line(g, 4, 12, 2, 17 + step, darkA);
+                    oval(g, 9.8f, 12.6f, 5.2f, 3.2f, p);
+                    // 말 목 + 갈기
+                    line(g, 13, 12, 15, 6, p); line(g, 14, 12, 16, 6, p); line(g, 15, 12, 17, 7, p);
+                    if ((ft & F_MANE) != 0) {
+                        line(g, 12, 10, 14, 5, a); line(g, 13, 9, 14, 4, a);
+                    }
+                    // 길쭉한 말 머리 & 주둥이
+                    oval(g, 17.5f, 6.2f, 3.4f, 2.2f, p);
+                    rect(g, 19, 6, 21, 8, s);
+                    set(g, 15, 3, p); set(g, 16, 3, p); // 말 귀
+                    if ((ft & F_STRIPES) != 0) {
+                        // 얼룩말 선명한 줄무늬!
+                        for (int sx = 7; sx <= 13; sx += 2) line(g, sx, 10, sx, 14, a);
+                        set(g, 15, 7, a); set(g, 15, 9, a);
+                    }
+                    if ((ft & F_HORN_SINGLE) != 0) {
+                        // 유니콘 황금 나선 외뿔 + 반짝임!
+                        line(g, 18, 4, 22, 1, GOLD); set(g, 20, 2, WHITE);
+                    }
+                    eye(g, 17, 6, false);
+                    rect(g, 6 + step, 15, 7 + step, 20, p); set(g, 6 + step, 20, a);
+                    rect(g, 12 - step, 15, 13 - step, 20, p); set(g, 12 - step, 20, a);
+                }
             }
             case FROG_AMPHIB -> {
-                // 청개구리·두꺼비·아홀로틀: 튀어나온 눈 + 웅크린 뒷다리
-                rect(g, 6, 6, 13, 11, p);
-                rect(g, 7, 9, 13, 11, s);
-                rect(g, 9, 4, 10, 5, p); rect(g, 12, 4, 13, 5, p); // 눈 두덩이
-                set(g, 10, 5, EYE); set(g, 13, 5, EYE);
-                rect(g, 4, 9, 6, 12, a); // 뒷다리
-                rect(g, 5 + step, 12, 7 + step, 13, a);
-                rect(g, 11 - step, 12, 13 - step, 13, a);
-            }
-            case SHELL_CREATURE -> {
-                // 숲거북·달팽이: 둥근 등껍질 + 머리
-                rect(g, 4, 5, 11, 11, p);
-                rect(g, 5, 4, 10, 10, p);
-                rect(g, 6, 6, 9, 9, a); // 등껍질 문양
-                rect(g, 11, 8, 15, 11, s); // 머리
-                set(g, 14, 9, EYE);
-                rect(g, 5 + step, 12, 6 + step, 13, s);
-                rect(g, 10 - step, 12, 11 - step, 13, s);
+                // 청개구리·두꺼비: 머리 위 튀어나온 큰 개구리 눈 2개 + 웅크린 뒷다리!
+                oval(g, 12.0f, 13.8f, 6.0f, 4.2f, p);
+                oval(g, 13.2f, 15.6f, 4.4f, 2.2f, s);
+                // 튀어나온 큰 눈 두덩이 + 흰자!
+                oval(g, 11.2f, 8.8f, 2.2f, 2.2f, p);
+                oval(g, 15.8f, 8.8f, 2.2f, 2.2f, p);
+                oval(g, 11.4f, 8.6f, 1.3f, 1.3f, WHITE); set(g, 12, 9, EYE);
+                oval(g, 16.0f, 8.6f, 1.3f, 1.3f, WHITE); set(g, 16, 9, EYE);
+                // 넓은 웃는 입
+                line(g, 14, 13, 18, 13, dark);
+                if ((ft & F_SPOTS) != 0) {
+                    set(g, 8, 12, a); set(g, 10, 11, a); set(g, 9, 14, a);
+                }
+                // 접힌 튼튼 개구리 뒷다리
+                oval(g, 7.0f, 15.6f, 2.8f, 2.2f, a);
+                rect(g, 5 + step, 18, 10 + step, 20, a);
+                rect(g, 14 - step, 18, 17 - step, 20, a);
             }
             case LIZARD_TAIL -> {
-                // 도롱뇽·카멜레온·도마뱀붙이: 긴 곡선 꼬리 + 낮은 파충류 체형
-                rect(g, 1, 9, 5, 11, p); set(g, 1, 8, p); // 긴 꼬리
-                rect(g, 5, 8, 12, 11, p); rect(g, 7, 10, 11, 11, s);
-                rect(g, 12, 7, 16, 10, p);
-                set(g, 14, 8, EYE);
-                set(g, 6 + step, 12, a); set(g, 11 - step, 12, a);
+                // 도롱뇽·도마뱀붙이: 길고 물결치는 꼬리 + 낮은 도마뱀 몸 + 발가락
+                line(g, 6, 15, 1, 13 - step, p);
+                line(g, 6, 16, 2, 14 - step, dark);
+                pill(g, 6, 13, 15, 16, p);
+                rect(g, 8, 15, 14, 16, s);
+                oval(g, 17.8f, 13.2f, 3.2f, 2.4f, p);
+                if ((ft & F_SPOTS) != 0) {
+                    set(g, 8, 13, a); set(g, 11, 14, a); set(g, 14, 13, a); set(g, 5, 14, a);
+                }
+                eye(g, 18, 12, true);
+                rect(g, 8 + step, 17, 9 + step, 19, a);
+                rect(g, 13 - step, 17, 14 - step, 19, a);
             }
             case RAPTOR_WING -> {
-                // 독수리·송골매·부엉이·박쥐·그리핀·불사조·별빛용: 큰 날개 펼침!
-                rect(g, 7, 6 - step, 12, 11 - step, p);
-                rect(g, 8, 8 - step, 11, 11 - step, s);
-                if (f == 0) {
-                    rect(g, 2, 3, 7, 7, p); rect(g, 12, 3, 16, 7, p);
-                } else {
-                    rect(g, 2, 8, 7, 12, p); rect(g, 12, 8, 16, 12, p);
-                }
-                set(g, 10, 7 - step, EYE); set(g, 12, 8 - step, a);
-            }
-            case UPRIGHT_HOP -> {
-                // 펭귄·미어캣·왈라비: 직립 체형
-                rect(g, 7, 3, 11, 6, p);
-                rect(g, 6, 7, 12, 12, p);
-                rect(g, 8, 7, 11, 12, s); // 배
-                rect(g, 3, 10, 6, 12, p); // 균형 꼬리/날개
-                set(g, 10, 4, EYE); set(g, 12, 5, a);
-                rect(g, 7 + step, 13, 8 + step, 14, a);
-                rect(g, 10 - step, 13, 11 - step, 14, a);
+                // 검독수리·송골매: 웅장하게 펼친 양 날개 + 하얀/마스크 머리 + 황금 갈고리 부리·발톱
+                oval(g, 11.6f, 12.2f - step, 4.2f, 4.4f, p);
+                oval(g, 11.6f, 13.4f - step, 2.4f, 2.6f, s);
+                // 웅장한 좌우 활강 날개 + 날개끝 깃털
+                int wy = f == 0 ? 7 : 13;
+                oval(g, 5.2f, wy, 4.6f, 2.4f, p);
+                oval(g, 18.0f, wy, 4.6f, 2.4f, p);
+                set(g, 1, wy - 1, dark); set(g, 22, wy - 1, dark);
+                // 머리 (검독수리는 하얀 머리 대비, 송골매는 검은 마스크)
+                oval(g, 11.8f, 6.8f - step, 3.0f, 2.6f, "EAGLE".equals(id) ? s : p);
+                if ((ft & F_MASK) != 0) rect(g, 11, 6 - step, 14, 8 - step, dark);
+                eye(g, 13, 6 - step, false);
+                rect(g, 14, 7 - step, 17, 8 - step, a); set(g, 17, 9 - step, a); // 갈고리 부리
+                rect(g, 10, 17 - step, 11, 19 - step, a); rect(g, 13, 17 - step, 14, 19 - step, a);
             }
             case BEAR_HEAVY -> {
-                // 반달곰·북극곰·판다·코알라·나무늘보: 듬직 둥근 곰 체형
-                rect(g, 4, 5, 13, 12, p);
-                rect(g, 11, 4, 15, 9, p);
-                set(g, 11, 3, a); set(g, 14, 3, a); // 둥근 곰 귀
-                rect(g, 14, 7, 16, 9, s); // 주둥이
-                set(g, 14, 6, EYE);
-                rect(g, 5 + step, 13, 6 + step, 14, a);
-                rect(g, 11 - step, 13, 12 - step, 14, a);
+                // 반달가슴곰·북극곰·나무늘보: 묵직한 곰 등 혹 + 둥근 귀 + 듬직한 주둥이!
+                oval(g, 9.8f, 13.0f, 6.2f, 5.0f, p);
+                oval(g, 11.5f, 10.2f, 4.0f, 3.0f, p); // 곰 어깨 혹
+                oval(g, 16.5f, 9.4f, 4.0f, 3.6f, p);
+                // 둥근 곰 귀
+                oval(g, 14.0f, 5.6f, 1.5f, 1.5f, p); set(g, 14, 6, dark);
+                oval(g, 18.2f, 5.6f, 1.5f, 1.5f, p); set(g, 18, 6, dark);
+                // 넓은 주둥이
+                oval(g, 19.6f, 10.6f, 2.2f, 1.8f, s);
+                set(g, 21, 10, EYE);
+                if ((ft & F_CRESCENT) != 0) {
+                    // 반달가슴곰 선명한 흰색 V 반달!
+                    line(g, 13, 13, 15, 15, WHITE); line(g, 15, 15, 17, 13, WHITE);
+                }
+                if ((ft & F_MASK) != 0) {
+                    // 나무늘보 졸린 눈 마스크
+                    oval(g, 17.5f, 9.6f, 2.6f, 2.2f, s);
+                    rect(g, 16, 9, 19, 10, a);
+                }
+                eye(g, 17, 9, true);
+                oval(g, 3.6f, 13.8f, 1.4f, 1.4f, p); // 몽글 곰 꼬리
+                rect(g, 6 + step, 17, 9 + step, 20, dark);
+                rect(g, 12 - step, 17, 15 - step, 20, dark);
             }
             case MONKEY_CLIMB -> {
-                // 원숭이: 둥근 귀 + 긴 말린 꼬리 + 활발한 팔다리
-                rect(g, 10, 4, 14, 8, p); rect(g, 11, 5, 14, 8, s);
-                set(g, 9, 5, s); set(g, 15, 5, s); // 옆 둥근 귀
-                rect(g, 6, 8, 11, 12, p);
-                rect(g, 2, 5, 5, 10, p); // 높이 말린 꼬리
-                set(g, 13, 6, EYE);
-                rect(g, 6 + step, 13, 7 + step, 14, s);
-                rect(g, 10 - step, 13, 11 - step, 14, s);
+                // 산원숭이: 빨간 얼굴 + 양옆 둥근 귀 + 높이 말린 물음표 꼬리!
+                // 긴 물음표 꼬리
+                line(g, 7, 15, 3, 12, p); line(g, 3, 12, 3, 7, p); line(g, 3, 7, 6, 6, p);
+                oval(g, 10.8f, 14.0f, 4.0f, 3.8f, p);
+                oval(g, 11.6f, 14.6f, 2.4f, 2.6f, s);
+                // 머리 + 양옆 큰 귀 + 붉은 얼굴
+                oval(g, 15.8f, 8.2f, 3.6f, 3.4f, p);
+                oval(g, 12.2f, 8.2f, 1.4f, 1.4f, s);
+                oval(g, 19.4f, 8.2f, 1.4f, 1.4f, s);
+                oval(g, 16.4f, 8.8f, 2.6f, 2.4f, (ft & F_RED_NOSE) != 0 ? a : s);
+                eye(g, 15, 8, false); eye(g, 18, 8, false);
+                rect(g, 9 + step, 17, 11 + step, 20, s);
+                rect(g, 13 - step, 17, 15 - step, 20, s);
             }
             case SEAL_AQUATIC -> {
-                // 물범·바다코끼리·일각고래: 유선형 + 지느러미 꼬리
-                rect(g, 5, 7, 14, 12, p);
-                rect(g, 7, 10, 13, 12, s);
-                rect(g, 11, 5, 15, 9, p);
-                rect(g, 2, 9, 4, 12, a); // 지느러미 꼬리
-                set(g, 14, 6, EYE);
-                rect(g, 8 + step, 12, 10 + step, 13, a);
+                // 하프물범: 새하얀 통통 물범 + 갈라진 뒷지느러미 + 수염 + 까만 큰 눈!
+                line(g, 5, 16, 2, 13 - step, a); line(g, 5, 16, 2, 18 + step, a); // 뒷지느러미
+                oval(g, 11.2f, 14.2f, 6.2f, 4.0f, p);
+                oval(g, 12.2f, 15.6f, 4.6f, 2.2f, s);
+                oval(g, 16.8f, 10.6f, 3.4f, 3.2f, p);
+                oval(g, 13.0f + step, 17.8f, 2.4f, 1.2f, dark); // 앞지느러미
+                eye(g, 17, 10, true);
+                set(g, 20, 11, EYE); // 까만 코
+                set(g, 19, 12, BLUSH);
             }
             case GIRAFFE_TALL -> {
-                // 기린: 화면에서 단번에 알아보는 초장신 목!
-                rect(g, 11, 1, 15, 4, p);
-                set(g, 11, 0, a); set(g, 13, 0, a); // 기린 뿔
-                rect(g, 11, 4, 12, 9, p); // 매우 긴 목
-                rect(g, 5, 8, 12, 11, p);
-                set(g, 4, 9, a); set(g, 4, 10, a);
-                set(g, 14, 2, EYE);
-                rect(g, 6 + step, 12, 6 + step, 14, a);
-                rect(g, 11 - step, 12, 11 - step, 14, a);
+                // 아기 기린: 하늘로 쭉 뻗은 초장신 목 + 뿔 2개 + 기린 얼룩 무늬 + 긴 다리!
+                oval(g, 9.5f, 13.0f, 4.6f, 2.8f, p);
+                // 초장신 목! (y=12 -> y=3)
+                pill(g, 13, 3, 15, 13, p);
+                // 기린 머리 & 뿔(오시콘) 2개
+                oval(g, 16.6f, 3.8f, 3.0f, 1.8f, p);
+                set(g, 14, 1, a); set(g, 14, 2, a);
+                set(g, 16, 1, a); set(g, 16, 2, a);
+                set(g, 12, 3, p); // 귀
+                // 기린 갈색 얼룩 패치 (목 + 몸!)
+                rect(g, 7, 12, 8, 13, a); rect(g, 10, 11, 11, 13, a);
+                set(g, 14, 6, a); set(g, 14, 9, a); set(g, 13, 11, a);
+                line(g, 4, 13, 3, 16, p); set(g, 3, 17, a); // 꼬리술
+                eye(g, 17, 3, false); set(g, 19, 4, a);
+                // 긴 기린 다리
+                rect(g, 6 + step, 15, 7 + step, 20, p); set(g, 6 + step, 20, a);
+                rect(g, 12 - step, 15, 13 - step, 20, p); set(g, 12 - step, 20, a);
             }
             case ELEPHANT_BIG -> {
-                // 코끼리: 큰 부채 귀 + 아래로 말린 긴 코!
-                rect(g, 4, 5, 13, 12, p);
-                rect(g, 11, 4, 15, 9, p);
-                rect(g, 9, 5, 12, 9, s); // 큰 부채 귀
-                rect(g, 15, 7, 16, 12, p); set(g, 15, 12, s); // 긴 코
-                set(g, 14, 6, EYE);
-                rect(g, 5 + step, 13, 6 + step, 14, p);
-                rect(g, 11 - step, 13, 12 - step, 14, p);
+                // 아기 코끼리: 돔 머리 + 거대한 부채 귀 + 앞으로 길게 뻗어 끝이 말린 코 + 상아 + 기둥 다리!
+                oval(g, 9.6f, 12.6f, 5.8f, 4.8f, p);
+                oval(g, 15.8f, 9.2f, 4.2f, 4.0f, p);
+                // 거대 부채 귀!
+                oval(g, 12.6f, 9.8f, 3.0f, 3.8f, s);
+                oval(g, 12.6f, 10.2f, 1.6f, 2.2f, a); // 귀 안쪽 분홍
+                // 길고 끝이 위로 살짝 말린 코끼리 코!
+                pill(g, 19, 9, 21, 15, p);
+                rect(g, 20, 14, 22, 16, p);
+                set(g, 22, 14, light); // 말린 코끝
+                set(g, 18, 13, WHITE); set(g, 19, 13, WHITE); // 아기 상아
+                eye(g, 17, 8, true);
+                line(g, 4, 13, 2, 16, dark); set(g, 2, 17, dark); // 꼬리
+                // 굵은 기둥 다리 + 발톱
+                rect(g, 6 + step, 17, 8 + step, 20, p); set(g, 8 + step, 20, WHITE);
+                rect(g, 12 - step, 17, 14 - step, 20, p); set(g, 14 - step, 20, WHITE);
             }
             case BIG_CAT -> {
-                // 사자·호랑이·스라소니·설표범: 날렵한 고양이과 + 긴 꼬리
-                rect(g, 11, 4, 15, 8, p);
-                set(g, 11, 3, p); set(g, 14, 3, p);
-                rect(g, 5, 7, 12, 11, p); rect(g, 7, 10, 11, 11, s);
-                rect(g, 1, 6, 4, 9, p); set(g, 1, 6, a);
-                set(g, 14, 5, EYE);
-                rect(g, 6 + step, 12, 7 + step, 14, p);
-                rect(g, 11 - step, 12, 12 - step, 14, p);
+                // 아기 사자·아기 호랑이·스라소니·설표범: 날렵 맹수 체형 + 갈기/줄무늬/점박이/귀붓털!
+                boolean isSnowLeopard = "SNOW_LEOPARD".equals(id);
+                boolean isLynx = "LYNX".equals(id);
+                // 긴 꼬리 (스라소니는 짧은 꼬리, 설표범은 초장신 복슬 꼬리!)
+                if (isLynx) {
+                    oval(g, 4.5f, 12.2f, 1.4f, 1.4f, a);
+                } else {
+                    line(g, 6, 13, 2, 9 - step, p);
+                    line(g, 6, 14, 2, 10 - step, isSnowLeopard ? p : dark);
+                    if ((ft & F_MANE) != 0) oval(g, 2.0f, 8.6f - step, 1.4f, 1.4f, a); // 사자 꼬리술
+                }
+                oval(g, 10.4f, 13.4f, 5.0f, 3.4f, p);
+                oval(g, 11.2f, 14.8f, 3.6f, 1.6f, s);
+                // 갈기(사자) 먼저 그려 얼굴을 감싸기!
+                if ((ft & F_MANE) != 0) {
+                    oval(g, 16.2f, 8.8f, 4.8f, 4.6f, a);
+                }
+                oval(g, 16.8f, 8.8f, 3.4f, 3.0f, p);
+                oval(g, 18.2f, 10.2f, 2.0f, 1.5f, s); // 밝은 입가
+                set(g, 14, 5, p); set(g, 18, 5, p); // 귀
+                if ((ft & F_EAR_TUFT) != 0) {
+                    line(g, 14, 4, 13, 2, a); line(g, 18, 4, 19, 2, a); // 스라소니 귀 붓털!
+                }
+                if ((ft & F_STRIPES) != 0) {
+                    // 호랑이 선명한 줄무늬!
+                    for (int sx = 7; sx <= 13; sx += 2) { set(g, sx, 11, a); set(g, sx, 12, a); set(g, sx, 13, a); }
+                    set(g, 16, 6, a); set(g, 17, 6, a);
+                }
+                if ((ft & F_SPOTS) != 0) {
+                    set(g, 7, 12, a); set(g, 10, 11, a); set(g, 12, 13, a); set(g, 9, 14, a);
+                    if (isSnowLeopard) { set(g, 4, 11 - step, a); set(g, 3, 10 - step, a); }
+                }
+                eye(g, 18, 8, true);
+                set(g, 20, 10, BLUSH);
+                rect(g, 7 + step, 16, 9 + step, 20, p);
+                rect(g, 13 - step, 16, 15 - step, 20, p);
             }
             case BEETLE_GLOW -> {
-                // 반딧불 풍뎅이: 둥근 딱지날개 + 반짝 꽁무니
-                rect(g, 5, 7, 13, 11, p);
-                rect(g, 7, 6, 12, 9, s);
-                rect(g, 4, 8, 5, 10, a); // 빛나는 꽁무니
-                set(g, 13, 8, EYE); set(g, 14, 7, a);
-                set(g, 7 + step, 12, p); set(g, 10 - step, 12, p);
+                // 반딧불 풍뎅이: 매끈한 딱지날개 + 더듬이 + 반짝이는 황금 발광 꽁무니!
+                oval(g, 5.5f, 13.8f, 2.6f, 2.2f, f == 0 ? GOLD : WHITE); // 발광 꽁무니
+                oval(g, 11.4f, 12.6f, 5.4f, 3.8f, p);
+                oval(g, 11.6f, 11.4f, 3.8f, 2.0f, s);
+                line(g, 8, 12, 15, 12, dark); // 딱지날개 경계선
+                oval(g, 17.2f, 13.0f, 2.2f, 2.0f, dark);
+                line(g, 18, 11, 20, 8 - step, a); line(g, 19, 11, 21, 9 + step, a); // 더듬이
+                eye(g, 18, 12, false);
+                rect(g, 8 + step, 16, 8 + step, 18, dark);
+                rect(g, 11, 16, 11, 18, dark);
+                rect(g, 14 - step, 16, 14 - step, 18, dark);
             }
-        }
-    }
-
-    private static void applyFeatures(int[][] g, Shape shape, int f, int p, int s, int a, int ft) {
-        if ((ft & F_HORN_BRANCH) != 0) {
-            set(g, 11, 1, a); set(g, 12, 2, a); set(g, 12, 3, a); set(g, 13, 1, a);
-        }
-        if ((ft & F_HORN_PALM) != 0) {
-            rect(g, 10, 1, 14, 2, a); set(g, 12, 3, a);
-        }
-        if ((ft & F_HORN_SPIRAL) != 0) {
-            rect(g, 9, 2, 12, 3, a); set(g, 9, 4, a); set(g, 10, 4, a);
-        }
-        if ((ft & F_HORN_SINGLE) != 0) {
-            set(g, 15, 2, GOLD); set(g, 16, 1, GOLD);
-        }
-        if ((ft & F_ANTENNA) != 0) {
-            set(g, 14, 5, a); set(g, 15, 6, a); set(g, 12, 5, a);
-        }
-        if ((ft & F_MASK) != 0) {
-            rect(g, 11, 5, 13, 7, a); set(g, 13, 6, EYE);
-        }
-        if ((ft & F_CREST) != 0) {
-            set(g, 11, 2, a); set(g, 12, 1, a); set(g, 13, 2, a);
-        }
-        if ((ft & F_STRIPES) != 0) {
-            for (int x = 6; x <= 10; x += 2) {
-                set(g, x, 8, a); set(g, x, 9, a);
+            case SHELL_CREATURE, UPRIGHT_HOP -> {
+                // 위 개별 switch(id)에서 100% 처리되지만 안전 폴백 유지
+                oval(g, 11.5f, 13.0f, 5.0f, 4.5f, p);
+                oval(g, 12.5f, 14.0f, 3.0f, 2.6f, s);
+                eye(g, 14, 11, true);
             }
-        }
-        if ((ft & F_SPOTS) != 0) {
-            set(g, 6, 8, a); set(g, 9, 9, a); set(g, 8, 7, a);
-        }
-        if ((ft & F_MANE) != 0) {
-            rect(g, 10, 4, 12, 8, a);
-        }
-        if ((ft & F_TUSKS) != 0) {
-            set(g, 15, 11, WHITE); set(g, 16, 11, WHITE);
-        }
-        if ((ft & F_RING_TAIL) != 0) {
-            set(g, 2, 6, a); set(g, 4, 8, a); set(g, 3, 10, a);
-        }
-        if ((ft & F_FAN_TAIL) != 0) {
-            rect(g, 1, 8, 3, 10, a);
-        }
-        if ((ft & F_LONG_BEAK) != 0) {
-            set(g, 15, 6, a); set(g, 16, 6, a);
-        }
-        if ((ft & F_GLOW) != 0) {
-            set(g, 3, 7, f == 0 ? GOLD : WHITE);
-            set(g, 4, 6, f == 0 ? WHITE : GOLD);
-        }
-        if ((ft & F_EAR_TUFT) != 0) {
-            set(g, 10, 2, a); set(g, 14, 2, a);
-        }
-        if ((ft & F_CRESCENT) != 0) {
-            set(g, 11, 9, WHITE); set(g, 12, 10, WHITE); set(g, 13, 9, WHITE);
-        }
-        if ((ft & F_RED_NOSE) != 0) {
-            set(g, 15, 6, RED);
-        }
-        if ((ft & F_FLOP_EARS) != 0) {
-            set(g, 10, 4, a); set(g, 10, 5, a);
         }
     }
 
@@ -999,6 +1930,57 @@ final class AnimalCatalog {
         return y + 1 < h && g[y + 1][x] != 0;
     }
 
+    private static void eye(int[][] g, int x, int y, boolean large) {
+        set(g, x, y, EYE);
+        if (large) {
+            set(g, x, y - 1, WHITE);
+            set(g, x + 1, y, EYE);
+        }
+    }
+
+    private static void oval(int[][] g, float cx, float cy, float rx, float ry, int c) {
+        int x0 = Math.max(1, (int) Math.floor(cx - rx));
+        int x1 = Math.min(g[0].length - 2, (int) Math.ceil(cx + rx));
+        int y0 = Math.max(1, (int) Math.floor(cy - ry));
+        int y1 = Math.min(g.length - 2, (int) Math.ceil(cy + ry));
+        float invRx = 1f / Math.max(0.5f, rx);
+        float invRy = 1f / Math.max(0.5f, ry);
+        for (int y = y0; y <= y1; y++) {
+            float dy = (y - cy) * invRy;
+            for (int x = x0; x <= x1; x++) {
+                float dx = (x - cx) * invRx;
+                if (dx * dx + dy * dy <= 1.02f) {
+                    set(g, x, y, c);
+                }
+            }
+        }
+    }
+
+    private static void pill(int[][] g, int x0, int y0, int x1, int y1, int c) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                boolean corner = (x == x0 || x == x1) && (y == y0 || y == y1)
+                        && (x1 - x0 >= 2) && (y1 - y0 >= 2);
+                if (!corner) set(g, x, y, c);
+            }
+        }
+    }
+
+    private static void line(int[][] g, int x0, int y0, int x1, int y1, int c) {
+        int dx = Math.abs(x1 - x0);
+        int dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1;
+        int sy = y0 < y1 ? 1 : -1;
+        int err = dx - dy;
+        while (true) {
+            set(g, x0, y0, c);
+            if (x0 == x1 && y0 == y1) break;
+            int e2 = 2 * err;
+            if (e2 > -dy) { err -= dy; x0 += sx; }
+            if (e2 < dx) { err += dx; y0 += sy; }
+        }
+    }
+
     private static void rect(int[][] g, int x0, int y0, int x1, int y1, int c) {
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) set(g, x, y, c);
@@ -1006,7 +1988,7 @@ final class AnimalCatalog {
     }
 
     private static void set(int[][] g, int x, int y, int c) {
-        if (y >= 0 && y < g.length && x >= 0 && x < g[0].length) {
+        if (y >= 1 && y < g.length - 1 && x >= 1 && x < g[0].length - 1) {
             g[y][x] = c;
         }
     }

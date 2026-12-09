@@ -65,24 +65,35 @@ public class TerrainAndGameEngineTest {
         assertEquals(0L, profile.metrics().dailyBaseline());
     }
 
-    @Test public void levelUpFormulaHandlesMultiLevelUpsExactly() {
-        assertEquals(100, SsmGameEngine.xpForNextLevel(1));
-        assertEquals(150, SsmGameEngine.xpForNextLevel(2));
-        assertEquals(200, SsmGameEngine.xpForNextLevel(3));
-        assertEquals(250, SsmGameEngine.xpForNextLevel(4));
+    @Test public void levelUpFormulaHandlesMultiLevelUpsUpTo999() {
+        assertEquals(320, SsmGameEngine.xpForNextLevel(1));
+        assertEquals(456, SsmGameEngine.xpForNextLevel(2));
+        assertEquals(604, SsmGameEngine.xpForNextLevel(3));
+        assertEquals(764, SsmGameEngine.xpForNextLevel(4));
 
-        // 100 + 150 + 200 = 450 XP -> Level 4 with 50/250 remaining
-        int[] p = SsmGameEngine.computeLevelProgress(500);
+        // 320 + 456 + 604 = 1380 XP -> Level 4 with 120/764 remaining
+        int[] p = SsmGameEngine.computeLevelProgress(1500);
         assertEquals(4, p[0]);
-        assertEquals(50, p[1]);
-        assertEquals(250, p[2]);
+        assertEquals(120, p[1]);
+        assertEquals(764, p[2]);
+
+        // Max level cap at Lv.999 with zero overflow
+        int[] maxP = SsmGameEngine.computeLevelProgress(Integer.MAX_VALUE);
+        assertEquals(SsmGameEngine.MAX_LEVEL, maxP[0]);
+        assertEquals(999, SsmGameEngine.MAX_LEVEL);
         assertEquals(10, SsmGameEngine.WORLDS.size());
         assertEquals(19, SsmGameEngine.SHOP.size());
     }
 
-    @Test public void adventureDexCatalogHas24UniqueEntries() {
-        assertEquals(24, AdventureDex.CATALOG.size());
+    @Test public void adventureDexCatalogHasExpandedUniqueEntries() {
+        assertEquals(50, AdventureDex.CATALOG.size());
         long uniqueIds = AdventureDex.CATALOG.stream().map(AdventureDex.Entry::id).distinct().count();
-        assertEquals(24L, uniqueIds);
+        assertEquals(50L, uniqueIds);
+        long zoneCount = AdventureDex.CATALOG.stream()
+                .filter(e -> "구역".equals(e.group())).count();
+        long wonderCount = AdventureDex.CATALOG.stream()
+                .filter(e -> "현상".equals(e.group())).count();
+        assertEquals(16L, zoneCount);
+        assertEquals(24L, wonderCount);
     }
 }

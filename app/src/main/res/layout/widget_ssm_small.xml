@@ -6,7 +6,7 @@
     android:background="@drawable/bg_widget_small"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="9dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,17 +16,19 @@
         tools:ignore="UseCompoundDrawables">
 
         <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
+            android:id="@+id/widget_small_cat"
+            android:layout_width="24dp"
+            android:layout_height="20dp"
             android:contentDescription="@null"
             android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_ssm_mark" />
 
         <TextView
             android:id="@+id/widget_small_month"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
+            android:layout_marginStart="4dp"
             android:background="@drawable/bg_widget_month_pill"
             android:ellipsize="end"
             android:maxLines="1"
@@ -35,18 +37,18 @@
             android:paddingEnd="6dp"
             android:paddingBottom="1dp"
             android:text="@string/widget_month_placeholder"
-            android:textColor="#FFD966"
-            android:textSize="12sp"
+            android:textColor="#FFE07A"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/widget_small_amount"
         android:layout_width="match_parent"
-        android:layout_height="30dp"
+        android:layout_height="28dp"
         android:layout_marginTop="4dp"
-        android:autoSizeMaxTextSize="24sp"
-        android:autoSizeMinTextSize="15sp"
+        android:autoSizeMaxTextSize="22sp"
+        android:autoSizeMinTextSize="14sp"
         android:autoSizeStepGranularity="1sp"
         android:autoSizeTextType="uniform"
         android:ellipsize="end"
@@ -56,6 +58,18 @@
         android:maxLines="1"
         android:text="@string/widget_amount_compact_placeholder"
         android:textColor="#FFFFFF"
-        android:textSize="22sp"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_small_idle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/widget_large_idle_placeholder"
+        android:textColor="#F7C95C"
+        android:textSize="11sp"
         android:textStyle="bold" />
 </LinearLayout>

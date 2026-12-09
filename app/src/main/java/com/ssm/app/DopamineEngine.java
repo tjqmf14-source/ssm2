@@ -169,32 +169,33 @@ final class DopamineEngine {
 
     static final List<CatSkinDef> CAT_SKINS = List.of(
             new CatSkinDef("cheese", "치즈냥이", "기본 스킨", 0xffe89643, false),
-            new CatSkinDef("tuxedo", "턱시도 신사냥", "출석 1일+ 또는 알 1회 부화", 0xff2f3542, false),
-            new CatSkinDef("calico", "삼색 복냥이", "숲속 동물 10종+ 발견", 0xfff5e3c6, false),
-            new CatSkinDef("russian_blue", "달빛 러시안블루", "지출냥이 Lv.5+ 달성", 0xff708499, false),
-            new CatSkinDef("white_tiger", "백호 냥이", "돌발 레이드 보스 1회 격퇴", 0xffeef4f8, false),
-            new CatSkinDef("golden_king", "황금 킹냥이 ✨", "동물 25종+ 또는 트로피 5개+", 0xfff8d55c, true)
+            new CatSkinDef("tuxedo", "턱시도 신사냥", "Lv.5 1차 비밀 진화 (분기 A)", 0xff2f3542, false),
+            new CatSkinDef("calico", "삼색 복냥이", "Lv.5 1차 비밀 진화 (분기 B)", 0xfff5e3c6, false),
+            new CatSkinDef("russian_blue", "달빛 러시안블루", "Lv.15 2차 비밀 진화 (분기 A)", 0xff708499, false),
+            new CatSkinDef("white_tiger", "백호 냥이", "Lv.15 2차 비밀 진화 (분기 B)", 0xffeef4f8, false),
+            new CatSkinDef("golden_king", "황금 킹냥이 👑", "Lv.35 최종 초월 진화 (분기 A)", 0xfff8d55c, true),
+            new CatSkinDef("cosmic_emperor", "성운 황제냥 🌌", "Lv.35 최종 초월 진화 (분기 B)", 0xff7e57e6, true)
     );
 
     // ===== ⑩ 히든 업적(???) & 황금 트로피 진열장 15종 =====
     record TrophyDef(String id, String title, String hiddenHint, String unlockedDesc, int coinReward) {}
 
     static final List<TrophyDef> TROPHIES = List.of(
-            new TrophyDef("tr_midnight_guard", "야식 참은 심야의 수호자", "밤 11시~새벽 3시에 앱을 열어보세요", "심야에 야식 대신 지출냥이를 지켰어요!", 80),
-            new TrophyDef("tr_raid_slayer", "레이드 슬레이어", "돌발 레이드 보스를 1회 격퇴하세요", "10초 연타로 충동소비 괴수를 물리쳤어요!", 90),
-            new TrophyDef("tr_egg_master", "알 부화 마스터", "신비의 절약 알을 1회 부화시키세요", "첫 번째 절약 알을 성공적으로 부화시켰어요!", 75),
-            new TrophyDef("tr_gacha_lucky", "황금 캡슐 수집가", "황금 캡슐 뽑기를 1회 이상 도전하세요", "8비트 뽑기 머신에서 행운을 뽑았어요!", 60),
-            new TrophyDef("tr_wall_street", "월스트리트 치즈냥", "도토리 주식시장에서 수익 익절하세요", "절약 코인 시세 차익으로 수익을 냈어요!", 100),
-            new TrophyDef("tr_chef_cat", "미슐랭 캣셰프", "캠프파이어에서 요리 3종 이상 완성", "모닥불 앞에서 3가지 이상 레시피를 완성했어요!", 85),
-            new TrophyDef("tr_island_pioneer", "비밀섬 개척자", "동물 3마리 비밀섬 원정대를 출발시키세요", "숲속 친구들과 보물섬 원정을 떠났어요!", 75),
-            new TrophyDef("tr_rocket_pilot", "로켓 파일럿냥", "메가 로켓 피버를 1회 발동하세요", "무지개 오로라 로켓으로 동전 폭포를 쓸었어요!", 80),
-            new TrophyDef("tr_shiny_hunter", "황금손 집사", "반짝이(✨) 동물을 1종 이상 발견하세요", "희귀한 황금 반짝이 동물 친구를 만났어요!", 110),
-            new TrophyDef("tr_master_angler", "전설의 강태공냥", "달빛 호수에서 물고기 3마리 이상 낚기", "입질 타이밍의 달인이 되었어요!", 70),
-            new TrophyDef("tr_combo_machine", "점프 콤보 머신", "산행 점프 러시 3콤보 이상 달성", "공중 별사탕을 연속으로 낚아챘어요!", 65),
-            new TrophyDef("tr_camp_architect", "캠핑 건축가", "캠핑 쉼터 소품 3종 이상 보유", "통나무 오두막 이상으로 쉼터를 진화시켰어요!", 80),
-            new TrophyDef("tr_animal_family", "숲속의 대가족", "숲속 동물 친구 20종 이상 발견", "20종이 넘는 동물 친구들의 단짝이 되었어요!", 120),
-            new TrophyDef("tr_skin_collector", "변신의 귀재", "치즈냥이 외 다른 스킨으로 변신해보세요", "새로운 털색 스킨으로 산행을 나섰어요!", 60),
-            new TrophyDef("tr_coin_tycoon", "절약 코인 거물", "절약 코인 300● 이상 모아보세요", "차곡차곡 절약 코인 300●을 돌파했어요!", 100)
+            new TrophyDef("tr_midnight_guard", "야식 참은 심야의 수호자", "밤 11시~새벽 3시에 앱을 열어보세요", "심야에 야식 대신 지출냥이를 지켰어요!", 35),
+            new TrophyDef("tr_raid_slayer", "레이드 슬레이어", "돌발 레이드 보스를 1회 격퇴하세요", "10초 연타로 충동소비 괴수를 물리쳤어요!", 40),
+            new TrophyDef("tr_egg_master", "알 부화 마스터", "신비의 절약 알을 1회 부화시키세요", "첫 번째 절약 알을 성공적으로 부화시켰어요!", 35),
+            new TrophyDef("tr_gacha_lucky", "황금 캡슐 수집가", "황금 캡슐 뽑기를 1회 이상 도전하세요", "8비트 뽑기 머신에서 행운을 뽑았어요!", 25),
+            new TrophyDef("tr_wall_street", "월스트리트 치즈냥", "도토리 주식시장에서 수익 익절하세요", "절약 코인 시세 차익으로 수익을 냈어요!", 45),
+            new TrophyDef("tr_chef_cat", "미슐랭 캣셰프", "캠프파이어에서 요리 3종 이상 완성", "모닥불 앞에서 3가지 이상 레시피를 완성했어요!", 40),
+            new TrophyDef("tr_island_pioneer", "비밀섬 개척자", "동물 3마리 비밀섬 원정대를 출발시키세요", "숲속 친구들과 보물섬 원정을 떠났어요!", 35),
+            new TrophyDef("tr_rocket_pilot", "로켓 파일럿냥", "메가 로켓 피버를 1회 발동하세요", "무지개 오로라 로켓으로 동전 폭포를 쓸었어요!", 35),
+            new TrophyDef("tr_shiny_hunter", "황금손 집사", "반짝이(✨) 동물을 1종 이상 발견하세요", "희귀한 황금 반짝이 동물 친구를 만났어요!", 55),
+            new TrophyDef("tr_master_angler", "전설의 강태공냥", "달빛 호수에서 물고기 3마리 이상 낚기", "입질 타이밍의 달인이 되었어요!", 30),
+            new TrophyDef("tr_combo_machine", "점프 콤보 머신", "산행 점프 러시 3콤보 이상 달성", "공중 별사탕을 연속으로 낚아챘어요!", 30),
+            new TrophyDef("tr_camp_architect", "캠핑 건축가", "캠핑 쉼터 소품 3종 이상 보유", "통나무 오두막 이상으로 쉼터를 진화시켰어요!", 35),
+            new TrophyDef("tr_animal_family", "숲속의 대가족", "숲속 동물 친구 20종 이상 발견", "20종이 넘는 동물 친구들의 단짝이 되었어요!", 60),
+            new TrophyDef("tr_skin_collector", "변신의 귀재", "치즈냥이 외 다른 스킨으로 변신해보세요", "새로운 털색 스킨으로 산행을 나섰어요!", 25),
+            new TrophyDef("tr_coin_tycoon", "절약 코인 거물", "절약 코인 300● 이상 모아보세요", "차곡차곡 절약 코인 300●을 돌파했어요!", 50)
     );
 
     private DopamineEngine() {}
@@ -250,16 +251,29 @@ final class DopamineEngine {
                 if (!discovered.contains(sp.dexId())) undisc.add(sp);
             }
         }
-        AnimalCatalog.Species picked = (!undisc.isEmpty() && (st.tier() != EggTier.GREEN || rng.nextFloat() < 0.7f))
-                ? undisc.get(rng.nextInt(undisc.size()))
-                : pool.get(rng.nextInt(pool.size()));
+        AnimalCatalog.Species picked;
+        // 황금 전설 알 부화 시 6% 확률로 👑 4대 전설의 성수(청룡·백호·주작·현무) 강림! (진짜 전설급 희귀도)
+        if (st.tier() == EggTier.GOLD && rng.nextFloat() < 0.06f) {
+            List<AnimalCatalog.Species> undiscMyth = new ArrayList<>();
+            for (AnimalCatalog.Species m : AnimalCatalog.LEGENDARY_FOUR) {
+                if (!discovered.contains(m.dexId())) undiscMyth.add(m);
+            }
+            picked = !undiscMyth.isEmpty()
+                    ? undiscMyth.get(rng.nextInt(undiscMyth.size()))
+                    : AnimalCatalog.LEGENDARY_FOUR.get(rng.nextInt(AnimalCatalog.LEGENDARY_FOUR.size()));
+            AdventureDex.recordDiscovery(context, "wonder_MYTHIC_APPEAR");
+        } else {
+            picked = (!undisc.isEmpty() && (st.tier() != EggTier.GREEN || rng.nextFloat() < 0.55f))
+                    ? undisc.get(rng.nextInt(undisc.size()))
+                    : pool.get(rng.nextInt(pool.size()));
+        }
 
         boolean isNew = AdventureDex.recordDiscovery(context, picked.dexId());
-        boolean shiny = rng.nextFloat() < st.tier().shinyChance;
+        boolean shiny = picked.isMythic() || rng.nextFloat() < st.tier().shinyChance;
         AddictiveGameEngine.recordAnimalEncounter(context, picked.id(), shiny, 2);
 
-        int coins = st.tier() == EggTier.GOLD ? 45 : (st.tier() == EggTier.SILVER ? 30 : 20);
-        int xp = st.tier() == EggTier.GOLD ? 50 : 30;
+        int coins = picked.isMythic() ? 45 : (st.tier() == EggTier.GOLD ? 22 : (st.tier() == EggTier.SILVER ? 14 : 10));
+        int xp = picked.isMythic() ? 55 : (st.tier() == EggTier.GOLD ? 25 : (st.tier() == EggTier.SILVER ? 15 : 12));
         int nextHatched = st.hatchedCount() + 1;
         EggTier nextEgg = (nextHatched % 3 == 0) ? EggTier.GOLD : ((nextHatched % 2 == 0) ? EggTier.SILVER : EggTier.GREEN);
         prefs(context).edit()
@@ -269,6 +283,7 @@ final class DopamineEngine {
                 .apply();
         SsmGameEngine.grantReward(context, "egg_hatch:" + System.currentTimeMillis(), "egg_hatch",
                 xp, coins, LocalDate.now().toString());
+        AdventureDex.recordDiscovery(context, "wonder_EGG_HATCH");
         unlockTrophy(context, "tr_egg_master");
         if (shiny) unlockTrophy(context, "tr_shiny_hunter");
         return new HatchResult(picked, isNew, shiny, coins, xp);
@@ -285,14 +300,20 @@ final class DopamineEngine {
     static int recordRaidVictory(Context context, int taps) {
         if (context == null) return 0;
         int wins = raidWinCount(context) + 1;
-        int rewardCoins = 35 + Math.min(25, taps / 2);
+        int rewardCoins = 15 + Math.min(12, taps / 3);
+        AnimalCatalog.Species partner = WorldAdventureEngine.selectedPartner(context);
+        if (partner != null && "WHITE_TIGER_GOD".equals(partner.id())) {
+            rewardCoins = Math.round(rewardCoins * 1.40f);
+        }
         prefs(context).edit().putInt("raid_wins", wins).apply();
         SsmGameEngine.grantReward(context, "raid_win:" + System.currentTimeMillis(), "raid_boss",
-                45, rewardCoins, LocalDate.now().toString());
+                20, rewardCoins, LocalDate.now().toString());
         addEggProgress(context, 25, null);
         addMegaFeverCharge(context, 40);
         addIngredient(context, "gold_carp", 1);
-        WorldAdventureEngine.dealBossDamage(context, 22, LocalDate.now());
+        WorldAdventureEngine.dealBossDamage(context,
+                (partner != null && "WHITE_TIGER_GOD".equals(partner.id())) ? 40 : 22, LocalDate.now());
+        AdventureDex.recordDiscovery(context, "wonder_RAID_VICTORY");
         unlockTrophy(context, "tr_raid_slayer");
         return rewardCoins;
     }
@@ -388,6 +409,9 @@ final class DopamineEngine {
                 }
             }
         }
+        if (rolled == GachaRarity.LEGENDARY) {
+            AdventureDex.recordDiscovery(context, "wonder_GACHA_LEGEND");
+        }
         unlockTrophy(context, "tr_gacha_lucky");
         return new GachaPullResult(picked, duplicate, coinsGranted, nextPity);
     }
@@ -411,8 +435,8 @@ final class DopamineEngine {
         AnimalCatalog.Species partner = context != null ? WorldAdventureEngine.selectedPartner(context) : null;
         if (partner != null) {
             int aff = AddictiveGameEngine.affinityLevel(context, partner.id());
-            float f = aff >= 3 ? 1.35f : 1.15f;
-            steps.add(new MultiplierStep("단짝 " + partner.name() + " ♥" + Math.max(1, aff), f, false));
+            float f = "BLACK_TORTOISE".equals(partner.id()) ? 1.85f : (aff >= 3 ? 1.35f : 1.15f);
+            steps.add(new MultiplierStep("단짝 " + partner.name() + " ♥" + Math.max(1, aff), f, partner.isMythic()));
             mult *= f;
         }
         float synMult = AddictiveGameEngine.totalCoinMultiplier(profile, placedCamp);
@@ -498,6 +522,7 @@ final class DopamineEngine {
         SsmGameEngine.grantReward(context, "stk_sell:" + System.currentTimeMillis() + ":" + id,
                 "stock_sell", 8, revenue, LocalDate.now().toString());
         if (quote.currentPrice() > avg) {
+            AdventureDex.recordDiscovery(context, "wonder_ACORN_BOOM");
             unlockTrophy(context, "tr_wall_street");
         }
         return revenue;
@@ -571,6 +596,7 @@ final class DopamineEngine {
         for (String id : exp.animalIds()) {
             AddictiveGameEngine.recordAnimalEncounter(context, id, false, 1);
         }
+        AdventureDex.recordDiscovery(context, "wonder_ISLAND_RETURN");
         return coins;
     }
 
@@ -664,6 +690,7 @@ final class DopamineEngine {
             SsmGameEngine.grantReward(context, "cook_new:" + dish.id(), "cooking",
                     20, 15, LocalDate.now().toString());
         }
+        AdventureDex.recordDiscovery(context, "wonder_GOURMET_BUFF");
         if (dex.size() >= 3) unlockTrophy(context, "tr_chef_cat");
         return dish;
     }
@@ -679,14 +706,8 @@ final class DopamineEngine {
     static boolean isSkinUnlocked(Context context, String skinId, SsmGameEngine.PlayerProfile profile, int animalCount) {
         if ("cheese".equals(skinId)) return true;
         if (context == null) return false;
-        return switch (skinId) {
-            case "tuxedo" -> WorldAdventureEngine.checkInStreak(context) >= 1 || loadEggState(context).hatchedCount() >= 1;
-            case "calico" -> animalCount >= 10;
-            case "russian_blue" -> profile != null && profile.level() >= 5;
-            case "white_tiger" -> raidWinCount(context) >= 1;
-            case "golden_king" -> animalCount >= 25 || unlockedTrophies(context).size() >= 5;
-            default -> false;
-        };
+        // 모든 진화 스킨은 특정 레벨 진화 이벤트에서 실루엣을 선택해 진화하기 전까지 비공개!
+        return IdleDefenseEngine.isEvolutionRevealed(context, skinId);
     }
 
     static void selectSkin(Context context, String skinId) {
@@ -713,6 +734,7 @@ final class DopamineEngine {
     static boolean consumeMegaFever(Context context) {
         if (context == null || megaFeverCharge(context) < 100) return false;
         prefs(context).edit().putInt("mega_fever_charge", 0).apply();
+        AdventureDex.recordDiscovery(context, "wonder_MEGA_ROCKET");
         unlockTrophy(context, "tr_rocket_pilot");
         return true;
     }

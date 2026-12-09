@@ -59,10 +59,10 @@ final class DopamineDialogs {
 
         ImageView img = new ImageView(activity);
         Bitmap raw = AnimalCatalog.sprite(res.species(), 0, res.shiny());
-        img.setImageBitmap(Bitmap.createScaledBitmap(raw, ui.dp(92), ui.dp(82), false));
+        img.setImageBitmap(Bitmap.createScaledBitmap(raw, ui.dp(96), ui.dp(88), false));
         img.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         img.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ui.dp(104), ui.dp(92));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ui.dp(106), ui.dp(96));
         ilp.topMargin = ui.dp(12);
         box.addView(img, ilp);
 
@@ -70,6 +70,8 @@ final class DopamineDialogs {
         ui.add(box, ui.text(String.format(Locale.KOREA, "%s · %s · +%d● · +%d XP",
                 res.species().sizeTier().label, res.species().motionKind().label, res.coins(), res.xp()),
                 12, MUTED, true), 4);
+        ui.add(box, ui.text("동행 파트너 지정은 [모험 > 도감], 보상 장비 착용·탈착은 [모험 > 꾸미기]에서 가능해요!",
+                11, BRAND, false), 6);
 
         AdventureDex.playSfx(activity, "treasure");
         new AlertDialog.Builder(activity)
@@ -150,7 +152,8 @@ final class DopamineDialogs {
                 rarityBadge.setTextColor(rw.rarity() == DopamineEngine.GachaRarity.LEGENDARY ? BRAND_DARK : SURFACE);
                 String dupTag = res.duplicate() ? String.format(Locale.KOREA, " (중복 환급 +%d●)", res.coinsGranted()) : "";
                 resultTitle.setText(String.format(Locale.KOREA, "%s%s", rw.name(), dupTag));
-                resultDesc.setText(rw.desc());
+                String descSuffix = !"consumable".equals(rw.slot()) ? "\n(모험 > 꾸미기 장비칸에서 자유롭게 착용·탈착 가능!)" : "";
+                resultDesc.setText(String.format(Locale.KOREA, "%s%s", rw.desc(), descSuffix));
                 if (SsmGameEngine.SLOT_CAMP.equals(rw.slot())) {
                     Bitmap b = WorldAdventureEngine.campItemPreview(rw.id());
                     preview.setImageBitmap(Bitmap.createScaledBitmap(b, ui.dp(68), ui.dp(60), false));

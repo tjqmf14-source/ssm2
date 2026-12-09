@@ -50,7 +50,8 @@ final class PixelCatSprites {
         TIRED_0, TIRED_1,
         HAPPY_0, HAPPY_1,
         SLEEP_0, SLEEP_1,
-        PET, CELEBRATE
+        PET, CELEBRATE,
+        ATTACK_WINDUP, ATTACK_SWIPE, ATTACK_SLAM
     }
 
     enum AnimalKind { BUNNY, BIRD, SQUIRREL, CHICK, FOX, HEDGEHOG, FROG, DUCK }
@@ -481,6 +482,73 @@ final class PixelCatSprites {
                 "...KOK..KOKKKOK..KOK....",
                 "...KK....KK..KK...KK...."
         });
+        // ⚔️ 냥이 전용 3단 콤보 전투 포즈 (웅크리기 → 앞발 냥냥펀치/할퀴기 → 공중 양발 찍기!)
+        CAT_GRIDS.put(Pose.ATTACK_WINDUP, new String[]{
+                "........................",
+                "........................",
+                "........................",
+                "........................",
+                ".....KK....KK...........",
+                "....KOOKKKKOOK..........",
+                "...KOOOSOSOOOSK...KK....",
+                "..KOOOOOOOOOOOK..KOOK...",
+                ".KOOEOOEOOEOOOKKKKSSK...",
+                ".KOPOOEOEOOPOOSOSOKOK...",
+                ".KOOOOOOOOOOOOSOSOKK....",
+                ".KOOLLLLLOOOOOOOOOOOK...",
+                ".KDOOLLLLOOOOOOOOOOOK...",
+                ".KDOOOOOOOOOOOOOOOOOK...",
+                ".KSDDOOOOOOOOOOOOOOSK...",
+                ".KSDDOOOOOOOOOOOOOOSK...",
+                "..KSDDOOOOOOOOOOOOSK....",
+                "...KSOODDDODDDODOSK.....",
+                "...KOOOKKKOKKKKOOOK.....",
+                "...KKKK..KK...KKKK......"
+        });
+        CAT_GRIDS.put(Pose.ATTACK_SWIPE, new String[]{
+                "........................",
+                "...KK....KK.............",
+                "..KOOKKKKOOK............",
+                ".KOOOSOSOOOSK......KK...",
+                ".KOOOOOOOOOOK.....KOOK..",
+                "KOOEOOEOOEOOOKKKK..KSSK.",
+                "KOPOOEOEOOPOOSOSOK.KOOK.",
+                "KOOOOOOOOOOOOSOSOKKSSK..",
+                "WKOOOOLOLOOOOOOOOOKOK...",
+                "WWKKKLLLLLOOOOOOOOOOK...",
+                "W.KOOKLLLLOOOOOOOOOOK...",
+                "...KK.KDOOOOOOOOOOOOK...",
+                "......KDOOOOOOOOOOOOK...",
+                "......KSDDOOOOOOOOOSK...",
+                ".......KSDDOOOOOOOSK....",
+                "........KSDOODDDOSK.....",
+                "........KOKK...KKOK.....",
+                ".......KOK......KOK.....",
+                ".......KK........KK.....",
+                "........................"
+        });
+        CAT_GRIDS.put(Pose.ATTACK_SLAM, new String[]{
+                "........................",
+                "...KK....KK.............",
+                "..KOOKKKKOOK............",
+                ".KOOOSOSOOOSK...........",
+                ".KOOOOOOOOOOK......KKK..",
+                "KOOEOOEOOEOOOKKKK.KOOSK.",
+                "KOPOOEOEOOPOOSOSOKKOOK..",
+                "KOOOOOOOOOOOOSOSOKKK....",
+                ".KOOOOLOLOOOOOOOOOOK....",
+                ".KOOLLLLLOOOOOOOOOOK....",
+                "WKKOOLLLLOOOOOOOOOOK....",
+                "WWKDOOOOOOOOOOOOOOSK....",
+                ".WWKSDDOOOOOOOOOOSK.....",
+                "..W.KSDDOOOOOOOOSK......",
+                "....KK.KSDOODDOSK.......",
+                "........KK...KKOK.......",
+                "..............KOK.......",
+                "...............KK.......",
+                "........................",
+                "........................"
+        });
     }
 
     private PixelCatSprites() {}
@@ -522,19 +590,162 @@ final class PixelCatSprites {
         }
 
         if (pose != Pose.SLEEP_0 && pose != Pose.SLEEP_1) {
-            int headY = switch (pose) {
-                case WALK_0, CLIMB_0, JUMP_UP -> 2;
-                case CLIMB_1, JUMP_DOWN -> 3;
-                case DESCEND_0, DESCEND_1, TIRED_0, TIRED_1 -> 4;
-                default -> 3;
+            int eyeY = switch (pose) {
+                case JUMP_UP, ATTACK_SWIPE, ATTACK_SLAM -> 5;
+                case WALK_0, CLIMB_0 -> 6;
+                case IDLE_0, BLINK, WALK_1, CLIMB_1, HAPPY_0, CELEBRATE -> 7;
+                case IDLE_1, DESCEND_0, DESCEND_1, JUMP_DOWN, TIRED_0, HAPPY_1, ATTACK_WINDUP -> 8;
+                case TIRED_1, PET -> 9;
+                default -> 7;
             };
-            applyHat(bmp, safe(hatId), headY);
-            applyScarf(bmp, safe(scarfId), headY + 7);
-            applyPack(bmp, safe(packId), headY + 4);
+            int headX = switch (pose) {
+                case CLIMB_0, CLIMB_1, DESCEND_0, JUMP_UP, ATTACK_SWIPE, ATTACK_SLAM -> -1;
+                default -> 0;
+            };
+            int crownY = eyeY - 3;
+            // 스킨별 고유 캐릭터 디테일 (턱시도 붉은 나비넥타이 · 백호 푸른 눈빛 · 황금 킹냥이 반짝 하이라이트)
+            applySkinDetails(bmp, skin, headX, eyeY);
+            applyPack(bmp, safe(packId), headX, eyeY);
+            applyScarf(bmp, safe(scarfId), headX, eyeY);
+            applyHat(bmp, safe(hatId), headX, crownY, eyeY);
         }
 
         CACHE.put(key, bmp);
         return bmp;
+    }
+
+    /** 진화 스킨별 캐릭터 자체 디테일 (턱시도 나비넥타이 · 백호 얼음눈 · 황금 킹냥이 왕실 광택). */
+    private static void applySkinDetails(Bitmap bmp, String skin, int hx, int eyeY) {
+        if ("tuxedo".equals(skin)) {
+            int y = eyeY + 3;
+            px(bmp, hx + 6, y, R); px(bmp, hx + 7, y, 0xffff7a86); px(bmp, hx + 8, y, R);
+            px(bmp, hx + 6, y + 1, K); px(bmp, hx + 7, y + 1, R); px(bmp, hx + 8, y + 1, K);
+        } else if ("white_tiger".equals(skin)) {
+            px(bmp, hx + 4, eyeY, 0xff28c8ff);
+            px(bmp, hx + 10, eyeY, 0xff28c8ff);
+            px(bmp, hx + 4, eyeY - 1, W);
+            px(bmp, hx + 10, eyeY - 1, W);
+        } else if ("golden_king".equals(skin)) {
+            px(bmp, hx + 6, eyeY - 2, W);
+            px(bmp, hx + 7, eyeY - 2, 0xfffffae0);
+            px(bmp, hx + 14, eyeY + 2, W);
+        } else if ("cosmic_emperor".equals(skin)) {
+            // 성운 황제냥: 빛나는 황금 별빛 눈동자 + 이마 성운 보석 + 은하 별점
+            px(bmp, hx + 4, eyeY, 0xffffe66d);
+            px(bmp, hx + 10, eyeY, 0xffffe66d);
+            px(bmp, hx + 7, eyeY - 2, 0xff7dfae6);
+            px(bmp, hx + 14, eyeY + 2, 0xffd2b8ff);
+            px(bmp, hx + 16, eyeY + 4, 0xfffff2a6);
+        }
+    }
+
+    /**
+     * ⑧ 6종 진화 스킨 전용 실시간 픽셀 임팩트 오라·파티클 렌더링 (MountainSceneView & CampSceneView 공통).
+     */
+    static void drawSkinAura(Canvas canvas, String skinId, float cx, float cy, float rx, float timeSec, Paint fillPaint) {
+        if (canvas == null || fillPaint == null) return;
+        String skin = (skinId == null || skinId.isEmpty()) ? "cheese" : skinId;
+        float px = Math.max(2f, rx * 0.085f);
+        switch (skin) {
+            case "cosmic_emperor" -> {
+                // 성운 황제냥 🌌: 깊은 보라·시안 은하 소용돌이 + 공전하는 황금·민트 별빛!
+                float pulse = 0.88f + 0.12f * (float) Math.sin(timeSec * 4.8f);
+                fillPaint.setColor(0x368052f5);
+                canvas.drawCircle(cx, cy, rx * 1.24f * pulse, fillPaint);
+                fillPaint.setColor(0x3058e6ff);
+                canvas.drawCircle(cx, cy, rx * 0.88f * pulse, fillPaint);
+                int[] cosCols = {0xffcfa3ff, 0xff7dfae6, 0xffffe675, 0xffffffff};
+                for (int i = 0; i < 8; i++) {
+                    float ang = timeSec * 2.4f + i * (float) (Math.PI * 2.0 / 8.0);
+                    float ox = cx + (float) Math.cos(ang) * rx * 1.12f;
+                    float oy = cy + (float) Math.sin(ang) * rx * 0.72f;
+                    fillPaint.setColor(cosCols[i % cosCols.length]);
+                    canvas.drawRect(ox - px, oy, ox + px * 2, oy + px, fillPaint);
+                    canvas.drawRect(ox, oy - px, ox + px, oy + px * 2, fillPaint);
+                }
+            }
+            case "golden_king" -> {
+                // 황금 킹냥이 ✨: 회전 황금 광륜 + 무지개 쉬머 + 솟아오르는 황금 별빛 파티클!
+                float pulse = 0.88f + 0.12f * (float) Math.sin(timeSec * 5.2f);
+                fillPaint.setColor(0x30ffe066);
+                canvas.drawCircle(cx, cy, rx * 1.18f * pulse, fillPaint);
+                fillPaint.setColor(0x45fff3a8);
+                canvas.drawCircle(cx, cy, rx * 0.84f * pulse, fillPaint);
+                int[] starCols = {0xfffff4a8, 0xffffcf40, 0xffff9eb5, 0xff9ef0e6};
+                for (int i = 0; i < 7; i++) {
+                    float ang = timeSec * 2.1f + i * (float) (Math.PI * 2.0 / 7.0);
+                    float ox = cx + (float) Math.cos(ang) * rx * 1.08f;
+                    float oy = cy + (float) Math.sin(ang) * rx * 0.72f - ((timeSec * 12f + i * 7f) % (px * 5f));
+                    fillPaint.setColor(starCols[i % starCols.length]);
+                    canvas.drawRect(ox - px, oy, ox + px * 2, oy + px, fillPaint);
+                    canvas.drawRect(ox, oy - px, ox + px, oy + px * 2, fillPaint);
+                }
+            }
+            case "white_tiger" -> {
+                // 백호 냥이: 강렬한 청백 번개 오라 + 찌릿찌릿 전기 스파크!
+                float pulse = 0.85f + 0.15f * (float) Math.sin(timeSec * 8.5f);
+                fillPaint.setColor(0x285cd6ff);
+                canvas.drawCircle(cx, cy, rx * 1.05f * pulse, fillPaint);
+                for (int i = 0; i < 5; i++) {
+                    float phase = timeSec * 6.5f + i * 1.35f;
+                    if (((int) phase) % 2 == 0) {
+                        float ang = i * 1.25f + (float) Math.sin(timeSec * 4f) * 0.3f;
+                        float bx = cx + (float) Math.cos(ang) * rx * 0.92f;
+                        float by = cy + (float) Math.sin(ang) * rx * 0.65f;
+                        fillPaint.setColor(i % 2 == 0 ? 0xff70e4ff : 0xffffffff);
+                        canvas.drawRect(bx, by, bx + px * 1.6f, by + px * 1.6f, fillPaint);
+                        canvas.drawRect(bx + px, by - px * 1.4f, bx + px * 2.4f, by, fillPaint);
+                    }
+                }
+            }
+            case "russian_blue" -> {
+                // 달빛 러시안블루: 은은한 달빛 시안 광륜 + 공전하는 별빛 달입자!
+                float pulse = 0.90f + 0.10f * (float) Math.sin(timeSec * 3.4f);
+                fillPaint.setColor(0x268cd8ff);
+                canvas.drawCircle(cx, cy, rx * 1.08f * pulse, fillPaint);
+                for (int i = 0; i < 5; i++) {
+                    float ang = timeSec * 1.5f + i * 1.26f;
+                    float mx = cx + (float) Math.cos(ang) * rx * 1.0f;
+                    float my = cy + (float) Math.sin(ang) * rx * 0.62f;
+                    fillPaint.setColor(i % 2 == 0 ? 0xffd6f4ff : 0xff8ce0ff);
+                    canvas.drawRect(mx, my, mx + px * 1.5f, my + px * 1.5f, fillPaint);
+                }
+            }
+            case "calico" -> {
+                // 삼색 복냥이: 살랑이는 벚꽃 꽃잎 & 복 금빛 반짝이!
+                for (int i = 0; i < 5; i++) {
+                    float t = (timeSec * 0.7f + i * 0.21f) % 1f;
+                    float pxX = cx + (float) Math.sin(t * Math.PI * 2 + i) * rx * 0.95f;
+                    float pxY = cy + rx * 0.45f - t * rx * 1.35f;
+                    fillPaint.setColor(i % 2 == 0 ? 0xffffb6cc : 0xfff8d55c);
+                    canvas.drawRect(pxX, pxY, pxX + px * 1.8f, pxY + px * 1.2f, fillPaint);
+                }
+            }
+            case "tuxedo" -> {
+                // 턱시도 신사냥: 세련된 은빛 다이아 반짝임!
+                fillPaint.setColor(0x1c2b3348);
+                canvas.drawCircle(cx, cy, rx * 0.95f, fillPaint);
+                for (int i = 0; i < 4; i++) {
+                    float ang = timeSec * 1.8f + i * 1.57f;
+                    float sx = cx + (float) Math.cos(ang) * rx * 0.96f;
+                    float sy = cy + (float) Math.sin(ang) * rx * 0.58f;
+                    if (((int) (timeSec * 4f + i)) % 2 == 0) {
+                        fillPaint.setColor(i == 0 ? 0xffffd86b : 0xffeef4ff);
+                        canvas.drawRect(sx, sy, sx + px * 1.4f, sy + px * 1.4f, fillPaint);
+                    }
+                }
+            }
+            default -> {
+                // 기본 치즈냥이: 은은한 꿀빛 스파클 2점
+                for (int i = 0; i < 2; i++) {
+                    float t = (timeSec * 0.55f + i * 0.5f) % 1f;
+                    float sx = cx + (i == 0 ? -rx * 0.72f : rx * 0.72f);
+                    float sy = cy + rx * 0.2f - t * rx * 0.9f;
+                    fillPaint.setColor(0x88ffe082);
+                    canvas.drawRect(sx, sy, sx + px * 1.2f, sy + px * 1.2f, fillPaint);
+                }
+            }
+        }
     }
 
     /** ⑧ 6종 전설 털색·진화 스킨 팔레트 매핑 (모든 포즈 자동 적용). */
@@ -576,8 +787,35 @@ final class PixelCatSprites {
                 case 'L' -> 0xfffffae0;
                 default -> colorFor(ch);
             };
+            case "cosmic_emperor" -> switch (ch) {
+                case 'O' -> 0xff46337a; // 깊은 은하 보라 털
+                case 'S' -> 0xff7a5ce8; // 빛나는 성운 줄무늬
+                case 'D' -> 0xff291c52;
+                case 'L' -> 0xff9ef0ff; // 별빛 시안 가슴털
+                default -> colorFor(ch);
+            };
             default -> colorFor(ch);
         };
+    }
+
+    /** 포켓몬식 비밀 진화 선택용 실루엣 (내부 짙은 남색 + 테두리 발광 오라). */
+    static Bitmap catSilhouette(Pose pose, int rimColor) {
+        String key = "cat_sil_" + pose.name() + "_" + rimColor;
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        Bitmap bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        String[] grid = CAT_GRIDS.get(pose);
+        if (grid == null) grid = CAT_GRIDS.get(Pose.IDLE_0);
+        for (int y = 0; y < HEIGHT; y++) {
+            String row = grid[y];
+            for (int x = 0; x < WIDTH; x++) {
+                char ch = row.charAt(x);
+                if (ch == '.') continue;
+                bmp.setPixel(x, y, ch == 'K' ? rimColor : 0xff161224);
+            }
+        }
+        CACHE.put(key, bmp);
+        return bmp;
     }
 
     /** 4 adorable 8-bit animal friends encountered during the side-scrolling adventure. */
@@ -909,12 +1147,24 @@ final class PixelCatSprites {
                 "............KKKKKK............"
         };
         int light = M, mid = G, dark = T;
-        if ("sakura_hill".equals(worldId)) {
-            light = 0xfffcd6e2; mid = 0xffe89ab3; dark = 0xffbd6b87;
+        if ("green_forest".equals(worldId)) {
+            light = 0xff62b56c; mid = 0xff2d7348; dark = 0xff19472e;
+        } else if ("sakura_hill".equals(worldId)) {
+            light = 0xffffdce8; mid = 0xfff094b4; dark = 0xffbd5e80;
+        } else if ("mushroom_valley".equals(worldId)) {
+            light = 0xff7bd6a8; mid = 0xff3b8768; dark = 0xff215242;
+        } else if ("blue_ridge".equals(worldId)) {
+            light = 0xff8ec4c9; mid = 0xff468091; dark = 0xff264e61;
         } else if ("autumn_mountain".equals(worldId)) {
-            light = 0xfff5b95b; mid = 0xffd9703c; dark = 0xff9e4425;
-        } else if ("snow_peak".equals(worldId) || "aurora_range".equals(worldId)) {
-            light = 0xfff5fbff; mid = 0xffbfd6e4; dark = 0xff5a7a8c;
+            light = 0xfff7bc52; mid = 0xffe06534; dark = 0xff99361f;
+        } else if ("moonlight_lake".equals(worldId)) {
+            light = 0xff7db4c7; mid = 0xff366078; dark = 0xff1b3347;
+        } else if ("snow_peak".equals(worldId)) {
+            light = 0xffffffff; mid = 0xffd2e6f5; dark = 0xff5e849e;
+        } else if ("cloud_summit".equals(worldId)) {
+            light = 0xfffff2b8; mid = 0xff85cca0; dark = 0xff498c72;
+        } else if ("aurora_range".equals(worldId)) {
+            light = 0xffd9fff5; mid = 0xff7ad4c8; dark = 0xff2a5d69;
         }
         Bitmap bmp = renderTintedTree(grid, light, mid, dark);
         CACHE.put(key, bmp);
@@ -967,12 +1217,24 @@ final class PixelCatSprites {
                 "............KKKKKKKKKK............"
         };
         int light = 0xff8bbd73, mid = 0xff548559, dark = 0xff2f573d;
-        if ("sakura_hill".equals(worldId)) {
-            light = 0xffffe0ea; mid = 0xfff2a2bd; dark = 0xffc76d8d;
+        if ("green_forest".equals(worldId)) {
+            light = 0xff6ec26b; mid = 0xff357d47; dark = 0xff1d4a2d;
+        } else if ("sakura_hill".equals(worldId)) {
+            light = 0xffffe3ed; mid = 0xfff598b9; dark = 0xffc76386;
+        } else if ("mushroom_valley".equals(worldId)) {
+            light = 0xff87d9a6; mid = 0xff458a66; dark = 0xff265441;
+        } else if ("blue_ridge".equals(worldId)) {
+            light = 0xff93c9cc; mid = 0xff4d8594; dark = 0xff2b5363;
         } else if ("autumn_mountain".equals(worldId)) {
-            light = 0xfff7c55c; mid = 0xffe07b39; dark = 0xffa64724;
-        } else if ("snow_peak".equals(worldId) || "aurora_range".equals(worldId)) {
-            light = 0xfff7fcff; mid = 0xffc9dfec; dark = 0xff6e8fa3;
+            light = 0xffffcf54; mid = 0xffe87431; dark = 0xffa63f1e;
+        } else if ("moonlight_lake".equals(worldId)) {
+            light = 0xff8bc4d9; mid = 0xff3f6b85; dark = 0xff1e3a52;
+        } else if ("snow_peak".equals(worldId)) {
+            light = 0xffffffff; mid = 0xffd6e9f7; dark = 0xff6b8fa6;
+        } else if ("cloud_summit".equals(worldId)) {
+            light = 0xfffff4c2; mid = 0xff95d6a8; dark = 0xff54947a;
+        } else if ("aurora_range".equals(worldId)) {
+            light = 0xffe0fff7; mid = 0xff82dfd4; dark = 0xff306370;
         }
         Bitmap bmp = renderTintedTree(grid, light, mid, dark);
         CACHE.put(key, bmp);
@@ -1001,7 +1263,15 @@ final class PixelCatSprites {
 
     /** Fluffy pixel meadow bush (12x7) with optional berry blossoms. */
     static Bitmap bush(boolean berries) {
-        return berries ? cachedGrid("prop_bush_berry", new String[]{
+        return bushForWorld("cheese_village", berries);
+    }
+
+    /** 스테이지 테마별 색감의 덤불/눈더미/구름덤불 (12x7). */
+    static Bitmap bushForWorld(String worldId, boolean berries) {
+        String key = "prop_bush_" + safe(worldId) + (berries ? "_b" : "_p");
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        String[] grid = berries ? new String[]{
                 "...KKKKKK...",
                 ".KKMMGRMMKK.",
                 "KMMMGGGGGGGK",
@@ -1009,7 +1279,7 @@ final class PixelCatSprites {
                 "KGGGGGGGRTTK",
                 ".KGGTTTTTTK.",
                 "..KKKKKKKK.."
-        }) : cachedGrid("prop_bush_plain", new String[]{
+        } : new String[]{
                 "...KKKKKK...",
                 ".KKMMMMMMKK.",
                 "KMMMGGGGGGGK",
@@ -1017,7 +1287,220 @@ final class PixelCatSprites {
                 "KGGGGGGGGTTK",
                 ".KGGTTTTTTK.",
                 "..KKKKKKKK.."
+        };
+        int light = M, mid = G, dark = T, berry = R;
+        if ("sakura_hill".equals(worldId)) {
+            light = 0xffffd9e6; mid = 0xfff09ab8; dark = 0xffbf6787; berry = 0xffffffff;
+        } else if ("mushroom_valley".equals(worldId)) {
+            light = 0xff7bd6a8; mid = 0xff3b8768; dark = 0xff204f3e; berry = 0xff8ef7ff;
+        } else if ("blue_ridge".equals(worldId)) {
+            light = 0xff8ec4c9; mid = 0xff468091; dark = 0xff274e61; berry = 0xffffe680;
+        } else if ("autumn_mountain".equals(worldId)) {
+            light = 0xfff7bc52; mid = 0xffd96932; dark = 0xff94381c; berry = 0xfffff0a6;
+        } else if ("moonlight_lake".equals(worldId)) {
+            light = 0xff73adc4; mid = 0xff335e78; dark = 0xff193247; berry = 0xffffeb75;
+        } else if ("snow_peak".equals(worldId)) {
+            light = 0xffffffff; mid = 0xffdcecf7; dark = 0xff8fb0c7; berry = 0xff7ad4f7;
+        } else if ("cloud_summit".equals(worldId)) {
+            light = 0xffffffff; mid = 0xfffff5d6; dark = 0xffc8dfee; berry = 0xfff8d55c;
+        } else if ("aurora_range".equals(worldId)) {
+            light = 0xffe0fff8; mid = 0xff9de8de; dark = 0xff407a85; berry = 0xffc99eff;
+        }
+        int h = grid.length;
+        int w = grid[0].length();
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y++) {
+            String row = grid[y];
+            for (int x = 0; x < w; x++) {
+                int c = switch (row.charAt(x)) {
+                    case 'M' -> light;
+                    case 'G' -> mid;
+                    case 'T' -> dark;
+                    case 'R' -> berry;
+                    default -> colorFor(row.charAt(x));
+                };
+                if (c != 0) bmp.setPixel(x, y, c);
+            }
+        }
+        CACHE.put(key, bmp);
+        return bmp;
+    }
+
+    /** W4 버섯 계곡 전용 거대 환상 버섯 나무 (20x26, 0: 붉은 점박이 / 1: 형광 민트·보라). */
+    static Bitmap giantMushroom(int variant) {
+        int v = Math.abs(variant) % 2;
+        String key = "prop_giant_mush_" + v;
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        String[] grid = new String[]{
+                "......KKKKKKKK......",
+                "....KKRRRRRRRRKK....",
+                "...KRRWWWRRRRRRRK...",
+                "..KRRRWWWRRRWWWRRK..",
+                ".KRRRRRRRRRRWWWRRRK.",
+                ".KRRWWRRRRRRRRRRRRK.",
+                "KRRRWWWRRRRRRRWWWRRK",
+                "KRRRRRRRRWWWRRWWWRRK",
+                "KRRDDDRRRWWWRRRDDDRK",
+                ".KDDDDDRRRRRRRDDDDK.",
+                "..KKKKKKKKKKKKKKKK..",
+                "....KCCCCCCCCCCK....",
+                "......KWWCCCCK......",
+                "......KWWWCCCK......",
+                "......KWWWCCCK......",
+                "......KWWWCCCK......",
+                "......KWWCCCCK......",
+                ".....KWWWCCCCCK.....",
+                ".....KWWWCCCCCK.....",
+                ".....KWWCCCCCCK.....",
+                ".....KWWCCCCCCK.....",
+                "....KWWWCCCCCCCK....",
+                "....KWWCCCCCCCCK....",
+                "....KCCCCCCCCCCK....",
+                "...KKGGGGGGGGGGKK...",
+                "....KKKKKKKKKKKK...."
+        };
+        int cap = v == 0 ? 0xffe84f5c : 0xff7b66e8;
+        int capDark = v == 0 ? 0xffa82a38 : 0xff4e3ca8;
+        int spot = v == 0 ? 0xfffff8eb : 0xff8ef7e8;
+        int stem = v == 0 ? 0xfffff7e6 : 0xffeef7fa;
+        int stemSh = v == 0 ? 0xffdecab0 : 0xffbed5e0;
+        int h = grid.length;
+        int w = grid[0].length();
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y++) {
+            String row = grid[y];
+            for (int x = 0; x < w; x++) {
+                int c = switch (row.charAt(x)) {
+                    case 'K' -> K;
+                    case 'R' -> cap;
+                    case 'D' -> capDark;
+                    case 'W' -> y < 11 ? spot : stem;
+                    case 'C' -> stemSh;
+                    case 'G' -> 0xff468a63;
+                    default -> 0;
+                };
+                if (c != 0) bmp.setPixel(x, y, c);
+            }
+        }
+        CACHE.put(key, bmp);
+        return bmp;
+    }
+
+    /** W8 눈꽃 설산 & W10 오로라 산맥 전용 귀여운 눈사람 (14x18). */
+    static Bitmap snowman() {
+        return cachedGrid("prop_snowman", new String[]{
+                "....KKKKKK....",
+                "....KRRRRK....",
+                "...KKKKKKKK...",
+                "....KWWWWK....",
+                "...KWEWWWEK...",
+                "...KWWOOOWK...",
+                "...KWWWWCCK...",
+                "...KRRRRRRK...",
+                "..KWWWWWRWWK..",
+                ".KWWWWWWRWWCK.",
+                ".KWWWKWWWWWCK.",
+                ".KWWWWWWWWCCK.",
+                ".KWWWKWWWWCCK.",
+                ".KWWWWWWWCCCK.",
+                "..KWWWWWCCCK..",
+                "..KCCCCCCCCK..",
+                "...KKKKKKKK...",
+                ".............."
         });
+    }
+
+    /** W8 눈꽃 설산 & W10 오로라 산맥 전용 빛나는 수정 얼음 기둥 (12x18). */
+    static Bitmap iceCrystal(boolean aurora) {
+        String key = aurora ? "prop_crystal_aurora" : "prop_crystal_ice";
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        String[] grid = new String[]{
+                ".....KK.....",
+                "....KWWK....",
+                "....KWAK....",
+                "...KWWAAK...",
+                "...KWAABK...",
+                "..KWWAAABK..",
+                ".KKWAAAABKK.",
+                "KWWKAAAABKAK",
+                "KWAKAAAABKBK",
+                "KWAKAAAABKBK",
+                "KAABAAAABKBK",
+                "KAABAAAABBBK",
+                "KBBBAAABBBBK",
+                ".KBBBBBBBBK.",
+                ".KBBBBBBBBK.",
+                "..KKKKKKKK..",
+                "............",
+                "............"
+        };
+        int hi = aurora ? 0xffe8fffb : 0xffffffff;
+        int mid = aurora ? 0xff6df2dc : 0xff94e0ff;
+        int deep = aurora ? 0xff8b6ef2 : 0xff4fa6d9;
+        int h = grid.length;
+        int w = grid[0].length();
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y++) {
+            String row = grid[y];
+            for (int x = 0; x < w; x++) {
+                int c = switch (row.charAt(x)) {
+                    case 'K' -> K;
+                    case 'W' -> hi;
+                    case 'A' -> mid;
+                    case 'B' -> deep;
+                    default -> 0;
+                };
+                if (c != 0) bmp.setPixel(x, y, c);
+            }
+        }
+        CACHE.put(key, bmp);
+        return bmp;
+    }
+
+    /** W8 눈꽃 설산 & W10 오로라 산맥 전용 따뜻한 이글루 (22x15). */
+    static Bitmap igloo(boolean nightLit) {
+        String key = "prop_igloo_" + (nightLit ? "n" : "d");
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        String[] grid = new String[]{
+                "......KKKKKKKKKK......",
+                "....KKWWWWWWWWWWKK....",
+                "...KWWWWWCCCCWWWWWK...",
+                "..KWWWWWWCCCCWWWWWWK..",
+                ".KWWCCCCCCCCCCCCCCWWK.",
+                ".KWWWCWWWCWWWCWWWCWWK.",
+                "KWWWWCWWWCWWWCWWWCWWWK",
+                "KCCCCCCCCCCCCCCCCCCCCK",
+                "KWWCWWKKKKKKKWWCWWCWWK",
+                "KWWCWWKYYYYYKWWCWWCWWK",
+                "KCCCCCKYWWWYKCCCCCCCCK",
+                "KWWCWWKYWWWYKWWCWWCWWK",
+                "KWWCWWKYYYYYKWWCWWCWWK",
+                "KCCCCCCCCCCCCCCCCCCCCK",
+                "KKKKKKKKKKKKKKKKKKKKKK"
+        };
+        int door = nightLit ? 0xffffdc6e : 0xff5a7f9c;
+        int doorCore = nightLit ? 0xfffff6c4 : 0xff3b5870;
+        int h = grid.length;
+        int w = grid[0].length();
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y++) {
+            String row = grid[y];
+            for (int x = 0; x < w; x++) {
+                int c = switch (row.charAt(x)) {
+                    case 'K' -> K;
+                    case 'W' -> y >= 9 && x >= 7 && x <= 11 ? doorCore : 0xfff5fbff;
+                    case 'C' -> 0xffc6dfee;
+                    case 'Y' -> door;
+                    default -> 0;
+                };
+                if (c != 0) bmp.setPixel(x, y, c);
+            }
+        }
+        CACHE.put(key, bmp);
+        return bmp;
     }
 
     /** Cute red-spotted pixel mushroom (9x9). */
@@ -1056,21 +1539,68 @@ final class PixelCatSprites {
 
     /** Tiny pixel wildflower cluster (8x6). */
     static Bitmap wildflower(int variant) {
-        return variant % 2 == 0 ? cachedGrid("prop_flower_y", new String[]{
+        return wildflowerForWorld("cheese_village", variant);
+    }
+
+    /** 스테이지 테마별 들꽃/벚꽃/얼음결정/별꽃/단풍 (8x6). */
+    static Bitmap wildflowerForWorld(String worldId, int variant) {
+        int v = Math.abs(variant) % 2;
+        String key = "prop_flw_" + safe(worldId) + "_" + v;
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        String[] grid = v == 0 ? new String[]{
                 ".Y....W.",
                 "YLY..WYW",
                 ".Y....W.",
                 ".G....G.",
                 "MG....GM",
                 ".G....G."
-        }) : cachedGrid("prop_flower_p", new String[]{
+        } : new String[]{
                 "..P..Y..",
                 ".PWP.YL.",
                 "..P..Y..",
                 "..G..G..",
                 ".MG..GM.",
                 "..G..G.."
-        });
+        };
+        int cY = Y, cL = L, cW = W, cP = P, cG = G, cM = M;
+        if ("sakura_hill".equals(worldId)) {
+            cY = 0xffffb5ce; cL = 0xffffffff; cW = 0xffffdce8; cP = 0xfff584ad;
+        } else if ("mushroom_valley".equals(worldId)) {
+            cY = 0xff7ef7e6; cL = 0xffffffff; cW = 0xffc79eff; cP = 0xffff7a88; cG = 0xff3b8768; cM = 0xff7bd6a8;
+        } else if ("blue_ridge".equals(worldId)) {
+            cY = 0xff62c4ff; cL = 0xffffffff; cW = 0xffb8e6ff; cP = 0xff8ca8ff; cG = 0xff3c7d78; cM = 0xff7bc4ba;
+        } else if ("autumn_mountain".equals(worldId)) {
+            cY = 0xffe85a35; cL = 0xffffcf54; cW = 0xfff79838; cP = 0xffd9442e; cG = 0xffa6652c; cM = 0xffe09c46;
+        } else if ("moonlight_lake".equals(worldId)) {
+            cY = 0xffffeb75; cL = 0xffffffff; cW = 0xff9ee8ff; cP = 0xffc9b8ff; cG = 0xff2d596b; cM = 0xff6da8bd;
+        } else if ("snow_peak".equals(worldId)) {
+            cY = 0xffffffff; cL = 0xff9be2ff; cW = 0xffe8f6ff; cP = 0xffbfe8ff; cG = 0xff7aa0b8; cM = 0xffd6ecf7;
+        } else if ("cloud_summit".equals(worldId)) {
+            cY = 0xffffe26b; cL = 0xffffffff; cW = 0xfffff4c2; cP = 0xffa6e8ff; cG = 0xff66b38d; cM = 0xffb8ebd0;
+        } else if ("aurora_range".equals(worldId)) {
+            cY = 0xff7dfae6; cL = 0xffffffff; cW = 0xffc49eff; cP = 0xff9ee8ff; cG = 0xff356b75; cM = 0xff94e6db;
+        }
+        int h = grid.length;
+        int w = grid[0].length();
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y++) {
+            String row = grid[y];
+            for (int x = 0; x < w; x++) {
+                int c = switch (row.charAt(x)) {
+                    case 'Y' -> cY;
+                    case 'L' -> cL;
+                    case 'W' -> cW;
+                    case 'P' -> cP;
+                    case 'G' -> cG;
+                    case 'M' -> cM;
+                    default -> 0;
+                };
+                if (c != 0) bmp.setPixel(x, y, c);
+            }
+        }
+        CACHE.put(key, bmp);
+        return bmp;
     }
 
     /** Multi-tone puffy 8-bit pixel cloud (22x9) tinted dynamically for Dawn/Morning/Day/Evening/Night! */
@@ -1474,7 +2004,12 @@ final class PixelCatSprites {
 
     /** 아늑한 시골 오두막 (20x16) - 밤에는 창문에 따뜻한 불빛 점등. */
     static Bitmap cottage(boolean nightLit) {
-        String key = "prop_cottage_" + (nightLit ? "night" : "day");
+        return cottageForWorld("cheese_village", nightLit);
+    }
+
+    /** 스테이지 테마별 지붕/벽 색상의 오두막 (눈 덮인 산장·벚꽃 집·단풍 산장·달빛 오두막 등, 20x16). */
+    static Bitmap cottageForWorld(String worldId, boolean nightLit) {
+        String key = "prop_cottage_" + safe(worldId) + "_" + (nightLit ? "n" : "d");
         Bitmap cached = CACHE.get(key);
         if (cached != null) return cached;
         String[] grid = new String[]{
@@ -1495,6 +2030,22 @@ final class PixelCatSprites {
                 "..KCCCCCCCKNNKCCCK..",
                 "..KKKKKKKKKKKKKKKK.."
         };
+        int roof = R;
+        int wall = W;
+        int base = C;
+        if ("snow_peak".equals(worldId) || "aurora_range".equals(worldId)) {
+            roof = 0xfff5fbff; wall = 0xffc79e75; base = 0xff8c6647;
+        } else if ("sakura_hill".equals(worldId)) {
+            roof = 0xffe87ea4; wall = 0xfffff7f9; base = 0xffebd3dc;
+        } else if ("autumn_mountain".equals(worldId)) {
+            roof = 0xffbf4826; wall = 0xfff7e6cf; base = 0xffd1b38f;
+        } else if ("moonlight_lake".equals(worldId)) {
+            roof = 0xff3b5c82; wall = 0xffd5e1ed; base = 0xff8ea5ba;
+        } else if ("mushroom_valley".equals(worldId)) {
+            roof = 0xffd94854; wall = 0xfff5ecd8; base = 0xffb8a78c;
+        } else if ("cloud_summit".equals(worldId)) {
+            roof = 0xff5fa8db; wall = 0xfffffdf5; base = 0xffdce8f2;
+        }
         int win = nightLit ? 0xffffe27a : 0xff7fb6d9;
         int h = grid.length;
         int w = grid[0].length();
@@ -1503,7 +2054,13 @@ final class PixelCatSprites {
             String row = grid[y];
             for (int x = 0; x < w; x++) {
                 char ch = row.charAt(x);
-                int c = (ch == 'Y') ? win : colorFor(ch);
+                int c = switch (ch) {
+                    case 'Y' -> win;
+                    case 'R' -> roof;
+                    case 'W' -> wall;
+                    case 'C' -> base;
+                    default -> colorFor(ch);
+                };
                 if (c != 0) bmp.setPixel(x, y, c);
             }
         }
@@ -1855,12 +2412,24 @@ final class PixelCatSprites {
             };
         };
         int light = M, mid = G, dark = T, flower = Y;
-        if ("sakura_hill".equals(worldId)) {
-            flower = P;
+        if ("green_forest".equals(worldId)) {
+            light = 0xff62b56c; mid = 0xff2d7348; dark = 0xff19472e; flower = 0xfffff2a6;
+        } else if ("sakura_hill".equals(worldId)) {
+            light = 0xff9ec989; mid = 0xff6b9e62; dark = 0xff447047; flower = 0xffffa8c6;
+        } else if ("mushroom_valley".equals(worldId)) {
+            light = 0xff72cc9c; mid = 0xff3b8060; dark = 0xff1f4d3b; flower = 0xff8ef7ff;
+        } else if ("blue_ridge".equals(worldId)) {
+            light = 0xff82bfb8; mid = 0xff468085; dark = 0xff27525c; flower = 0xff8cc8ff;
         } else if ("autumn_mountain".equals(worldId)) {
-            light = 0xffe0a14b; mid = 0xffbd6b33; dark = 0xff7a4224; flower = 0xfff5d469;
-        } else if ("snow_peak".equals(worldId) || "aurora_range".equals(worldId)) {
-            light = 0xffeef7fc; mid = 0xffa6c4d4; dark = 0xff5a7a8c; flower = W;
+            light = 0xfff0ad4e; mid = 0xffc96b30; dark = 0xff823e1f; flower = 0xffffdc6e;
+        } else if ("moonlight_lake".equals(worldId)) {
+            light = 0xff6da8bd; mid = 0xff336073; dark = 0xff1a3647; flower = 0xffffeb75;
+        } else if ("snow_peak".equals(worldId)) {
+            light = 0xffffffff; mid = 0xffcde3f2; dark = 0xff7094ad; flower = 0xff9be2ff;
+        } else if ("cloud_summit".equals(worldId)) {
+            light = 0xfffff5cc; mid = 0xff8cd1a8; dark = 0xff4d8f75; flower = 0xffffd859;
+        } else if ("aurora_range".equals(worldId)) {
+            light = 0xffe0fff8; mid = 0xff7ad4c8; dark = 0xff2f6670; flower = 0xffc49eff;
         }
         int h = grid.length;
         int w = grid[0].length();
@@ -2795,100 +3364,203 @@ final class PixelCatSprites {
         return bmp;
     }
 
-    private static void applyHat(Bitmap bmp, String hatId, int topY) {
+    /** 고양이 귀·이마·눈 위치에 자연스럽게 밀착되도록 정밀 조형된 모자·머리 장식 9종. */
+    private static void applyHat(Bitmap bmp, String hatId, int hx, int crownY, int eyeY) {
         switch (hatId) {
             case "hat_leaf" -> {
-                px(bmp, 7, topY - 1, G); px(bmp, 8, topY - 1, M); px(bmp, 9, topY - 2, M);
-                px(bmp, 7, topY, T);
+                // 초록 새싹: 양쪽 귀 사이 정수리(hx+7)에서 자연스럽게 돋아난 쌍잎 새싹
+                int leafBright = 0xff8ce673;
+                int leafMid = 0xff4ea358;
+                int stem = 0xff2f6b3e;
+                px(bmp, hx + 7, crownY, stem);
+                px(bmp, hx + 7, crownY - 1, stem);
+                // 왼쪽 작은 잎
+                px(bmp, hx + 5, crownY - 2, leafBright); px(bmp, hx + 6, crownY - 2, leafMid);
+                px(bmp, hx + 6, crownY - 1, leafMid);
+                // 오른쪽 큰 잎
+                px(bmp, hx + 8, crownY - 2, leafBright); px(bmp, hx + 9, crownY - 2, leafBright);
+                px(bmp, hx + 8, crownY - 1, leafMid); px(bmp, hx + 9, crownY - 1, stem);
+                px(bmp, hx + 10, crownY - 2, stem);
             }
             case "hat_ribbon" -> {
-                // Cute rosy pink bow resting on left ear
-                px(bmp, 3, topY - 1, P); px(bmp, 4, topY, R); px(bmp, 5, topY - 1, P);
-                px(bmp, 3, topY + 1, P); px(bmp, 5, topY + 1, P);
+                // 핑크 리본: 왼쪽 귀 아래쪽(hx+2..6)에 귀 끝을 가리지 않고 살포시 얹은 나비 리본
+                int pinkDeep = 0xffd94e7a;
+                int pinkHi = 0xffffcfe0;
+                px(bmp, hx + 2, crownY, P); px(bmp, hx + 2, crownY + 1, pinkDeep);
+                px(bmp, hx + 3, crownY, pinkHi); px(bmp, hx + 3, crownY + 1, P);
+                px(bmp, hx + 4, crownY + 1, R); // 리본 중앙 매듭
+                px(bmp, hx + 5, crownY, pinkHi); px(bmp, hx + 5, crownY + 1, P);
+                px(bmp, hx + 6, crownY, P); px(bmp, hx + 6, crownY + 1, pinkDeep);
+                px(bmp, hx + 4, crownY + 2, pinkDeep);
             }
             case "hat_beret" -> {
-                fillRect(bmp, 5, topY - 1, 10, topY, N);
-                fillRect(bmp, 4, topY, 11, topY, S);
-                px(bmp, 7, topY - 2, K);
+                // 화가 베레모: 귀 사이 정수리 위에 비스듬히 얹은 둥근 베레모 (양쪽 귀 유지!)
+                int beretMain = 0xff994252;
+                int beretHi = 0xffcc6b7d;
+                int beretDark = 0xff5e2230;
+                px(bmp, hx + 8, crownY - 3, beretDark); // 꼭지
+                fillRect(bmp, hx + 6, crownY - 2, hx + 10, crownY - 2, beretHi);
+                fillRect(bmp, hx + 5, crownY - 1, hx + 11, crownY - 1, beretMain);
+                px(bmp, hx + 5, crownY - 1, beretHi);
+                fillRect(bmp, hx + 6, crownY, hx + 10, crownY, beretDark);
             }
             case "hat_beanie" -> {
-                fillRect(bmp, 5, topY - 1, 10, topY, R);
-                fillRect(bmp, 4, topY + 1, 11, topY + 1, K);
-                px(bmp, 7, topY - 2, Y); px(bmp, 8, topY - 2, Y);
+                // 빨간 비니: 양쪽 삼각 귀가 양옆으로 쏙 빠져나오도록 정수리(hx+5..10)에 포근하게 밀착!
+                int redHi = 0xffff8278;
+                int redDark = 0xff9e2a28;
+                px(bmp, hx + 7, crownY - 3, W); px(bmp, hx + 8, crownY - 3, W); // 하얀 방울
+                fillRect(bmp, hx + 6, crownY - 2, hx + 9, crownY - 2, redHi);
+                fillRect(bmp, hx + 5, crownY - 1, hx + 10, crownY - 1, R);
+                // 골지 접힘단 (이마 곡선에 맞춰 자연스럽게!)
+                fillRect(bmp, hx + 5, crownY, hx + 10, crownY, redDark);
+                px(bmp, hx + 6, crownY, R); px(bmp, hx + 8, crownY, R); px(bmp, hx + 10, crownY, R);
+                fillRect(bmp, hx + 5, crownY + 1, hx + 10, crownY + 1, K);
             }
             case "hat_explorer" -> {
-                fillRect(bmp, 5, topY - 1, 10, topY, G);
-                fillRect(bmp, 3, topY + 1, 12, topY + 1, T);
-                fillRect(bmp, 5, topY, 10, topY, Y);
+                // 숲속 등산모: 정수리에 얹힌 둥근 크라운 + 이마 위 곡선 챙 + 황금 띠 (얼굴 가림 0!)
+                int hatHi = 0xff70b872;
+                int hatDark = 0xff2b593c;
+                fillRect(bmp, hx + 6, crownY - 2, hx + 9, crownY - 2, hatHi);
+                fillRect(bmp, hx + 5, crownY - 1, hx + 10, crownY - 1, G);
+                fillRect(bmp, hx + 5, crownY, hx + 10, crownY, Y); // 황금 띠
+                px(bmp, hx + 7, crownY, R); // 붉은 탐험 배지
+                fillRect(bmp, hx + 3, crownY + 1, hx + 12, crownY + 1, hatDark); // 자연스러운 곡선 챙
+                fillRect(bmp, hx + 4, crownY + 1, hx + 11, crownY + 1, G);
             }
             case "hat_straw" -> {
-                fillRect(bmp, 5, topY - 1, 10, topY - 1, Y);
-                fillRect(bmp, 3, topY, 12, topY, Y);
-                fillRect(bmp, 5, topY, 10, topY, R);
+                // 밀짚모자: 둥근 밀짚 돔 + 빨간 리본 띠 + 넓은 챙 (귀와 눈을 가리지 않게 균형 배치!)
+                int strawHi = 0xfffff2ba;
+                int strawDark = 0xffc79534;
+                fillRect(bmp, hx + 6, crownY - 2, hx + 9, crownY - 2, strawHi);
+                fillRect(bmp, hx + 5, crownY - 1, hx + 10, crownY - 1, Y);
+                fillRect(bmp, hx + 5, crownY, hx + 10, crownY, R); // 빨간 리본 띠
+                fillRect(bmp, hx + 2, crownY + 1, hx + 13, crownY + 1, strawDark);
+                fillRect(bmp, hx + 3, crownY + 1, hx + 12, crownY + 1, Y);
+                px(bmp, hx + 5, crownY + 1, strawDark); px(bmp, hx + 9, crownY + 1, strawDark);
             }
             case "hat_crown" -> {
-                px(bmp, 5, topY - 2, Y); px(bmp, 7, topY - 2, Y); px(bmp, 10, topY - 2, Y);
-                fillRect(bmp, 5, topY - 1, 10, topY, Y);
-                px(bmp, 7, topY - 1, R); px(bmp, 8, topY - 1, R);
+                // 정상의 황금 왕관: 양 귀 사이 정수리(hx+5..10)에 딱 맞게 올린 3봉 황금 왕관!
+                int goldDark = 0xffc78418;
+                px(bmp, hx + 5, crownY - 2, Y);
+                px(bmp, hx + 7, crownY - 2, W); px(bmp, hx + 8, crownY - 2, Y);
+                px(bmp, hx + 10, crownY - 2, Y);
+                fillRect(bmp, hx + 5, crownY - 1, hx + 10, crownY - 1, Y);
+                px(bmp, hx + 6, crownY - 1, G); px(bmp, hx + 7, crownY - 1, R);
+                px(bmp, hx + 8, crownY - 1, R); px(bmp, hx + 9, crownY - 1, B);
+                fillRect(bmp, hx + 5, crownY, hx + 10, crownY, goldDark);
             }
             case "hat_astro" -> {
-                // 전설 우주 헬멧 (둥근 하늘빛 바이저 테두리 + 반짝 하이라이트)
-                fillRect(bmp, 3, topY - 2, 12, topY - 2, B);
-                fillRect(bmp, 2, topY - 1, 2, topY + 5, B);
-                fillRect(bmp, 13, topY - 1, 13, topY + 5, B);
-                px(bmp, 4, topY - 1, W); px(bmp, 5, topY - 1, W);
-                fillRect(bmp, 3, topY + 6, 12, topY + 6, W);
+                // 전설 우주 헬멧: 얼굴과 양 귀가 투명하게 다 보이는 둥근 유리 돔 + 은빛 목 링!
+                int rim = 0xbb7fd4ff;
+                int rimSoft = 0x77b8ecff;
+                int metal = 0xffd0dce6;
+                fillRect(bmp, hx + 4, crownY - 3, hx + 11, crownY - 3, rim);
+                px(bmp, hx + 2, crownY - 2, rim); px(bmp, hx + 3, crownY - 2, rimSoft);
+                px(bmp, hx + 12, crownY - 2, rimSoft); px(bmp, hx + 13, crownY - 2, rim);
+                px(bmp, hx + 1, crownY - 1, rim); px(bmp, hx + 14, crownY - 1, rim);
+                fillRect(bmp, hx + 0, crownY, hx + 0, eyeY + 1, rim);
+                fillRect(bmp, hx + 15, crownY, hx + 15, eyeY + 1, rim);
+                // 둥근 유리 반짝 반사광
+                px(bmp, hx + 2, crownY, W); px(bmp, hx + 3, crownY - 1, 0xddffffff);
+                // 은빛 우주복 목 칼라
+                fillRect(bmp, hx + 2, eyeY + 2, hx + 13, eyeY + 2, K);
+                fillRect(bmp, hx + 3, eyeY + 2, hx + 12, eyeY + 2, metal);
+                px(bmp, hx + 7, eyeY + 2, R); px(bmp, hx + 8, eyeY + 2, Y);
             }
             case "hat_shades" -> {
-                // 전설 황금 선글라스
-                fillRect(bmp, 3, topY + 3, 12, topY + 3, Y);
-                fillRect(bmp, 4, topY + 3, 6, topY + 4, K);
-                fillRect(bmp, 9, topY + 3, 11, topY + 4, K);
-                px(bmp, 4, topY + 3, W); px(bmp, 9, topY + 3, W);
+                // 황금 선글라스: 두 눈(hx+4, hx+10, eyeY)에만 슬림하게 밀착해 볼터치·입을 살림!
+                int lens = 0xff1c222e;
+                int goldRim = 0xfff8cf4c;
+                fillRect(bmp, hx + 3, eyeY - 1, hx + 11, eyeY - 1, goldRim); // 슬림 상단 브릿지
+                fillRect(bmp, hx + 3, eyeY, hx + 5, eyeY + 1, lens);         // 왼쪽 렌즈 (3×2)
+                fillRect(bmp, hx + 9, eyeY, hx + 11, eyeY + 1, lens);        // 오른쪽 렌즈 (3×2)
+                px(bmp, hx + 3, eyeY, W);                                     // 왼쪽 광택
+                px(bmp, hx + 9, eyeY, W);                                     // 오른쪽 광택
+                px(bmp, hx + 6, eyeY, goldRim); px(bmp, hx + 8, eyeY, goldRim);
+                px(bmp, hx + 7, eyeY - 1, 0xfffff2a6);                        // 브릿지 광택
             }
             default -> { }
         }
     }
 
-    private static void applyScarf(Bitmap bmp, String scarfId, int y) {
+    /** 입·볼을 가리지 않고 고양이 목선에 2px 곡선으로 자연스럽게 감기는 목도리 · 꽃목걸이 · 마법사 망토. */
+    private static void applyScarf(Bitmap bmp, String scarfId, int hx, int eyeY) {
         if (scarfId.isEmpty()) return;
+        int neckY = eyeY + 2; // 턱 아래 목선 (볼터치 y=eyeY+1 아래!)
         if ("scarf_flower".equals(scarfId)) {
-            // Daisy flower lei across chest
-            fillRect(bmp, 3, y, 11, y, G);
-            px(bmp, 4, y, Y); px(bmp, 7, y + 1, W); px(bmp, 7, y, Y); px(bmp, 10, y, P);
+            // 노란 꽃목걸이: 목선을 따라 자연스럽게 곡선으로 걸친 데이지 화관
+            fillRect(bmp, hx + 3, neckY + 1, hx + 11, neckY + 1, G);
+            px(bmp, hx + 2, neckY, G); px(bmp, hx + 12, neckY, G);
+            // 3송이 작은 꽃 (볼/입을 침범하지 않는 깔끔한 크기)
+            px(bmp, hx + 4, neckY + 1, Y); px(bmp, hx + 3, neckY + 1, W); px(bmp, hx + 5, neckY + 1, W); px(bmp, hx + 4, neckY + 2, W);
+            px(bmp, hx + 7, neckY + 1, P); px(bmp, hx + 7, neckY + 2, Y); px(bmp, hx + 8, neckY + 2, W);
+            px(bmp, hx + 10, neckY + 1, Y); px(bmp, hx + 11, neckY + 1, W); px(bmp, hx + 10, neckY + 2, W);
             return;
         }
         if ("scarf_cape".equals(scarfId)) {
-            // 전설 마법사 보랏빛 망토 + 황금 별 브로치
-            int purple = 0xff7b4fd4;
-            int darkPurple = 0xff4b2b8c;
-            fillRect(bmp, 3, y, 14, y + 1, purple);
-            fillRect(bmp, 12, y + 1, 18, y + 4, purple);
-            fillRect(bmp, 13, y + 4, 19, y + 5, darkPurple);
-            px(bmp, 7, y, Y); px(bmp, 15, y + 2, Y);
+            // 전설 마법사 망토: 얇은 보랏빛 목깃 + 황금 브로치 + 고양이 등선을 따라 흐르는 유선형 망토!
+            int purple = 0xff7a4ed4;
+            int purpleHi = 0xffa880f7;
+            int darkPurple = 0xff49258a;
+            fillRect(bmp, hx + 3, neckY + 1, hx + 12, neckY + 1, purple);
+            fillRect(bmp, hx + 4, neckY + 2, hx + 11, neckY + 2, darkPurple);
+            px(bmp, hx + 7, neckY + 1, Y); // 황금 브로치
+            // 등 곡선을 따라 자연스럽게 흘러내리는 망토 자락 (각진 상자 X!)
+            fillRect(bmp, hx + 11, neckY + 1, hx + 16, neckY + 1, purpleHi);
+            fillRect(bmp, hx + 12, neckY + 2, hx + 18, neckY + 2, purple);
+            fillRect(bmp, hx + 13, neckY + 3, hx + 19, neckY + 3, purple);
+            fillRect(bmp, hx + 14, neckY + 4, hx + 19, neckY + 4, darkPurple);
+            px(bmp, hx + 15, neckY + 2, Y); // 금별 자수 1
+            px(bmp, hx + 17, neckY + 3, Y); // 금별 자수 2
             return;
         }
+        // 포근한 니트 스카프 (모스 그린 / 크림슨): 목선에 2px로 쏙 감기고 앞가슴에 살짝 늘어진 끝자락
         int c = "scarf_crimson".equals(scarfId) ? R : M;
-        fillRect(bmp, 3, y, 11, y + 1, c);
-        px(bmp, 10, y + 2, c);
-        px(bmp, 9, y + 2, Y);
+        int hi = "scarf_crimson".equals(scarfId) ? 0xffff968e : 0xffa8e096;
+        int dark = "scarf_crimson".equals(scarfId) ? 0xff9e2c2a : T;
+        fillRect(bmp, hx + 3, neckY + 1, hx + 12, neckY + 1, c);
+        fillRect(bmp, hx + 4, neckY + 2, hx + 11, neckY + 2, dark);
+        px(bmp, hx + 5, neckY + 1, hi); px(bmp, hx + 8, neckY + 1, hi); px(bmp, hx + 11, neckY + 1, hi);
+        // 가슴 옆으로 자연스럽게 내려온 스카프 끝단
+        px(bmp, hx + 10, neckY + 3, c); px(bmp, hx + 11, neckY + 3, dark);
+        px(bmp, hx + 10, neckY + 4, Y); px(bmp, hx + 11, neckY + 4, Y);
     }
 
-    /** Cute mini hiker satchel or legendary angel wings on the back ONLY when explicitly equipped. */
-    private static void applyPack(Bitmap bmp, String packId, int y) {
+    /** 고양이 등 곡선에 밀착되는 둥근 미니 등산 배낭(어깨끈 포함) 또는 유려한 순백 천사 날개. */
+    private static void applyPack(Bitmap bmp, String packId, int hx, int eyeY) {
         if (packId.isEmpty() || "pack_forest".equals(packId)) return;
+        int backY = eyeY + 1;
         if ("pack_wings".equals(packId)) {
-            // 전설 순백 천사 날개
-            fillRect(bmp, 13, y - 3, 18, y - 2, W);
-            fillRect(bmp, 14, y - 1, 19, y, W);
-            fillRect(bmp, 14, y + 1, 17, y + 1, B);
-            px(bmp, 13, y - 4, K); px(bmp, 18, y - 3, K); px(bmp, 19, y - 1, K);
+            // 전설 천사 날개: 어깨에서 위·뒤로 우아하게 뻗은 깃털 실루엣 (꼬리·머리 간섭 최소화!)
+            int shade = 0xffc6e4f7;
+            px(bmp, hx + 12, backY + 1, Y); // 황금 날개 시작점
+            // 상단 긴 깃털
+            fillRect(bmp, hx + 13, backY - 2, hx + 17, backY - 2, W);
+            px(bmp, hx + 18, backY - 3, W);
+            // 중간 풍성한 깃털
+            fillRect(bmp, hx + 12, backY - 1, hx + 17, backY - 1, W);
+            px(bmp, hx + 18, backY - 1, shade);
+            fillRect(bmp, hx + 12, backY, hx + 16, backY, W);
+            px(bmp, hx + 17, backY, shade);
+            // 하단 잔깃털
+            fillRect(bmp, hx + 13, backY + 1, hx + 15, backY + 1, shade);
             return;
         }
-        int c = "pack_berry".equals(packId) ? R : ("pack_sky".equals(packId) ? B : G);
-        fillRect(bmp, 13, y - 1, 17, y + 2, K);
-        fillRect(bmp, 14, y, 16, y + 1, c);
-        px(bmp, 15, y, Y);
+        // 콤팩트 둥근 등산 배낭 (베리 레드 / 하늘 미니배낭): 등 곡선에 딱 맞는 크기 + 어깨끈 + 황금 버클!
+        int main = "pack_berry".equals(packId) ? R : ("pack_sky".equals(packId) ? B : G);
+        int hi = "pack_berry".equals(packId) ? 0xffff8f85 : ("pack_sky".equals(packId) ? 0xffa6e2ff : 0xff8ed682);
+        int dark = "pack_berry".equals(packId) ? 0xff9e2c2a : ("pack_sky".equals(packId) ? 0xff3b73a8 : 0xff2f5c3a);
+        // 배낭 본체 (둥근 모서리 6×5)
+        fillRect(bmp, hx + 13, backY, hx + 17, backY, K);
+        fillRect(bmp, hx + 12, backY + 1, hx + 18, backY + 3, K);
+        fillRect(bmp, hx + 13, backY + 4, hx + 17, backY + 4, K);
+        fillRect(bmp, hx + 13, backY + 1, hx + 17, backY + 1, hi);   // 상단 덮개
+        fillRect(bmp, hx + 13, backY + 2, hx + 17, backY + 2, main); // 몸통
+        fillRect(bmp, hx + 13, backY + 3, hx + 17, backY + 3, dark); // 하단 주머니
+        px(bmp, hx + 15, backY + 2, Y); // 황금 버클
+        // 앞어깨로 넘어가는 가방 끈!
+        px(bmp, hx + 11, backY + 2, dark);
+        px(bmp, hx + 11, backY + 3, dark);
     }
 
     /** ③ 가챠 전설 랜드마크: 김이 모락모락 피어오르는 노천 온천 (16x12, 1px 외곽선). */
@@ -3070,6 +3742,618 @@ final class PixelCatSprites {
                 ".....KKK.....KKK....",
                 "...................."
         });
+    }
+
+    /**
+     * 횡스크롤 방치형 라인 디펜스 전용 고디테일 충동소비 몬스터 5종 (22×20, 2프레임, 자동 1px 외곽선):
+     * 0: 야식 슬라임 킹젤리 (지상)
+     * 1: 아이스 카페 유령 (공중 ✈️)
+     * 2: 택배 갑옷 골렘 (지상)
+     * 3: 자동결제 문어 (지상)
+     * 4: 충동 박쥐 드론 (공중 ✈️)
+     */
+    static Bitmap spendMonster(int kind, int frame) {
+        int k = Math.abs(kind) % 5;
+        int f = frame & 1;
+        String key = "def_mon22_" + k + "_" + f;
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+
+        int w = 22, h = 20;
+        int[][] px = new int[h][w];
+        switch (k) {
+            case 0 -> {
+                // 0. 야식 슬라임 킹젤리 (보라 반투명 젤리 + 내부 치킨뼈 + 왕관 + 빛나는 노란 눈!)
+                int body = 0xff8c52e8, hi = 0xffcfa8ff, deep = 0xff51269e;
+                int dy = f == 0 ? 0 : 1;
+                paintEllipse(px, 11, 13 + dy, 8.2f, 5.4f - dy * 0.5f, body);
+                paintEllipse(px, 11, 15 + dy, 8.2f, 3.0f, deep);
+                paintEllipse(px, 9, 10 + dy, 4.5f, 2.2f, hi);
+                // 작은 황금 미니 왕관
+                paintRect(px, 8, 5 + dy, 13, 7 + dy, Y);
+                setPx(px, 8, 4 + dy, Y); setPx(px, 11, 4 + dy, W); setPx(px, 13, 4 + dy, Y);
+                setPx(px, 11, 6 + dy, R);
+                // 내부에 떠있는 바삭 치킨다리 실루엣
+                paintEllipse(px, 14, 14 + dy, 2.2f, 1.5f, 0xffd98236);
+                setPx(px, 16, 15 + dy, W); setPx(px, 17, 15 + dy, W);
+                // 매서운 빛나는 노란 눈 & 지그재그 입
+                paintRect(px, 6, 11 + dy, 8, 12 + dy, K); setPx(px, 7, 11 + dy, Y);
+                paintRect(px, 11, 11 + dy, 13, 12 + dy, K); setPx(px, 12, 11 + dy, Y);
+                paintRect(px, 8, 14 + dy, 11, 14 + dy, K);
+                setPx(px, 9, 14 + dy, W); setPx(px, 11, 14 + dy, W);
+            }
+            case 1 -> {
+                // 1. 아이스 카페 유령 (공중 ✈️: 휘핑크림 + 초록 빨대 + 아이스라떼 컵 + 유령 꼬리!)
+                int cup = 0xffc99663, cupDark = 0xff7d4e29, cream = 0xfffffaf0, mint = 0xff5ee8c4;
+                int bob = f == 0 ? 0 : -1;
+                // 초록 줄무늬 빨대
+                paintRect(px, 12, 1 + bob, 13, 5 + bob, 0xff2f9e66);
+                setPx(px, 12, 2 + bob, W); setPx(px, 13, 4 + bob, W);
+                // 휘핑크림 돔
+                paintEllipse(px, 11, 6 + bob, 5.2f, 2.6f, cream);
+                paintRect(px, 5, 7 + bob, 16, 8 + bob, 0xffdce8f2); // 투명 컵 뚜껑
+                // 아이스커피 몸통 + 얼음 조각
+                paintRect(px, 6, 9 + bob, 15, 15 + bob, cup);
+                paintRect(px, 6, 13 + bob, 15, 15 + bob, cupDark);
+                paintRect(px, 7, 9 + bob, 9, 10 + bob, 0xffe4f6ff); // 얼음
+                paintRect(px, 12, 10 + bob, 14, 11 + bob, 0xffe4f6ff);
+                // 유령 꼬리 & 팔랑이는 유령 팔
+                for (int tx = 6; tx <= 15; tx += 3) {
+                    paintRect(px, tx, 16 + bob, tx + 1, 17 + bob + ((tx + f) % 2), cupDark);
+                }
+                paintRect(px, 3, 10 + bob + f, 5, 12 + bob + f, cream);
+                paintRect(px, 16, 10 + bob - f, 18, 12 + bob - f, cream);
+                // 빛나는 민트 유령 눈
+                paintRect(px, 7, 11 + bob, 9, 12 + bob, K); setPx(px, 8, 11 + bob, mint);
+                paintRect(px, 12, 11 + bob, 14, 12 + bob, K); setPx(px, 13, 11 + bob, mint);
+            }
+            case 2 -> {
+                // 2. 택배 갑옷 골렘 (지상: 중장갑 골판지 상자 거인 + 붉은 테이프 + 붉은 바이저 + 거대 주먹!)
+                int box = 0xffcf9456, boxHi = 0xffe8b77d, boxDark = 0xff8a572a, tape = 0xffe04856;
+                int step = f == 0 ? 0 : 1;
+                // 머리 박스 + 붉은 리본
+                paintRect(px, 7, 3, 14, 8, box);
+                paintRect(px, 7, 3, 14, 4, boxHi);
+                paintRect(px, 10, 3, 11, 8, tape);
+                // 붉은 레이저 바이저 눈
+                paintRect(px, 7, 5, 13, 6, K);
+                setPx(px, 8, 5, R); setPx(px, 9, 5, Y); setPx(px, 12, 5, R);
+                // 육중한 몸통 갑옷 + X자 테이프
+                paintRect(px, 5, 9, 16, 15, box);
+                paintRect(px, 5, 13, 16, 15, boxDark);
+                paintRect(px, 10, 9, 11, 15, tape);
+                paintRect(px, 5, 11, 16, 12, tape);
+                // 거대 양팔 주먹
+                paintRect(px, 2, 9 + step, 4, 14 + step, boxDark);
+                paintRect(px, 2, 9 + step, 4, 10 + step, boxHi);
+                paintRect(px, 17, 10 - step, 19, 15 - step, boxDark);
+                paintRect(px, 17, 10 - step, 19, 11 - step, boxHi);
+                // 다리
+                paintRect(px, 6, 16, 9, 18 - step, boxDark);
+                paintRect(px, 12, 16, 15, 18 - (1 - step), boxDark);
+            }
+            case 3 -> {
+                // 3. 자동결제 문어 (지상: 크림슨 돔 머리 + 황금 코인 눈 + 꿈틀거리는 6개 촉수!)
+                int oct = 0xffd94265, octHi = 0xffff88a4, octDark = 0xff8a1f3d;
+                paintEllipse(px, 11, 8, 6.8f, 5.2f, oct);
+                paintEllipse(px, 9, 6, 3.4f, 2.2f, octHi);
+                paintRect(px, 5, 11, 16, 13, octDark);
+                // 사악한 눈썹 + 황금 코인 눈
+                paintRect(px, 6, 7, 9, 9, K); paintRect(px, 7, 8, 8, 9, Y); setPx(px, 7, 8, W);
+                paintRect(px, 12, 7, 15, 9, K); paintRect(px, 13, 8, 14, 9, Y); setPx(px, 13, 8, W);
+                // 꿈틀거리는 6개 촉수
+                int[] tx = {3, 6, 9, 12, 15, 18};
+                for (int i = 0; i < tx.length; i++) {
+                    int wave = ((i + f) % 2 == 0) ? 1 : -1;
+                    paintRect(px, tx[i], 13, tx[i] + 1, 17, i % 2 == 0 ? oct : octDark);
+                    setPx(px, tx[i] + wave, 18, octHi);
+                }
+            }
+            default -> {
+                // 4. 충동 박쥐 드론 (공중 ✈️: 펼쳐진 붉은 박쥐 날개 + 붉은 눈 + 매달린 SALE 황금 태그!)
+                int wing = 0xff3b2c4d, wingNeon = 0xffe8466a, body = 0xff574070;
+                int flap = f == 0 ? -2 : 2;
+                // 양쪽 큰 날개
+                for (int i = 0; i < 6; i++) {
+                    int wy = 8 + (flap * i) / 5;
+                    paintRect(px, 1 + i, wy, 2 + i, wy + 3, i % 2 == 0 ? wing : wingNeon);
+                    paintRect(px, 19 - i, wy, 20 - i, wy + 3, i % 2 == 0 ? wing : wingNeon);
+                }
+                // 박쥐 머리 & 뾰족 귀
+                paintEllipse(px, 11, 9, 4.0f, 3.6f, body);
+                paintRect(px, 8, 4, 9, 6, wingNeon);
+                paintRect(px, 13, 4, 14, 6, wingNeon);
+                setPx(px, 9, 9, Y); setPx(px, 13, 9, Y); // 빛나는 눈
+                // 아래 매달린 황금 SALE 가격표!
+                setPx(px, 11, 13, K);
+                paintRect(px, 8, 14, 14, 17, Y);
+                paintRect(px, 9, 15, 13, 16, R);
+                setPx(px, 10, 15, W); setPx(px, 12, 15, W);
+            }
+        }
+        Bitmap bmp = finalizeOutlinedPixelGrid(px, w, h, K);
+        CACHE.put(key, bmp);
+        return bmp;
+    }
+
+    /**
+     * 👑 10개 스테이지별 고유 초대형 보스 (30×28, 2프레임, 자동 1px 외곽선 + 웅장한 왕관·날개·갑주 디테일!):
+     * Stage 1: 치킨킹 / Stage 2: 숲 늑대상인 / Stage 3: 벚꽃 디저트 마녀(✈️) / Stage 4: 맹독 버섯군주 /
+     * Stage 5: 폭풍 그리폰(✈️) / Stage 6: 단풍 택배황제 / Stage 7: 심해 크라켄 /
+     * Stage 8: 빙하 예티제왕 / Stage 9: 천공 번개드래곤(✈️) / Stage 10: 오로라 공허마왕(✈️)
+     */
+    static Bitmap stageBoss(int worldIdx, int frame) {
+        int idx = Math.max(0, Math.min(9, worldIdx));
+        int f = frame & 1;
+        String key = "def_boss30_" + idx + "_" + f;
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+
+        int w = 30, h = 28;
+        int[][] px = new int[h][w];
+        int bob = f == 0 ? 0 : 1;
+
+        switch (idx) {
+            case 0 -> {
+                // STAGE 1: 👑 골목 대장 치킨킹 (거대 황금 바삭 괴수 + 붉은 망토 + 루비 왕관!)
+                paintEllipse(px, 17, 17 + bob, 9.5f, 7.5f, 0xffb82c3a); // 붉은 망토
+                paintEllipse(px, 14, 15 + bob, 8.2f, 8.5f, 0xffe3933b); // 바삭 몸통
+                paintEllipse(px, 14, 19 + bob, 8.0f, 4.5f, 0xffb3611d);
+                paintEllipse(px, 12, 11 + bob, 5.2f, 3.2f, 0xfff8c663); // 하이라이트
+                // 황금 왕관
+                paintRect(px, 9, 4 + bob, 18, 7 + bob, Y);
+                setPx(px, 9, 2 + bob, Y); setPx(px, 13, 2 + bob, W); setPx(px, 14, 2 + bob, Y); setPx(px, 18, 2 + bob, Y);
+                setPx(px, 13, 5 + bob, R); setPx(px, 14, 5 + bob, R);
+                // 부리 + 분노 눈
+                paintRect(px, 5, 13 + bob, 9, 15 + bob, 0xffffc842);
+                paintRect(px, 9, 10 + bob, 12, 12 + bob, K); setPx(px, 10, 11 + bob, R); setPx(px, 11, 11 + bob, Y);
+                // 다리
+                paintRect(px, 10, 23, 13, 26, 0xffd97c26);
+                paintRect(px, 16, 23, 19, 26 - bob, 0xffd97c26);
+            }
+            case 1 -> {
+                // STAGE 2: 👑 심야 숲 늑대 상인 (거대 다크 울프 + 붉은 상인 망토 + 황금 송곳니!)
+                paintEllipse(px, 17, 17 + bob, 9.5f, 7.2f, 0xff9e2a36); // 망토
+                paintEllipse(px, 14, 14 + bob, 7.8f, 7.2f, 0xff495366); // 늑대 몸통
+                paintEllipse(px, 13, 10 + bob, 6.2f, 5.2f, 0xff627087); // 머리
+                // 뾰족한 늑대 귀
+                paintRect(px, 8, 3 + bob, 10, 7 + bob, 0xff3b4252);
+                paintRect(px, 16, 3 + bob, 18, 7 + bob, 0xff3b4252);
+                // 황금 어깨 갑주 & 붉은 눈
+                paintRect(px, 6, 15 + bob, 10, 18 + bob, Y);
+                paintRect(px, 8, 9 + bob, 11, 11 + bob, K); setPx(px, 9, 10 + bob, Y);
+                paintRect(px, 13, 9 + bob, 16, 11 + bob, K); setPx(px, 14, 10 + bob, Y);
+                // 송곳니
+                paintRect(px, 7, 13 + bob, 13, 14 + bob, K);
+                setPx(px, 8, 14 + bob, W); setPx(px, 12, 14 + bob, W);
+                paintRect(px, 10, 21, 13, 26, 0xff333a47);
+                paintRect(px, 16, 21, 19, 26 - bob, 0xff333a47);
+            }
+            case 2 -> {
+                // STAGE 3: 👑 벚꽃 디저트 마녀 (공중 ✈️: 뾰족 벚꽃 마녀모자 + 마카롱 지팡이 + 분홍 망토!)
+                int lift = f == 0 ? -1 : 1;
+                // 뾰족 벚꽃 마녀 모자
+                paintRect(px, 6, 8 + lift, 22, 10 + lift, 0xffc74e7e);
+                paintEllipse(px, 14, 6 + lift, 5.5f, 3.2f, 0xffe874a0);
+                paintRect(px, 13, 2 + lift, 17, 4 + lift, 0xffffb5d0);
+                // 분홍 마법 망토 & 얼굴
+                paintEllipse(px, 15, 17 + lift, 8.5f, 6.5f, 0xff8c3663);
+                paintEllipse(px, 14, 13 + lift, 5.2f, 4.2f, 0xffffefe6);
+                setPx(px, 11, 13 + lift, 0xffb82e66); setPx(px, 16, 13 + lift, 0xffb82e66);
+                // 마카롱 마법 지팡이 & 빗자루
+                paintRect(px, 3, 20 + lift, 26, 22 + lift, 0xff8a5530);
+                paintEllipse(px, 6, 14 + lift, 3.0f, 2.5f, 0xffff9ec2);
+                setPx(px, 6, 14 + lift, Y);
+            }
+            case 3 -> {
+                // STAGE 4: 👑 맹독 거대 버섯 군주 (거대 보라-크림슨 점박이 버섯갓 + 형광 눈 + 이끼 팔!)
+                paintEllipse(px, 15, 10 + bob, 11.8f, 6.8f, 0xff8a36c9);
+                paintEllipse(px, 15, 7 + bob, 9.0f, 3.6f, 0xffb866f5);
+                // 형광 포자 점박이
+                paintEllipse(px, 9, 8 + bob, 2.0f, 1.5f, 0xff7ef7e6);
+                paintEllipse(px, 16, 6 + bob, 2.2f, 1.6f, 0xfffff2a6);
+                paintEllipse(px, 21, 9 + bob, 2.0f, 1.5f, 0xff7ef7e6);
+                // 단단한 버섯 기둥 몸통
+                paintRect(px, 9, 15 + bob, 20, 24, 0xffe8dcc2);
+                paintRect(px, 9, 21, 20, 24, 0xff447d58); // 이끼 갑옷
+                // 거대 팔
+                paintRect(px, 4, 16 + bob, 8, 22, 0xff5a9c6e);
+                paintRect(px, 21, 16 - bob, 25, 22, 0xff5a9c6e);
+                // 형광 민트 눈
+                paintRect(px, 10, 17 + bob, 13, 19 + bob, K); setPx(px, 11, 18 + bob, 0xff7ef7e6);
+                paintRect(px, 16, 17 + bob, 19, 19 + bob, K); setPx(px, 17, 18 + bob, 0xff7ef7e6);
+            }
+            case 4 -> {
+                // STAGE 5: 👑 푸른 폭풍 세일 그리폰 (공중 ✈️: 거대 코발트·황금 날개 + 번개 볏 + 독수리 부리!)
+                int flap = f == 0 ? -3 : 2;
+                // 거대 양날개
+                for (int i = 0; i < 8; i++) {
+                    int wy = 11 + (flap * i) / 7;
+                    paintRect(px, 2 + i, wy, 4 + i, wy + 5, i % 2 == 0 ? 0xff3b78b8 : 0xff7ad0ff);
+                    paintRect(px, 25 - i, wy, 27 - i, wy + 5, i % 2 == 0 ? 0xff3b78b8 : 0xff7ad0ff);
+                }
+                paintEllipse(px, 15, 16, 6.5f, 6.5f, 0xff2b578a);
+                paintEllipse(px, 14, 10, 5.2f, 4.6f, 0xffeef7ff);
+                // 황금 부리 & 번개 볏
+                paintRect(px, 6, 10, 10, 12, Y);
+                paintRect(px, 12, 4, 17, 6, 0xff70e8ff);
+                setPx(px, 11, 9, Y); setPx(px, 15, 9, Y);
+            }
+            case 5 -> {
+                // STAGE 6: 👑 단풍 택배 황제 골렘 (불타는 단풍 갑주 + 황금 심장 코어 + 거대 건틀릿!)
+                paintRect(px, 9, 4 + bob, 20, 10 + bob, 0xffbf3a26);
+                paintRect(px, 10, 2 + bob, 19, 4 + bob, Y); // 황제 투구 뿔
+                paintRect(px, 9, 6 + bob, 19, 8 + bob, K);
+                setPx(px, 11, 7 + bob, Y); setPx(px, 12, 7 + bob, W); setPx(px, 17, 7 + bob, Y);
+                // 초대형 갑옷 몸통 + 불타는 단풍 코어
+                paintRect(px, 6, 11 + bob, 23, 21 + bob, 0xffa63420);
+                paintRect(px, 8, 12 + bob, 21, 14 + bob, 0xffe86b35);
+                paintEllipse(px, 15, 16 + bob, 3.0f, 2.5f, Y);
+                setPx(px, 15, 16 + bob, W);
+                // 거대 팔
+                paintRect(px, 2, 12 + bob * 2, 5, 22, 0xff7a2216);
+                paintRect(px, 24, 13 - bob, 27, 22, 0xff7a2216);
+                paintRect(px, 8, 22, 12, 26, 0xff5e1a10);
+                paintRect(px, 17, 22, 21, 26, 0xff5e1a10);
+            }
+            case 6 -> {
+                // STAGE 7: 👑 심해 구독 크라켄 (거대 남보라 심해 문어 + 황금 왕관 + 7개 거대 촉수!)
+                paintEllipse(px, 15, 11 + bob, 9.8f, 7.6f, 0xff2b336b);
+                paintEllipse(px, 13, 8 + bob, 5.5f, 3.5f, 0xff4e5ca8);
+                // 황금 왕관
+                paintRect(px, 10, 2 + bob, 19, 4 + bob, Y);
+                setPx(px, 10, 1 + bob, Y); setPx(px, 15, 1 + bob, W); setPx(px, 19, 1 + bob, Y);
+                // 빛나는 쌍황금 눈
+                paintRect(px, 8, 10 + bob, 12, 13 + bob, K); paintRect(px, 9, 11 + bob, 11, 12 + bob, Y);
+                paintRect(px, 17, 10 + bob, 21, 13 + bob, K); paintRect(px, 18, 11 + bob, 20, 12 + bob, Y);
+                // 거대 촉수 7개
+                for (int i = 0; i < 7; i++) {
+                    int tx = 3 + i * 4;
+                    int sway = ((i + f) % 2 == 0) ? 1 : -1;
+                    paintRect(px, tx, 17, tx + 2, 24, i % 2 == 0 ? 0xff2b336b : 0xff455094);
+                    paintRect(px, tx + sway, 24, tx + sway + 1, 26, 0xff78e8ff);
+                }
+            }
+            case 7 -> {
+                // STAGE 8: 👑 설산 빙하 예티 제왕 (초대형 순백 빙하 괴수 + 얼음 수정 왕관 + 빙결 주먹!)
+                paintEllipse(px, 15, 15 + bob, 10.2f, 9.0f, 0xffdceef8);
+                paintEllipse(px, 15, 19 + bob, 9.5f, 5.2f, 0xff9ec2db);
+                paintEllipse(px, 15, 9 + bob, 6.8f, 5.2f, 0xffffffff);
+                // 얼음 수정 왕관 & 뿔
+                paintRect(px, 9, 2 + bob, 11, 6 + bob, 0xff62d8ff);
+                paintRect(px, 14, 1 + bob, 16, 5 + bob, 0xffa8f0ff);
+                paintRect(px, 19, 2 + bob, 21, 6 + bob, 0xff62d8ff);
+                // 푸른 얼음 눈 & 포효 입
+                paintRect(px, 10, 9 + bob, 13, 11 + bob, K); setPx(px, 11, 10 + bob, 0xff5ce6ff);
+                paintRect(px, 17, 9 + bob, 20, 11 + bob, K); setPx(px, 18, 10 + bob, 0xff5ce6ff);
+                paintRect(px, 12, 13 + bob, 18, 15 + bob, K); setPx(px, 13, 13 + bob, W); setPx(px, 17, 13 + bob, W);
+                // 거대 빙결 주먹
+                paintEllipse(px, 5, 19 + bob, 3.5f, 3.8f, 0xff70d8ff);
+                paintEllipse(px, 25, 19 - bob, 3.5f, 3.8f, 0xff70d8ff);
+                paintRect(px, 9, 23, 13, 26, 0xff759cb8);
+                paintRect(px, 17, 23, 21, 26, 0xff759cb8);
+            }
+            case 8 -> {
+                // STAGE 9: 👑 천공 번개 할부 드래곤 (공중 ✈️: 황금·청뢰 거대 날개 + 뿔 + 번개 숨결!)
+                int flap = f == 0 ? -3 : 2;
+                for (int i = 0; i < 9; i++) {
+                    int wy = 9 + (flap * i) / 8;
+                    paintRect(px, 1 + i, wy, 3 + i, wy + 6, i % 2 == 0 ? 0xffe8a82e : 0xffffe270);
+                    paintRect(px, 26 - i, wy, 28 - i, wy + 6, i % 2 == 0 ? 0xffe8a82e : 0xffffe270);
+                }
+                paintEllipse(px, 15, 17, 7.2f, 7.2f, 0xff3b7ed6);
+                paintEllipse(px, 15, 19, 4.5f, 4.8f, 0xffffe270);
+                paintEllipse(px, 14, 9, 5.6f, 4.6f, 0xff58a0f5);
+                paintRect(px, 10, 2, 12, 6, Y); paintRect(px, 18, 2, 20, 6, Y);
+                setPx(px, 11, 9, W); setPx(px, 12, 9, Y); setPx(px, 17, 9, W);
+            }
+            default -> {
+                // STAGE 10: 👑 오로라 공허 마왕 (공중 ✈️: 최종 보스! 오로라 날개 + 성운 후광 + 4개의 별빛 눈!)
+                int flap = f == 0 ? -3 : 3;
+                // 오로라 후광
+                paintEllipse(px, 15, 6, 8.5f, 2.2f, 0xff64f5d8);
+                paintEllipse(px, 15, 6, 5.5f, 1.2f, 0xff18122b);
+                // 4중 오로라·보라 마왕 날개
+                for (int i = 0; i < 9; i++) {
+                    int wy = 10 + (flap * i) / 8;
+                    int wc = (i % 3 == 0) ? 0xff64f5d8 : ((i % 3 == 1) ? 0xff9b66f5 : 0xff2b1c54);
+                    paintRect(px, 1 + i, wy, 3 + i, wy + 6, wc);
+                    paintRect(px, 26 - i, wy, 28 - i, wy + 6, wc);
+                }
+                paintEllipse(px, 15, 16, 7.5f, 7.8f, 0xff241645);
+                paintEllipse(px, 15, 11, 5.8f, 4.8f, 0xff3c2473);
+                // 4개의 빛나는 신화 눈 + 코어
+                setPx(px, 11, 10, 0xff64f5d8); setPx(px, 18, 10, 0xff64f5d8);
+                setPx(px, 12, 12, Y); setPx(px, 17, 12, Y);
+                paintEllipse(px, 15, 18, 2.6f, 2.6f, 0xff64f5d8);
+                setPx(px, 15, 18, W);
+            }
+        }
+        Bitmap bmp = finalizeOutlinedPixelGrid(px, w, h, K);
+        CACHE.put(key, bmp);
+        return bmp;
+    }
+
+    /** 16×16 레트로 16비트 픽셀 RPG 하단 메뉴 아이콘 5종 (홈 성채 · 양피지 두루마리 · 마법 수정구 · 황금 검 · 황동 톱니). */
+    static Bitmap navPixelIcon(LedgerUi.Icon icon, boolean active) {
+        String key = "nav_px_" + icon.name() + "_" + (active ? "1" : "0");
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        String[] g = switch (icon) {
+            case HOME -> new String[]{
+                    ".......KK.......",
+                    "......KRRK......",
+                    ".....KRRRRK.....",
+                    "....KRRWWRRK....",
+                    "...KRRRRRRRRK...",
+                    "..KRRRRRRRRRRK..",
+                    ".KKKKKKKKKKKKKK.",
+                    "..KWWCCCCCCWWK..",
+                    "..KWKYYKKNNKWK..",
+                    "..KWKYYKKNNKWK..",
+                    "..KWWKKKKNNKWK..",
+                    "..KWWWWKKNNKWK..",
+                    "..KCCCCKKNNKCK..",
+                    "..KKKKKKKKKKKK..",
+                    "................",
+                    "................"
+            };
+            case TRANSACTIONS -> new String[]{
+                    "....KKKKKKKK....",
+                    "...KYYYYYYYYK...",
+                    "..KYWWWWWWWWYK..",
+                    "..KKWWWWWWWWKK..",
+                    "...KWWKKKKWWK...",
+                    "...KWWWWWWWWK...",
+                    "...KWWKKKKWWK...",
+                    "...KWWWWWWWWK...",
+                    "...KWWKKRRWWK...",
+                    "...KWWWWWRWWK...",
+                    "..KKCCCCCCCCKK..",
+                    "..KYYYYYYYYYYK..",
+                    "...KKKKKKKKKK...",
+                    "................",
+                    "................",
+                    "................"
+            };
+            case ANALYSIS -> new String[]{
+                    ".....KKKKKK.....",
+                    "...KKBBBBBBKK...",
+                    "..KBBWWBBBBBBK..",
+                    "..KBWAAABBBBBK..",
+                    ".KBBAAABBBBBBBK.",
+                    ".KBBBBBBBBBBBBK.",
+                    ".KBBBBYYBBBBBBK.",
+                    "..KBBYYYYBBBBK..",
+                    "..KBBBBBBBBBBK..",
+                    "...KKBBBBBBKK...",
+                    "....KKKKKKKK....",
+                    "...KYYYYYYYYK...",
+                    "..KNNNNNNNNNNK..",
+                    "..KKKKKKKKKKKK..",
+                    "................",
+                    "................"
+            };
+            case ADVENTURE -> new String[]{
+                    "...........KKKK.",
+                    "..........KWWWK.",
+                    ".........KWWAAK.",
+                    "........KWWAAK..",
+                    ".......KWWAAK...",
+                    "......KWWAAK....",
+                    ".....KWWAAK.....",
+                    "..KKKWWAAK......",
+                    "..KYYKAAK.......",
+                    "...KKYYKK.......",
+                    "...KNNYYYK......",
+                    "..KNNK.KK.......",
+                    ".KYYK...........",
+                    ".KKKK...........",
+                    "................",
+                    "................"
+            };
+            case SETTINGS -> new String[]{
+                    "......KKKK......",
+                    "......KYYK......",
+                    "..KK.KKYYKK.KK..",
+                    ".KYYKYYYYYYKYYK.",
+                    "..KYYYYKKYYYYK..",
+                    "..KYYYK..KYYYK..",
+                    "KKYYYYK..KYYYYKK",
+                    "KYYYYYK..KYYYYYK",
+                    "KKYYYYK..KYYYYKK",
+                    "..KYYYK..KYYYK..",
+                    "..KYYYYKKYYYYK..",
+                    ".KYYKYYYYYYKYYK.",
+                    "..KK.KKYYKK.KK..",
+                    "......KYYK......",
+                    "......KKKK......",
+                    "................"
+            };
+        };
+        Bitmap bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < 16; y++) {
+            String row = g[y];
+            for (int x = 0; x < 16; x++) {
+                int c = colorFor(row.charAt(x));
+                if (c != 0) {
+                    if (!active && row.charAt(x) != 'K') {
+                        // 비선택 탭은 따뜻한 앤틱 브론즈 톤으로 차분히 정돈
+                        int r = ((c >> 16) & 0xff) * 3 / 4 + 35;
+                        int gr = ((c >> 8) & 0xff) * 3 / 4 + 28;
+                        int bl = (c & 0xff) * 3 / 4 + 22;
+                        c = 0xff000000 | (Math.min(255, r) << 16) | (Math.min(255, gr) << 8) | Math.min(255, bl);
+                    }
+                    bmp.setPixel(x, y, c);
+                }
+            }
+        }
+        CACHE.put(key, bmp);
+        return bmp;
+    }
+
+    /** 14×14 픽셀 RPG 카테고리 아이템 아이콘 (식비 고기 · 카페 머그 · 쇼핑 선물 · 교통 마차 · 의료 포션 · 문화 별티켓 · 기타 금화주머니). */
+    static Bitmap categoryPixelIcon(String category) {
+        String cat = category == null ? "기타" : category;
+        String key = "cat_px_" + cat;
+        Bitmap cached = CACHE.get(key);
+        if (cached != null) return cached;
+        String[] g = switch (cat) {
+            case "식비" -> new String[]{
+                    "....KKKKKK....",
+                    "..KKOOOOOOKK..",
+                    ".KOOLLOOOOOOK.",
+                    ".KOOOOOOOOOOK.",
+                    ".KOOSSSSOOOOK.",
+                    "..KKOOOOOOOK..",
+                    "....KKKKKKK...",
+                    "........KWK...",
+                    ".........KWK..",
+                    "........KKWWK.",
+                    ".......KWKKK..",
+                    "........KK....",
+                    "..............",
+                    ".............."
+            };
+            case "카페" -> new String[]{
+                    "....W...W.....",
+                    "...W...W......",
+                    "..KKKKKKKKK...",
+                    "..KWWWWWWWK...",
+                    "..KUUUUUUUKKK.",
+                    "..KUNNNNNNK.K.",
+                    "..KUNNNNNNK.K.",
+                    "..KNNNNNNNKKK.",
+                    "..KNNNNNNNK...",
+                    "...KKKKKKK....",
+                    ".KKKKKKKKKKK..",
+                    "..KKKKKKKKK...",
+                    "..............",
+                    ".............."
+            };
+            case "쇼핑" -> new String[]{
+                    "...KK...KK....",
+                    "..KRRKKKRRK...",
+                    "..KKKKKKKKK...",
+                    ".KYYYYRYYYYK..",
+                    ".KYYYYRYYYYK..",
+                    ".KKKKKKKKKKK..",
+                    "..KWWWRWWWK...",
+                    "..KWWWRWWWK...",
+                    "..KWWWRWWWK...",
+                    "..KCCCRCCCK...",
+                    "..KKKKKKKKK...",
+                    "..............",
+                    "..............",
+                    ".............."
+            };
+            case "교통" -> new String[]{
+                    "..............",
+                    "..KKKKKKKKKK..",
+                    ".KBBBBBBBBBBK.",
+                    ".KBWWBWWBWWBK.",
+                    ".KBBBBBBBBBBK.",
+                    ".KBBBBBBBBBBK.",
+                    ".KYYBBBBBBYYK.",
+                    ".KKKKKKKKKKKK.",
+                    "..K.KK..KK.K..",
+                    "..KK......KK..",
+                    "..............",
+                    "..............",
+                    "..............",
+                    ".............."
+            };
+            case "의료" -> new String[]{
+                    ".....KKKK.....",
+                    ".....KWWK.....",
+                    "....KKKKKK....",
+                    ".....KCCK.....",
+                    "...KKRRRRKK...",
+                    "..KRRWWWRRRK..",
+                    "..KRRWRRRRRK..",
+                    "..KRRRRRRRRK..",
+                    "..KRRRRRRRRK..",
+                    "...KRRRRRRK...",
+                    "....KKKKKK....",
+                    "..............",
+                    "..............",
+                    ".............."
+            };
+            case "문화", "구독" -> new String[]{
+                    "......KK......",
+                    ".....KYYK.....",
+                    ".....KYYK.....",
+                    ".KKKKYYYYKKKK.",
+                    ".KYYYYWWYYYYK.",
+                    "..KYYYYYYYYK..",
+                    "...KYYYYYYK...",
+                    "..KYYYYYYYYK..",
+                    "..KYYKKKKYYK..",
+                    ".KYYK....KYYK.",
+                    ".KKK......KKK.",
+                    "..............",
+                    "..............",
+                    ".............."
+            };
+            default -> new String[]{
+                    "....KKKKKK....",
+                    "...KYYYYYYK...",
+                    "..KYYWWYYYYK..",
+                    ".KYYWYYYYYYYK.",
+                    ".KYYYYKKYYYYK.",
+                    ".KYYYYKKYYYYK.",
+                    ".KYYYYYYLLYYK.",
+                    "..KYYYYYYYYK..",
+                    "...KYYYYYYK...",
+                    "....KKKKKK....",
+                    "..............",
+                    "..............",
+                    "..............",
+                    ".............."
+            };
+        };
+        Bitmap bmp = cachedGrid(key, g);
+        CACHE.put(key, bmp);
+        return bmp;
+    }
+
+    private static void setPx(int[][] px, int x, int y, int col) {
+        if (y >= 0 && y < px.length && x >= 0 && x < px[0].length) px[y][x] = col;
+    }
+
+    private static void paintRect(int[][] px, int x0, int y0, int x1, int y1, int col) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) setPx(px, x, y, col);
+        }
+    }
+
+    private static void paintEllipse(int[][] px, float cx, float cy, float rx, float ry, int col) {
+        int h = px.length, w = px[0].length;
+        for (int y = Math.max(0, (int) (cy - ry - 1)); y <= Math.min(h - 1, (int) (cy + ry + 1)); y++) {
+            for (int x = Math.max(0, (int) (cx - rx - 1)); x <= Math.min(w - 1, (int) (cx + rx + 1)); x++) {
+                float dx = (x - cx) / Math.max(0.5f, rx);
+                float dy = (y - cy) / Math.max(0.5f, ry);
+                if (dx * dx + dy * dy <= 1.0f) px[y][x] = col;
+            }
+        }
+    }
+
+    private static Bitmap finalizeOutlinedPixelGrid(int[][] src, int w, int h, int outlineCol) {
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (src[y][x] != 0) {
+                    bmp.setPixel(x, y, src[y][x]);
+                } else {
+                    boolean adj = (x > 0 && src[y][x - 1] != 0)
+                            || (x + 1 < w && src[y][x + 1] != 0)
+                            || (y > 0 && src[y - 1][x] != 0)
+                            || (y + 1 < h && src[y + 1][x] != 0);
+                    if (adj) bmp.setPixel(x, y, outlineCol);
+                }
+            }
+        }
+        return bmp;
     }
 
     /** ② 돌발 10초 레이드 보스: 거대 충동소비 드래곤 (20x16, 1px 외곽선). */

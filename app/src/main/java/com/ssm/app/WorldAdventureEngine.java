@@ -65,7 +65,7 @@ final class WorldAdventureEngine {
     static AnimalCatalog.Species selectedPartner(Context context) {
         String id = selectedPartnerId(context);
         if (id.isEmpty()) return null;
-        for (AnimalCatalog.Species sp : AnimalCatalog.ALL) {
+        for (AnimalCatalog.Species sp : AnimalCatalog.allWithLegends()) {
             if (sp.id().equals(id)) return sp;
         }
         return null;
@@ -79,6 +79,7 @@ final class WorldAdventureEngine {
 
     static String partnerBuffLabel(AnimalCatalog.Species sp) {
         if (sp == null) return "";
+        if (sp.isMythic()) return AnimalCatalog.mythicGuardianHint(sp);
         if (sp.worldIndex() <= 2) return "길 위 보물 +1 코인";
         if (sp.worldIndex() <= 5) return "유혹 상인 격퇴 +1 코인";
         if (sp.worldIndex() <= 7) return "돼지저금통 저금 +1 코인";
@@ -87,6 +88,7 @@ final class WorldAdventureEngine {
 
     static String partnerBuffLabel(Context context, AnimalCatalog.Species sp) {
         if (sp == null) return "";
+        if (sp.isMythic()) return "👑 " + AnimalCatalog.mythicGuardianHint(sp);
         int mult = AddictiveGameEngine.partnerBuffMultiplier(context, sp.id());
         if (mult <= 1) return partnerBuffLabel(sp);
         if (sp.worldIndex() <= 2) return "길 위 보물 +2 코인 (♥3 강화!)";
@@ -306,7 +308,7 @@ final class WorldAdventureEngine {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CHECKIN_STREAK, 0);
     }
 
-    /** 하루 1회 자동 출석 체크인 (+15 XP · +10 코인, 7일 연속마다 +40 XP · +50 코인 추가!). */
+    /** 하루 1회 자동 출석 체크인 (+5 XP · +3 코인, 7일 연속마다 +20 XP · +15 코인 추가). */
     static CheckInResult performDailyCheckIn(Context context, LocalDate today) {
         if (context == null || today == null) return new CheckInResult(false, 0, false, 0, 0);
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -318,8 +320,8 @@ final class WorldAdventureEngine {
         }
         int nextStreak = today.minusDays(1).toString().equals(lastStr) ? (curStreak + 1) : 1;
         boolean weeklyBonus = (nextStreak % 7 == 0);
-        int xp = 15 + (weeklyBonus ? 40 : 0);
-        int coins = 10 + (weeklyBonus ? 50 : 0);
+        int xp = 5 + (weeklyBonus ? 20 : 0);
+        int coins = 3 + (weeklyBonus ? 15 : 0);
         prefs.edit()
                 .putString(KEY_CHECKIN_DATE, todayStr)
                 .putInt(KEY_CHECKIN_STREAK, nextStreak)

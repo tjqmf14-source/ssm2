@@ -41,10 +41,14 @@ final class SsmWidgetHelper {
     static void updateSmall(Context context, AppWidgetManager manager, int[] ids) {
         WidgetState state = loadState(context);
         PendingIntent openApp = openIntent(context, false, 7101);
+        Bitmap catIcon = buildCatWidgetBitmap(state, 3);
         for (int id : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_ssm_small);
+            if (catIcon != null) views.setImageViewBitmap(R.id.widget_small_cat, catIcon);
             views.setTextViewText(R.id.widget_small_month, state.monthLabel);
             views.setTextViewText(R.id.widget_small_amount, state.privacyHidden ? "••••" : formatCompactWon(state.expense));
+            views.setTextViewText(R.id.widget_small_idle,
+                    state.idleCoins > 0 ? ("🧺+" + state.idleCoins + "●") : ("Lv." + state.level));
             views.setOnClickPendingIntent(R.id.widget_small_root, openApp);
             manager.updateAppWidget(id, views);
         }
@@ -54,12 +58,17 @@ final class SsmWidgetHelper {
         WidgetState state = loadState(context);
         PendingIntent openApp = openIntent(context, false, 7102);
         PendingIntent quickAdd = openIntent(context, true, 7103);
+        PendingIntent openAdventure = openIntent(context, false, "ADVENTURE", 7107);
+        Bitmap catIcon = buildCatWidgetBitmap(state, 4);
         for (int id : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_ssm_wide);
-            views.setTextViewText(R.id.widget_wide_label, state.locked ? "지출냥이 잠금됨" : state.monthLabel + " 순소비");
+            if (catIcon != null) views.setImageViewBitmap(R.id.widget_wide_cat, catIcon);
+            views.setTextViewText(R.id.widget_wide_label,
+                    state.locked ? "지출냥이 잠금됨" : (state.monthLabel + " 순소비 · Lv." + state.level));
             views.setTextViewText(R.id.widget_wide_amount, state.privacyHidden ? "•••• 원" : WON.format(state.expense) + "원");
             views.setTextViewText(R.id.widget_wide_sub, wideSubtitle(state));
             views.setOnClickPendingIntent(R.id.widget_wide_root, openApp);
+            views.setOnClickPendingIntent(R.id.widget_wide_cat, openAdventure);
             views.setOnClickPendingIntent(R.id.widget_wide_add, quickAdd);
             manager.updateAppWidget(id, views);
         }
@@ -71,14 +80,7 @@ final class SsmWidgetHelper {
         PendingIntent quickAdd = openIntent(context, true, null, 7105);
         PendingIntent openAdventure = openIntent(context, false, "ADVENTURE", 7106);
 
-        Bitmap catIcon = null;
-        try {
-            PixelCatSprites.Pose pose = state.overBudget ? PixelCatSprites.Pose.TIRED_0 : PixelCatSprites.Pose.HAPPY_0;
-            Bitmap raw = PixelCatSprites.cat(pose, state.hat, state.scarf, state.pack);
-            catIcon = Bitmap.createScaledBitmap(raw, PixelCatSprites.WIDTH * 5, PixelCatSprites.HEIGHT * 5, false);
-        } catch (RuntimeException ignored) {
-            // Fall back to default pixel vector drawable if bitmap creation is unavailable.
-        }
+        Bitmap catIcon = buildCatWidgetBitmap(state, 5);
 
         for (int id : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_ssm_large);
@@ -88,11 +90,13 @@ final class SsmWidgetHelper {
             views.setTextViewText(R.id.widget_large_label,
                     state.locked ? "지출냥이 잠금됨" : state.monthLabel + " 순소비");
             views.setTextViewText(R.id.widget_large_level,
-                    "Lv." + state.level + " · " + state.moodLabel);
+                    "Lv." + state.level + " · " + state.worldName);
             views.setTextViewText(R.id.widget_large_amount,
                     state.privacyHidden ? "•••• 원" : WON.format(state.expense) + "원");
             views.setTextViewText(R.id.widget_large_today,
                     state.privacyHidden ? "••••" : formatCompactWon(state.todayExpense));
+            views.setTextViewText(R.id.widget_large_idle,
+                    state.idleCoins > 0 ? ("+" + state.idleCoins + "●") : "생산중");
 
             if (state.privacyHidden) {
                 views.setTextViewText(R.id.widget_large_right_label, "상태");
@@ -117,8 +121,19 @@ final class SsmWidgetHelper {
 
             views.setOnClickPendingIntent(R.id.widget_large_root, openApp);
             views.setOnClickPendingIntent(R.id.widget_large_cat, openAdventure);
+            views.setOnClickPendingIntent(R.id.widget_large_idle_box, openAdventure);
             views.setOnClickPendingIntent(R.id.widget_large_add, quickAdd);
             manager.updateAppWidget(id, views);
+        }
+    }
+
+    private static Bitmap buildCatWidgetBitmap(WidgetState state, int scale) {
+        try {
+            PixelCatSprites.Pose pose = state.overBudget ? PixelCatSprites.Pose.TIRED_0 : PixelCatSprites.Pose.HAPPY_0;
+            Bitmap raw = PixelCatSprites.cat(pose, state.hat, state.scarf, state.pack, state.skin);
+            return Bitmap.createScaledBitmap(raw, PixelCatSprites.WIDTH * scale, PixelCatSprites.HEIGHT * scale, false);
+        } catch (RuntimeException ignored) {
+            return null;
         }
     }
 
@@ -144,13 +159,14 @@ final class SsmWidgetHelper {
 
     private static String wideSubtitle(WidgetState state) {
         if (state.privacyHidden) return state.locked ? "잠금 해제 후 확인" : "금액 숨김 중";
+        String idleTag = state.idleCoins > 0 ? (" · 🧺+" + state.idleCoins + "●") : "";
         if (state.budget > 0) {
             long left = state.budget - state.expense;
-            return left >= 0 ? "남은 예산 " + formatCompactWon(left) : "예산 초과 " + formatCompactWon(Math.abs(left));
+            return (left >= 0 ? "남은 " + formatCompactWon(left) : "초과 " + formatCompactWon(Math.abs(left))) + idleTag;
         }
         return state.reviewCount > 0
-                ? state.count + "건 · 확인 " + state.reviewCount
-                : state.count + "건 기록";
+                ? state.count + "건 · 확인 " + state.reviewCount + idleTag
+                : state.count + "건 기록" + idleTag;
     }
 
     private static PendingIntent openIntent(Context context, boolean quickAdd, int requestCode) {
@@ -183,15 +199,20 @@ final class SsmWidgetHelper {
         String hat = "";
         String scarf = "";
         String pack = "";
+        String skin = "cheese";
+        String worldName = "지출냥이 마을";
         String moodLabel = "산행 중";
         String quote = "오늘도 천천히 가보자냥!";
         boolean overBudget = false;
+        int idleCoins = 0;
         try {
             SsmGameEngine.PlayerProfile prof = SsmGameEngine.loadProfile(context);
             level = prof.level();
             hat = prof.equippedHat();
             scarf = prof.equippedScarf();
             pack = prof.equippedPack();
+            skin = DopamineEngine.selectedSkinId(context);
+            worldName = SsmGameEngine.worldById(prof.selectedWorld()).name();
         } catch (RuntimeException ignored) {
             // Keep default profile fallback.
         }
@@ -222,9 +243,15 @@ final class SsmWidgetHelper {
                     now, today.getDayOfMonth(), todayExpense, expense, budget, fixedBudget, TerrainEngine.Slope.FLAT);
             quote = metrics.statusMessage();
             overBudget = metrics.monthlyOverBudget();
+            try {
+                idleCoins = IdleTycoonEngine.pendingHarvest(
+                        context, System.currentTimeMillis(), todayExpense, expense, budget).coins();
+            } catch (RuntimeException ignored) {
+                idleCoins = 0;
+            }
         }
         return new WidgetState(monthLabel, expense, todayExpense, count, review, budget,
-                level, hat, scarf, pack, moodLabel, quote, overBudget, locked, hidden);
+                level, hat, scarf, pack, skin, worldName, moodLabel, quote, overBudget, idleCoins, locked, hidden);
     }
 
     private static long millis(LocalDate date) {
@@ -232,7 +259,7 @@ final class SsmWidgetHelper {
     }
 
     private record WidgetState(String monthLabel, long expense, long todayExpense, int count, int reviewCount,
-                               long budget, int level, String hat, String scarf, String pack,
-                               String moodLabel, String quote, boolean overBudget,
-                               boolean locked, boolean privacyHidden) {}
+                               long budget, int level, String hat, String scarf, String pack, String skin,
+                               String worldName, String moodLabel, String quote, boolean overBudget,
+                               int idleCoins, boolean locked, boolean privacyHidden) {}
 }

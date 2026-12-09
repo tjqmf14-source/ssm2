@@ -606,6 +606,8 @@ final class SsmGameEngine {
         for (String name : gamePrefs) {
             context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
         }
+        context.getSharedPreferences(RelicCircuitState.PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        context.deleteDatabase(AdventureMomentsStore.DATABASE);
         PixelCatSprites.setActiveSkin("cheese");
     }
 

@@ -4192,27 +4192,40 @@ final class PixelCatSprites {
         return bmp;
     }
 
-    /** 14×14 픽셀 RPG 카테고리 아이템 아이콘 (식비 고기 · 카페 머그 · 쇼핑 선물 · 교통 마차 · 의료 포션 · 문화 별티켓 · 기타 금화주머니). */
-    static Bitmap categoryPixelIcon(String category) {
-        String cat = category == null ? "기타" : category;
+    /** 14×14 RPG inventory items. Icon inference never changes the stored ledger category. */
+    static Bitmap categoryPixelIcon(String category, String merchant) {
+        String cat = category == null || category.isBlank() ? "기타" : category.trim();
+        cat = switch (cat) {
+            case "음식", "음식점", "식사", "외식", "배달", "식비/외식" -> "식비";
+            case "약국", "병원", "건강", "의료/건강", "의료·건강" -> "의료";
+            case "커피", "카페/간식", "간식" -> "카페";
+            case "마트", "편의점", "생활용품", "생필품" -> "생활";
+            case "대중교통", "주유", "자동차", "교통/차량" -> "교통";
+            case "문화/여가", "여가", "문화생활", "취미" -> "문화";
+            case "정기결제", "통신", "통신비", "OTT" -> "구독";
+            case "학원", "학습", "도서", "교육비" -> "교육";
+            case "월세", "관리비", "공과금", "주거비" -> "주거";
+            default -> cat;
+        };
+        if ("기타".equals(cat)) cat = CategoryClassifier.classify(merchant, "");
         String key = "cat_px_" + cat;
         Bitmap cached = CACHE.get(key);
         if (cached != null) return cached;
         String[] g = switch (cat) {
             case "식비" -> new String[]{
-                    "....KKKKKK....",
-                    "..KKOOOOOOKK..",
-                    ".KOOLLOOOOOOK.",
-                    ".KOOOOOOOOOOK.",
-                    ".KOOSSSSOOOOK.",
-                    "..KKOOOOOOOK..",
-                    "....KKKKKKK...",
-                    "........KWK...",
-                    ".........KWK..",
-                    "........KKWWK.",
-                    ".......KWKKK..",
-                    "........KK....",
-                    "..............",
+                    "...KKKK.......",
+                    "..KLLLOKK.....",
+                    ".KLLLOOOOK....",
+                    ".KLOOOOOOOK...",
+                    ".KOOOOSSOOK...",
+                    ".KOOOSSSOOK...",
+                    "..KOOSSSOK....",
+                    "...KKOOKK.....",
+                    ".....KKCWK....",
+                    ".......KCWK...",
+                    "........KWWKK.",
+                    ".......KWWWWK.",
+                    "........KKKK..",
                     ".............."
             };
             case "카페" -> new String[]{
@@ -4279,7 +4292,71 @@ final class PixelCatSprites {
                     "..............",
                     ".............."
             };
-            case "문화", "구독" -> new String[]{
+            case "생활" -> new String[]{
+                    "..............",
+                    "..KKKKKKKKKK..",
+                    ".KUUUUUUUUUUK.",
+                    ".KULLLLLLLUUK.",
+                    ".KUKKKKKKKKUK.",
+                    ".KKKKYYKKKKKK.",
+                    ".KNNKYYKNNNNK.",
+                    ".KNNKKKKNNNNK.",
+                    ".KUNNNNNNNNUK.",
+                    ".KUNNNNNNNNUK.",
+                    ".KUUUUUUUUUUK.",
+                    "..KKKKKKKKKK..",
+                    "..............",
+                    ".............."
+            };
+            case "구독" -> new String[]{
+                    "..KKKKKKKK....",
+                    ".KUWWWWWWWKK..",
+                    ".KUKKKKKKCWK..",
+                    "..KCWWWWWCWK..",
+                    "..KCWBBBWCWK..",
+                    "..KCWBWBWCWK..",
+                    "..KCWBBBWCWK..",
+                    "..KCWWWWWCWK..",
+                    "..KCNNNNWCWK..",
+                    "..KCWWWWWCWK..",
+                    ".KKKKKKKKCWK..",
+                    ".KUCCCCCCUK...",
+                    "..KKKKKKKK....",
+                    ".............."
+            };
+            case "교육" -> new String[]{
+                    "..KKKKKKKKKK..",
+                    ".KNBBBBBBBBK..",
+                    ".KNBAAAAABBK..",
+                    ".KNBAWAWABBK..",
+                    ".KNBAWWWABBK..",
+                    ".KNBAWAWABBK..",
+                    ".KNBAAAAABBK..",
+                    ".KNBBBBBBBBK..",
+                    ".KNBBBBBBBBK..",
+                    ".KKKKKKKKKKK..",
+                    ".KCWWWWWWWWK..",
+                    "..KKKKKKKKKK..",
+                    "..............",
+                    ".............."
+            };
+            case "주거" -> new String[]{
+                    "......KK......",
+                    ".....KRRK.....",
+                    "....KRRRRK....",
+                    "...KRRRRRRK...",
+                    "..KRRRRRRRRK..",
+                    ".KKKKKKKKKKKK.",
+                    "..KCWWWWWWCK..",
+                    "..KCBBWWNNCK..",
+                    "..KCBBWWNNCK..",
+                    "..KCWWWWNYCK..",
+                    "..KCWWWWNNCK..",
+                    "..KKKKKKKKKK..",
+                    "..............",
+                    ".............."
+            };
+            case "문화" -> new String[]{
                     "......KK......",
                     ".....KYYK.....",
                     ".....KYYK.....",
@@ -4315,6 +4392,43 @@ final class PixelCatSprites {
         Bitmap bmp = cachedGrid(key, g);
         CACHE.put(key, bmp);
         return bmp;
+    }
+
+    /** Distinct RPG relic sprites; category food/medical icons stay ledger-specific. */
+    static Bitmap relicPixelIcon(String id) {
+        String[] grid = switch (id) {
+            case "acorn_core" -> new String[]{
+                    "......KK......", "......KNK.....", "....KKKKKK....", "...KGGMMGGK...",
+                    "..KGGGGGGGGK..", "..KKKKKKKKKK..", "...KULLLLUK...", "...KULWWLUK...",
+                    "...KULLLLUK...", "...KUNNNNUK...", "....KNNNNK....", ".....KNNK.....",
+                    "......KK......", ".............."};
+            case "storm_coil" -> new String[]{
+                    ".......KKKK...", "......KYYYK...", ".....KYYYK....", "....KYYYK.....",
+                    "...KYYYK......", "..KYYYYKKKKK..", "..KKKYYYYYYK..", ".....KYYYYK...",
+                    "....KYYYK.....", "...KYYYK......", "..KYYK........", ".KYK..........",
+                    ".KK...........", ".............."};
+            case "echo_bell" -> new String[]{
+                    ".....KKKK.....", ".....KYYK.....", "....KKKKKK....", "...KYYYYYYK...",
+                    "...KYWYYYYK...", "..KYYWYYYYYK..", "..KYYWYYYYYK..", "..KYYYYYYYYK..",
+                    ".KYYYYYYYYYYK.", ".KKKKKKKKKKKK.", ".....KLLK.....", "......KK......",
+                    "..............", ".............."};
+            case "ember_charm" -> new String[]{
+                    ".......K......", "......KRK.....", "......KORK....", ".....KOOOK....",
+                    "...K.KOOORK...", "..KRKKOOOORK..", "..KROOOYOOORK.", ".KROOOYYYOORK.",
+                    ".KROOYYYYYOOK.", ".KROOYYWYYOOK.", "..KOOYYYYOOK..", "...KOOOOOOK...",
+                    "....KKKKKK....", ".............."};
+            case "life_leaf" -> new String[]{
+                    "..........KK..", ".......KKKMGK.", ".....KKMMMMGK.", "....KMMMMMGGK.",
+                    "...KMMMWMGGTK.", "..KMMMWMGGTK..", "..KMMWMGGTK...", "..KMWMGGTK....",
+                    "...KMGGTK.....", "...KGGK.......", "..KGKK........", ".KGK..........",
+                    ".KK...........", ".............."};
+            default -> new String[]{
+                    "....KKKKKK....", "...KYYYYYYK...", "..KYKBBBBKYK..", ".KYKBWWWBBKYK.",
+                    ".KYKBWWBBBKYK.", ".KYKBWBBBBKYK.", ".KYKBBBBBBKYK.", ".KYKBBBBBBKYK.",
+                    "..KYKBBBBKYK..", "...KYYYYYYK...", "....KKYYKK....", ".....KYYK.....",
+                    "....KYYYYK....", "....KKKKKK...."};
+        };
+        return cachedGrid("relic_px_" + id, grid);
     }
 
     private static void setPx(int[][] px, int x, int y, int col) {

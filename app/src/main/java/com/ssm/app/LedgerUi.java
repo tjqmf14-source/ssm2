@@ -227,15 +227,25 @@ final class LedgerUi {
     }
 
     /** 14×14 픽셀 RPG 아이템 슬롯형 카테고리 아이콘. */
-    View categoryIcon(String category) {
-        android.graphics.Bitmap bmp = PixelCatSprites.categoryPixelIcon(category);
+    View categoryIcon(String category, String merchant) {
+        android.graphics.Bitmap bmp = PixelCatSprites.categoryPixelIcon(category, merchant);
+        return pixelItemIcon(bmp, category);
+    }
+
+    View relicIcon(String id) {
+        return pixelItemIcon(PixelCatSprites.relicPixelIcon(id), id);
+    }
+
+    private View pixelItemIcon(android.graphics.Bitmap bmp, String category) {
         ImageView image = new ImageView(context);
-        int sz = dp(24);
+        // Whole-pixel scaling and CENTER prevent ImageView from smoothing the dots again.
+        int sz = bmp.getWidth() * Math.max(1, dp(29) / bmp.getWidth());
         image.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(bmp, sz, sz, false));
-        image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        image.setPadding(dp(7), dp(7), dp(7), dp(7));
+        image.setScaleType(ImageView.ScaleType.CENTER);
+        image.setPadding(dp(5), dp(5), dp(5), dp(5));
         int[] backgrounds = {SOFT, LIME_SOFT, MIST, BRAND_TINT};
-        image.setBackground(bevelShape(backgrounds[Math.floorMod(category.hashCode(), backgrounds.length)],
+        String safeCategory = category == null ? "기타" : category;
+        image.setBackground(bevelShape(backgrounds[Math.floorMod(safeCategory.hashCode(), backgrounds.length)],
                 6, PIXEL_OUTLINE, 0xffbba07c));
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return image;

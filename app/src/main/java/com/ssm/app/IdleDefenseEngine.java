@@ -37,16 +37,16 @@ final class IdleDefenseEngine {
 
     /** 👑 10개 스테이지별 고유 보스 10종 (보스 격파 시 다음 스테이지 즉시 해금 & 자동 진입!). */
     static final List<StageBossDef> STAGE_BOSSES = List.of(
-            new StageBossDef(0, "골목 대장 치킨킹", false, "지상 보스 · 바삭한 야식 유혹의 군주"),
-            new StageBossDef(1, "심야 숲 늑대 상인", false, "지상 보스 · 붉은 망토의 충동 거래상"),
-            new StageBossDef(2, "벚꽃 디저트 마녀", true,  "공중 보스 ✈️ · 마카롱 폭풍을 부르는 마녀"),
-            new StageBossDef(3, "맹독 거대 버섯 군주", false, "지상 보스 · 포자 함정의 거대 버섯왕"),
-            new StageBossDef(4, "폭풍 세일 그리폰", true,  "공중 보스 ✈️ · 특가 번개를 내리는 알프스 괴수"),
-            new StageBossDef(5, "단풍 택배 황제 골렘", false, "지상 보스 · 무적 갑주의 초대형 택배 거인"),
-            new StageBossDef(6, "심해 구독 크라켄", false, "지상 보스 · 매달 빠져나가는 7촉수 괴수"),
-            new StageBossDef(7, "설산 빙하 예티 제왕", false, "지상 보스 · 동결 주먹의 설산 최강자"),
-            new StageBossDef(8, "천공 번개 할부 드래곤", true, "공중 보스 ✈️ · 구름 위 할부 청뢰의 용"),
-            new StageBossDef(9, "오로라 공허 마왕", true,  "최종 공중 보스 ✈️ · 모든 충동소비의 근원")
+            new StageBossDef(0, "굶주린 사슬 오우거", false, "지상 보스 · 가마솥 철퇴와 사슬 갑주"),
+            new StageBossDef(1, "천년수 고목왕", false, "지상 보스 · 뿌리 왕관과 숲의 심장"),
+            new StageBossDef(2, "구미호 월영", true, "공중 보스 · 아홉 꼬리의 벚꽃 요괴"),
+            new StageBossDef(3, "포자 여왕 아라크네", false, "지상 보스 · 독버섯 거미의 모후"),
+            new StageBossDef(4, "뇌조 카라스", true, "공중 보스 · 번개 날개의 절벽 지배자"),
+            new StageBossDef(5, "움직이는 철의 성채", false, "지상 보스 · 태엽 심장과 황동 포대"),
+            new StageBossDef(6, "심해룡 레비아탄", false, "지상 보스 · 심연의 송곳니와 촉수"),
+            new StageBossDef(7, "빙하 거수 베헤모스", false, "지상 보스 · 상아와 수정 빙갑"),
+            new StageBossDef(8, "성운룡 아스트라", true, "공중 보스 · 별빛 날개와 우주 비늘"),
+            new StageBossDef(9, "일식의 군주 에레보스", true, "최종 보스 · 공허 왕관과 여섯 개의 팔")
     );
 
     static StageBossDef stageBossFor(int worldIndex) {
@@ -298,6 +298,7 @@ final class IdleDefenseEngine {
     // =========================================================================
 
     static CombatRole roleOf(AnimalCatalog.Species sp) {
+        if (LegendaryHealer.isHealer(sp)) return CombatRole.SUPPORT;
         if (sp == null) return CombatRole.MELEE;
         if ("BLACK_TORTOISE".equals(sp.id())) return CombatRole.TANK;
         if ("WHITE_TIGER_GOD".equals(sp.id())) return CombatRole.MELEE;
@@ -318,6 +319,7 @@ final class IdleDefenseEngine {
     static String skillNameOf(AnimalCatalog.Species sp) {
         if (sp == null) return "기본 공격";
         return switch (sp.id()) {
+            case "LUNAR_KIRIN" -> "월광 생명의 샘";
             case "AZURE_DRAGON" -> "청룡 뇌전폭풍";
             case "WHITE_TIGER_GOD" -> "백호 섬광질풍참";
             case "VERMILION_BIRD" -> "주작 홍련불새";
@@ -349,6 +351,7 @@ final class IdleDefenseEngine {
     static String skillDescOf(AnimalCatalog.Species sp) {
         if (sp == null) return "";
         return switch (sp.id()) {
+            case "LUNAR_KIRIN" -> "HP 75% 이하 시 8초마다 최대 HP 22~30% 회복 · 적이 없어도 발동";
             case "AZURE_DRAGON" -> "화면 전체 번개 낙하(320% 피해) + 아군 공속 +30%";
             case "WHITE_TIGER_GOD" -> "전방 초고속 참격(400% 피해) + 보스 방어 관통";
             case "VERMILION_BIRD" -> "불꽃 유성우 폭격(360% 광역) + 화상 지속 피해";
@@ -483,6 +486,7 @@ final class IdleDefenseEngine {
         boolean shiny = context != null && AddictiveGameEngine.isShinyFound(context, sp.id());
         AnimalTrait tr = traitOf(context, sp.id());
         float base = rarityBasePower(sp.rarity()) * starMultiplier(star) * tr.atkMult * (shiny ? 1.25f : 1.0f);
+        if (LegendaryHealer.isHealer(sp)) base *= 0.35f; // Healing guardian trades burst damage for sustain.
         float worldBonus = 1.0f + Math.min(10, sp.worldIndex()) * 0.08f;
         return base * worldBonus * Math.max(1f, squadMult);
     }
@@ -521,6 +525,25 @@ final class IdleDefenseEngine {
             }
         }
         ed.putString("squad_" + slotIndex, safeId).apply();
+    }
+
+    /** First miniboss rescue; repeat victories never replace an existing companion or duplicate the discovery. */
+    static boolean unlockLegendaryHealer(Context context) {
+        synchronized (TransactionRepository.SYNC_LOCK) {
+            var healer = AnimalCatalog.findById(LegendaryHealer.HEALER_ID);
+            if (!AdventureDex.recordDiscovery(context, healer.dexId())) return false;
+            AddictiveGameEngine.recordAnimalEncounter(context, healer.id(), false, 1);
+            int slots = unlockedSquadSlots(SsmGameEngine.loadProfile(context).level());
+            List<String> equipped = squadIds(context);
+            boolean joinedSquad = false;
+            for (int i = 0; i < slots; i++) if (equipped.get(i).isEmpty()) {
+                setSquadSlot(context, i, healer.id());
+                joinedSquad = true;
+                break;
+            }
+            if (joinedSquad && WorldAdventureEngine.selectedPartner(context) == null) WorldAdventureEngine.setSelectedPartner(context, healer.id());
+            return true;
+        }
     }
 
     /** 발견한 동물 중 전투력이 가장 높은 동물을 해금된 슬롯 수(Lv.1~99: 1마리 / Lv.100+: 2마리)만큼 자동 편성! */

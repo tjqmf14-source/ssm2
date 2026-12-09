@@ -1,5 +1,27 @@
 # 씀 가계부 (SSM) 작업 인수인계 문서 (HANDOFF)
 
+> **2026-12-09 최신 작업:** 3.3.0 몬스터 30종·중간보스 10종·보스 10종·레이드 용 도트 개편, 전설 힐러 루미아와 몬스터 도감 추가. USB 개인 앱 업데이트·거래 181건 내용 지문 일치, 단위 87건·실기기 41건 통과. GitHub 이어하기 브랜치는 `ssm2/renewal/ssm-3.0-cheese-cat`입니다. [최신 검증 기록](docs/implementation/monster-overhaul-result.md), [3.2 검증 기록](docs/implementation/idle-moments-result.md). 아래는 이전 3.0 작업 당시 기록입니다.
+
+
+## 집에서 이어하기 — 3.3.0
+
+```sh
+git clone --branch renewal/ssm-3.0-cheese-cat https://github.com/tjqmf14-source/ssm2.git
+cd ssm2
+```
+
+이미 클론해 두었다면 해당 저장소에서 `git fetch origin`, `git switch renewal/ssm-3.0-cheese-cat`, `git pull --ff-only`를 순서대로 실행합니다. 이 저장소의 기본 `main`은 예전 버전이므로 작업 브랜치를 확인하세요.
+
+- JDK 17, Android SDK 36 필요. 이 맥의 `/tmp/sseum-devtools`는 로컬 개발 도구 경로이며 집 컴퓨터에서는 새 환경의 SDK 경로를 사용합니다.
+- 실행 확인: `./gradlew testDebugUnitTest assembleDebug`. 단위 87건·실기기 41건 검증 기록은 아래 최신 문서 참고.
+- `./gradlew lintDebug`는 기존 Lint 17건 때문에 실패합니다. 다음 정리 작업 대상으로 남아 있습니다.
+- 계측 테스트는 DB를 지우므로 반드시 검수 전용 `-PssmApplicationId=com.ssm.app.momentsqa` 옵션으로 빌드·실행합니다.
+- 개인 휴대폰은 동일 서명으로 3.3.0 설치 완료, 거래 181건 내용 지문 보존 확인. 서명 키와 개인 앱 데이터 사본은 GitHub가 아닌 이 맥의 보호된 로컬 보관 경로에 있습니다.
+- 최신 기능: 거래 도트 아이콘, 공격 모션, 오프라인 사건 리플레이, 3칸 유물 회로, 스테이지 잡몹 30종·중간/최종보스 각10종·레이드 용, 전설 힐러 루미아, 몬스터 도감.
+
+---
+
+
 - **최종 갱신 시각**: 2026-12-08 17:43 KST
 - **작업 주체**: Codex → Google Antigravity 연속 개발 완료 (집에서 Codex 또는 Antigravity로 즉시 이어서 개발 가능)
 - **프로젝트 경로**: `/Users/imac/Documents/ChatGPT/씀 가계부`

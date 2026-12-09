@@ -104,7 +104,7 @@ final class AnimalCatalog {
         RARE("레어", 0xff3b87d6, 0xffe6f2fc, 1.30f),
         EPIC("에픽", 0xff8b5ce0, 0xfff1eaff, 1.55f),
         UNIQUE("유니크", 0xffd96b27, 0xfffdebd8, 1.85f),
-        MYTHIC("4대 전설 👑", 0xffd49412, 0xfffff4cc, 2.50f);
+        MYTHIC("전설 성수 👑", 0xffd49412, 0xfffff4cc, 2.50f);
 
         final String label;
         final int color;
@@ -122,7 +122,7 @@ final class AnimalCatalog {
     record Species(
             String id,
             String name,
-            int worldIndex,     // 0..9 (SsmGameEngine.WORLDS 인덱스), 10 = 4대 전설 성수
+            int worldIndex,     // 0..9 (SsmGameEngine.WORLDS 인덱스), 10 = 전설 성수
             Shape shape,
             int features,
             int primary,        // 주 털/몸 색
@@ -163,7 +163,7 @@ final class AnimalCatalog {
         if (s == null) return MotionKind.TROTTING_BOUNCE;
         return switch (s.id()) {
             // 1. 깡충 탄력 점프
-            case "BUNNY", "SNOW_HARE", "WALLABY", "QUOKKA", "FAWN" -> MotionKind.SPRING_HOP;
+            case "BUNNY", "SNOW_HARE", "WALLABY", "QUOKKA", "FAWN", "LUNAR_KIRIN" -> MotionKind.SPRING_HOP;
             // 2. 개구리 꾹→퍽 대도약
             case "FROG", "TOAD" -> MotionKind.FROG_BOING;
             // 3. 뒤뚱뒤뚱 펭귄·오리·돼지·물범 걸음
@@ -342,7 +342,7 @@ final class AnimalCatalog {
             case "CALF", "DEER", "BOAR", "FLAMINGO", "FAWN", "ALPACA", "PONY", "EAGLE",
                  "MTN_GOAT", "LLAMA", "BIGHORN", "CRANE", "CAPYBARA", "SWAN", "PELICAN",
                  "HERON", "SEAL", "REINDEER", "WOLF", "SNOW_LEOPARD", "NARWHAL",
-                 "GRIFFIN", "PHOENIX" -> SizeTier.LARGE;
+                 "GRIFFIN", "PHOENIX", "LUNAR_KIRIN" -> SizeTier.LARGE;
             // 초대형 (압도적 대형 동물 + 4대 전설 성수!)
             case "BEAR", "ELK", "POLAR_BEAR", "WALRUS", "PANDA", "GIRAFFE", "ELEPHANT",
                  "ZEBRA", "MOOSE", "UNICORN", "STAR_DRAGON",
@@ -496,10 +496,23 @@ final class AnimalCatalog {
             sp("BLACK_TORTOISE", "현무 겐부", 10, Shape.SHELL_CREATURE, F_GLOW, 0xff2c5c6b, 0xff62d4c8, 0xfff8d55c, MoveStyle.WANDER)
     );
 
-    static List<Species> allWithLegends() {
-        List<Species> combined = new ArrayList<>(ALL.size() + LEGENDARY_FOUR.size());
-        combined.addAll(ALL);
+    /** 달빛 치유 성수: 첫 미니보스 격퇴로 만나는 독립 지원 동물. */
+    static final List<Species> LEGENDARY_HEALERS = List.of(
+            sp("LUNAR_KIRIN", "월광 기린 루미아", 10, Shape.DEER_ANTLER,
+                    F_HORN_BRANCH | F_MANE | F_GLOW, 0xfff7fff9, 0xff92e5cc, 0xffc4adef, MoveStyle.HOP)
+    );
+
+    static List<Species> legends() {
+        List<Species> combined = new ArrayList<>(LEGENDARY_FOUR.size() + LEGENDARY_HEALERS.size());
         combined.addAll(LEGENDARY_FOUR);
+        combined.addAll(LEGENDARY_HEALERS);
+        return combined;
+    }
+
+    static List<Species> allWithLegends() {
+        List<Species> combined = new ArrayList<>(ALL.size() + LEGENDARY_FOUR.size() + LEGENDARY_HEALERS.size());
+        combined.addAll(ALL);
+        combined.addAll(legends());
         return combined;
     }
 
@@ -510,6 +523,7 @@ final class AnimalCatalog {
             case "WHITE_TIGER_GOD" -> "서방의 번개 성수 · 레이드·보스 +40% · 격퇴 +3●";
             case "VERMILION_BIRD" -> "남방의 불꽃 성수 · 알 부화·피버 충전 2배!";
             case "BLACK_TORTOISE" -> "북방의 별빛 성수 · 오프라인 창고 +4시간 · 잭팟 +0.5x";
+            case "LUNAR_KIRIN" -> "첫 미니보스 격퇴 시 합류 · 적 표적과 관계없이 냥이 HP 75% 이하일 때 8초마다 치유";
             default -> "";
         };
     }
@@ -539,7 +553,7 @@ final class AnimalCatalog {
 
     static Species findById(String id) {
         if (id == null) return ALL.get(0);
-        for (Species s : LEGENDARY_FOUR) {
+        for (Species s : legends()) {
             if (s.id().equals(id)) return s;
         }
         for (Species s : ALL) {
@@ -719,8 +733,52 @@ final class AnimalCatalog {
         int light = tint(p, 0.22f);
         int darkA = shade(a, 0.78f);
 
-        // ===== 👑 4대 전설의 성수 & 종별 전용 고유 실루엣 우선 처리 =====
+        // ===== 👑 전설 성수 & 종별 전용 고유 실루엣 우선 처리 =====
         switch (id) {
+            case "LUNAR_KIRIN" -> {
+                // 루미아: 가는 사슴 다리, 옥빛 가지뿔, 별 이마와 라일락빛 흐르는 갈기.
+                int jadeShade = 0xff58b9a9;
+                int lilacShade = 0xff9c83cb;
+                // 바람에 흐르는 리본 꼬리와 뒷다리 (몸 뒤쪽)
+                line(g, 6, 13, 3, 11 - step, a);
+                line(g, 3, 11 - step, 1, 14 - step, a);
+                set(g, 2, 14 - step, s);
+                line(g, 8, 15, 6 - step, 19, jadeShade);
+                line(g, 13, 15, 12 + step, 19, jadeShade);
+                // 길고 날렵한 순백 몸통 + 옥빛 배, 진주빛 등
+                oval(g, 10.0f, 13.5f, 5.1f, 2.8f, p);
+                oval(g, 10.5f, 15f, 3.6f, 1.3f, s);
+                line(g, 7, 11, 12, 11, WHITE);
+                // 솟은 목 뒤로 길게 흘러내리는 두 갈래 갈기
+                line(g, 14, 7, 12, 12, lilacShade);
+                line(g, 13, 8, 10, 13 + step, a);
+                line(g, 12, 11, 9, 14 + step, a);
+                pill(g, 13, 8, 16, 14, p);
+                line(g, 15, 10, 15, 13, s);
+                // 길쭉한 머리, 뾰족 귀, 보석 같은 눈
+                oval(g, 17.1f, 7.9f, 3.0f, 2.1f, p);
+                line(g, 14, 7, 12, 5, p); set(g, 13, 6, a);
+                line(g, 17, 6, 19, 4, p); set(g, 18, 5, s);
+                rect(g, 19, 8, 21, 9, p); set(g, 21, 8, jadeShade);
+                eye(g, 18, 8, true); set(g, 19, 9, BLUSH);
+                // 서로 다른 높이로 뻗은 옥빛 발광 가지뿔
+                line(g, 14, 6, 12, 2, s); line(g, 12, 3, 9, 2, s);
+                line(g, 12, 3, 13, 1, s); set(g, 9, 1, WHITE);
+                line(g, 16, 5, 16, 1, s); line(g, 16, 3, 19, 1, s);
+                set(g, 16, 1, WHITE); set(g, 19, 1, WHITE);
+                // 이마의 작은 별과 몸의 별자리 룬
+                set(g, 16, 6, GOLD); set(g, 15, 7, GOLD);
+                set(g, 16, 7, WHITE); set(g, 17, 7, GOLD); set(g, 16, 8, GOLD);
+                set(g, 8, 13, a); set(g, 9, 12, a); set(g, 9, 14, WHITE); set(g, 10, 13, a);
+                // 가는 앞다리 + 빛나는 옥색 발굽, 프레임별 가벼운 도약
+                line(g, 7, 15, 8 + step, 20, p);
+                line(g, 14, 14, 16 - step, 20, p);
+                rect(g, 7 + step, 20, 9 + step, 20, s);
+                rect(g, 15 - step, 20, 17 - step, 20, s);
+                set(g, 7 + step, 19, a); set(g, 16 - step, 19, a);
+                set(g, 3, 6 + step, WHITE); set(g, 22, 14 - step, s);
+                return;
+            }
             case "AZURE_DRAGON" -> {
                 // 청룡 아오류: S자 하늘을 가르는 에메랄드 동양 용 + 황금 사슴뿔 + 긴 수염 + 빛나는 여의주!
                 line(g, 2, 14 - step, 6, 17, p); line(g, 3, 13 - step, 7, 16, s); // 꼬리 물결

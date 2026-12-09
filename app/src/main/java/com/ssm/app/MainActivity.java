@@ -176,6 +176,8 @@ public final class MainActivity extends Activity {
     private int selectedCalendarDay = -1;
     private boolean checkedInThisSession;
     private boolean evolutionDialogShowing;
+    private boolean activityResumed;
+    private String promptedMomentId = "";
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -412,6 +414,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
+        if (!isChangingConfigurations()) {
+            try (AdventureMomentsStore store = new AdventureMomentsStore(this)) {
+                store.markAway(System.currentTimeMillis());
+            }
+        }
         unregisterReceiver(receiver);
         if (!isChangingConfigurations()) {
             sessionUnlocked = false;
@@ -424,6 +431,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        activityResumed = true;
+        AnimalCatalog.Species storyPartner = WorldAdventureEngine.selectedPartner(this);
+        SsmGameEngine.PlayerProfile storyProfile = SsmGameEngine.loadProfile(this);
+        SsmGameEngine.WorldDef storyWorld = SsmGameEngine.worldById(storyProfile.selectedWorld());
+        try (AdventureMomentsStore store = new AdventureMomentsStore(this)) {
+            store.onReturn(System.currentTimeMillis(), IdleTycoonEngine.maxStorageHours(this) * 60,
+                    storyPartner == null ? "치즈냥이" : storyPartner.name(), storyWorld.name());
+        }
         if (!ledgerVisible && welcomeVisible) {
             welcomeStarted = SystemClock.elapsedRealtime();
             timer.postDelayed(enterLedger, welcomeRemaining);
@@ -445,6 +460,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        activityResumed = false;
         if (!ledgerVisible && welcomeVisible && welcomeStarted != 0) {
             welcomeRemaining = Math.max(0, welcomeRemaining - (SystemClock.elapsedRealtime() - welcomeStarted));
             welcomeStarted = 0;
@@ -620,6 +636,22 @@ public final class MainActivity extends Activity {
         renderNavigation();
         int savedPosition = scrollPositions[page.ordinal()];
         scroll.post(() -> scroll.scrollTo(0, savedPosition));
+        content.post(this::maybeShowOfflineStory);
+    }
+
+    private void maybeShowOfflineStory() {
+        if (!activityResumed || !ledgerVisible || !canShowSensitive() || isDestroyed() || isFinishing()
+                || evolutionDialogShowing || pendingQuickAdd || privateDialogs.hasOpenDialogs()) return;
+        try (AdventureMomentsStore store = new AdventureMomentsStore(this)) {
+            OfflineStoryEngine.Story story = store.pending();
+            if (story == null || promptedMomentId.equals(story.id())) return;
+            promptedMomentId = story.id();
+            AdventureMomentsDialogs.showReplay(this, ui, privateDialogs, story, false, false, this::refresh);
+        }
+    }
+
+    private void refreshRelicCircuit() {
+        if (persistentScene != null) persistentScene.refreshCombatState();
     }
 
     private LinearLayout header() {
@@ -1772,7 +1804,7 @@ public final class MainActivity extends Activity {
         row.setOnClickListener(v -> showTransactionDetails(tx));
         String category = tx.category.isBlank() ? "기타" : tx.category;
         String merchant = tx.merchant.isBlank() ? "거래" : tx.merchant;
-        row.addView(ui.categoryIcon(category), new LinearLayout.LayoutParams(ui.dp(43), ui.dp(43)));
+        row.addView(ui.categoryIcon(category, merchant), new LinearLayout.LayoutParams(ui.dp(43), ui.dp(43)));
 
         LinearLayout names = ui.column();
         TextView name = ui.text(merchant, 15, INK, true);
@@ -2182,6 +2214,15 @@ public final class MainActivity extends Activity {
         ui.add(idleCard, idleBtnRow, 9);
         ui.add(content, idleCard, 12);
 
+        LinearLayout momentsCard = ui.card(14);
+        momentsCard.addView(ui.heading("집사가 없는 사이에…", 17));
+        ui.add(momentsCard, ui.text("친구들의 오프라인 모험과 발견한 유물을 확인하세요.", 12, MUTED, false), 4);
+        ui.add(momentsCard, ui.button("캠프 사건 기록 · 리플레이", true,
+                v -> AdventureMomentsDialogs.showHub(this, ui, privateDialogs, this::refresh)), 8);
+        ui.add(momentsCard, ui.button("유물 연쇄 회로 · 장착 / 조합", true,
+                v -> AdventureMomentsDialogs.showCircuit(this, ui, privateDialogs, this::refreshRelicCircuit)), 8);
+        ui.add(content, momentsCard, 12);
+
         // 2.7. 🏕️ 5번: 진짜 RPG 거점 카드 — 🧪 회복 포션 약초밭 + 🥊 허수아비 오프라인 수련장!
         int curPotions = IdleDefenseEngine.potionCount(this);
         boolean herbReady = IdleDefenseEngine.canHarvestFreeHerb(this, nowMs);
@@ -2570,6 +2611,8 @@ public final class MainActivity extends Activity {
 
     /** 모험 > 도감 탭: 100종 숲속 동물 도감(동행 파트너 지정) + 탐험 구역 · 희귀 현상 도감 */
     private void renderAdventureDex(SsmGameEngine.PlayerProfile profile) {
+        ui.add(content, ui.button("몬스터 도감 · 스테이지별 잡몹 / 보스", false,
+                v -> MonsterBestiaryDialog.show(this, ui, privateDialogs)), 10);
         java.util.Set<String> discovered = AdventureDex.discoveredIds(this);
         int animalFoundTotal = 0;
         for (AnimalCatalog.Species sp : AnimalCatalog.ALL) {
@@ -2630,23 +2673,23 @@ public final class MainActivity extends Activity {
 
         // 0.8. 👑 4대 전설의 성수 (청룡 · 백호 · 주작 · 현무) 전용 신화 도감 카드
         int mythicFound = 0;
-        for (AnimalCatalog.Species ms : AnimalCatalog.LEGENDARY_FOUR) {
+        for (AnimalCatalog.Species ms : AnimalCatalog.legends()) {
             if (discovered.contains(ms.dexId())) mythicFound++;
         }
         AnimalCatalog.Species activePartner = WorldAdventureEngine.selectedPartner(this);
         LinearLayout mythicCard = ui.gamePanel(BRAND_DARK, GOLD, 0xff1e120b, 22, 16);
         LinearLayout myHead = ui.row();
-        ui.weight(myHead, ui.text("👑 4대 전설의 성수", 17, GOLD, true), 0);
-        myHead.addView(ui.gameBadge(mythicFound + " / 4 강림", GOLD, BRAND_DARK, 0));
+        ui.weight(myHead, ui.text("👑 전설의 성수 · 치유의 기린", 17, GOLD, true), 0);
+        myHead.addView(ui.gameBadge(mythicFound + " / " + AnimalCatalog.legends().size() + " 강림", GOLD, BRAND_DARK, 0));
         mythicCard.addView(myHead);
-        ui.add(mythicCard, ui.text("황금 전설 알 · 황금 츄르 · 피버 탐험에서 극희귀 확률로 강림하는 4대 수호 성수!", 11, HERO_MUTED, false), 4);
+        ui.add(mythicCard, ui.text("4대 수호 성수와 치유의 기린 루미아! 루미아는 첫 5웨이브 중간보스를 격파하면 합류해요.", 11, HERO_MUTED, false), 4);
         LinearLayout mythRow = null;
-        for (int mi = 0; mi < AnimalCatalog.LEGENDARY_FOUR.size(); mi++) {
+        for (int mi = 0; mi < AnimalCatalog.legends().size(); mi++) {
             if (mi % 2 == 0) {
                 mythRow = ui.row();
                 ui.add(mythicCard, mythRow, 8);
             }
-            AnimalCatalog.Species ms = AnimalCatalog.LEGENDARY_FOUR.get(mi);
+            AnimalCatalog.Species ms = AnimalCatalog.legends().get(mi);
             boolean mFound = discovered.contains(ms.dexId());
             boolean mPartner = activePartner != null && activePartner.id().equals(ms.id());
             LinearLayout mCell = ui.column();
@@ -2679,11 +2722,12 @@ public final class MainActivity extends Activity {
             mIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             mTop.addView(mIcon, new LinearLayout.LayoutParams(ui.dp(46), ui.dp(42)));
             LinearLayout mInfo = ui.column();
-            mInfo.addView(ui.pixelLabel(mPartner ? "★ 동행 중" : "4대 전설 👑", 9, GOLD));
+            mInfo.addView(ui.pixelLabel(mPartner ? "★ 동행 중" : "전설 성수 👑", 9, GOLD));
             mInfo.addView(ui.text(mFound ? ms.name() : "??? (미발견)", 12, mFound ? SURFACE : HERO_MUTED, true));
             ui.weight(mTop, mInfo, 6);
             mCell.addView(mTop);
-            ui.add(mCell, ui.text(mFound ? AnimalCatalog.mythicGuardianHint(ms) : "황금 알·황금 츄르·피버에서 출현",
+            ui.add(mCell, ui.text(mFound ? AnimalCatalog.mythicGuardianHint(ms)
+                            : (LegendaryHealer.isHealer(ms) ? "첫 중간보스 격파 시 합류 · HP 회복" : "황금 알·황금 츄르·피버에서 출현"),
                     10, mFound ? GOLD : HERO_MUTED, false), 4);
             ui.weight(mythRow, mCell, mi % 2 == 0 ? 0 : 8);
         }
@@ -4683,7 +4727,7 @@ public final class MainActivity extends Activity {
         LinearLayout copy = ui.column();
         LinearLayout titleLine = ui.row();
         titleLine.addView(ui.text("지출냥이", 22, SURFACE, true));
-        TextView ver = ui.pixelLabel("3.1", 11, BRAND_DARK);
+        TextView ver = ui.pixelLabel("3.3", 11, BRAND_DARK);
         ver.setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
         ver.setBackground(ui.shape(GOLD, 99, 0));
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2);

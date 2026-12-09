@@ -39,4 +39,9 @@ final class PrivateDialogs {
         for (Dialog dialog : open.toArray(new Dialog[0])) dialog.cancel();
         open.clear();
     }
+
+    boolean hasOpenDialogs() {
+        for (Dialog dialog : open) if (dialog.isShowing()) return true;
+        return false;
+    }
 }

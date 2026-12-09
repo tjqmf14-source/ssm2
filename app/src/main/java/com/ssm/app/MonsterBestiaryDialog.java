@@ -42,7 +42,6 @@ final class MonsterBestiaryDialog {
                     "중간보스 · " + (mid.aerial() ? "공중" : "지상") + " · 첫 격파 시 치유 성수 루미아 합류");
             var boss = IdleDefenseEngine.stageBossFor(stage[0]);
             addBoss(activity, ui, root, MonsterSprites.boss(stage[0], 0), "10웨이브 · " + boss.name(), boss.subtitle());
-            addBoss(activity, ui, root, MonsterSprites.raidDragon(0), "탭 레이드 · 심장로 드래곤", "날개 막 · 용비늘 갑주 · 불꽃 심장 · 연타 격퇴");
         };
         render[0].run();
         ScrollView scroll = new ScrollView(activity); scroll.addView(root);

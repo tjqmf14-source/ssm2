@@ -39,28 +39,55 @@ final class LedgerUi {
     static final int HERO_MUTED = 0xfff5dfc6;  // Parchment Text on Dark Wood
     static final int PIXEL_OUTLINE = 0xff1e120b;
 
+    private static Typeface cachedPixelRegular;
+    private static Typeface cachedPixelBold;
+    private static boolean pixelFontLoaded;
     private final Context context;
 
     LedgerUi(Context context) {
         this.context = context;
     }
 
+    /** 앱 전역 고가독성 픽셀 RPG 한글 폰트 (갈무리11 정체 + 전용 볼드체, 가짜 볼드 번짐 0%!). */
+    static Typeface pixelTypeface(Context context) {
+        return pixelTypeface(context, true);
+    }
+
+    static Typeface pixelTypeface(Context context, boolean bold) {
+        if (!pixelFontLoaded) {
+            pixelFontLoaded = true;
+            if (context != null) {
+                try {
+                    cachedPixelRegular = Typeface.createFromAsset(context.getAssets(), "fonts/galmuri11.ttf");
+                    cachedPixelBold = Typeface.createFromAsset(context.getAssets(), "fonts/galmuri11_bold.ttf");
+                } catch (Exception ignored) {
+                    cachedPixelRegular = Typeface.MONOSPACE;
+                    cachedPixelBold = Typeface.DEFAULT_BOLD;
+                }
+            }
+        }
+        if (bold) return cachedPixelBold != null ? cachedPixelBold : Typeface.DEFAULT_BOLD;
+        return cachedPixelRegular != null ? cachedPixelRegular : Typeface.MONOSPACE;
+    }
+
     TextView text(String label, float size, int color, boolean bold) {
         TextView view = new TextView(context);
         view.setText(label);
-        view.setTextSize(size);
+        view.setTextSize(Math.max(13.5f, size + 2.2f));
         view.setTextColor(color);
-        view.setTypeface(Typeface.create(bold ? "sans-serif-black" : "sans-serif-medium", Typeface.NORMAL));
+        view.setTypeface(pixelTypeface(context, bold), Typeface.NORMAL);
+        view.setLetterSpacing(0.01f);
         return view;
     }
 
-    /** Retro pixel-flavored monospace label for RPG levels, coins, damage, badges, and menus. */
+    /** Retro pixel-flavored label for RPG levels, coins, damage, badges, and menus. */
     TextView pixelLabel(String label, float size, int color) {
         TextView view = new TextView(context);
         view.setText(label);
-        view.setTextSize(size);
+        view.setTextSize(Math.max(12.5f, size + 2.2f));
         view.setTextColor(color);
-        view.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        view.setTypeface(pixelTypeface(context, true), Typeface.NORMAL);
+        view.setLetterSpacing(0.01f);
         return view;
     }
 
@@ -114,6 +141,226 @@ final class LedgerUi {
         return tile;
     }
 
+    /** 핀터레스트 게임 로비 스타일 부드러운 3D 플로팅 타일 (테이블 박스 느낌 제거 · 둥근 게임 버튼!). */
+    Drawable softGameSurface(int fill, int shadowColor, int radiusDp) {
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(shadowColor);
+        base.setCornerRadius(dp(radiusDp));
+
+        GradientDrawable top = new GradientDrawable();
+        top.setColor(fill);
+        top.setCornerRadius(dp(radiusDp));
+
+        GradientDrawable gloss = new GradientDrawable();
+        gloss.setColor(0x00000000);
+        gloss.setCornerRadius(dp(Math.max(4, radiusDp - 2)));
+        gloss.setStroke(Math.max(1, dp(1.2f)), 0x44ffffff);
+
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{base, top, gloss});
+        layer.setLayerInset(1, 0, 0, 0, dp(4));
+        layer.setLayerInset(2, dp(2), dp(2), dp(2), dp(6));
+        return layer;
+    }
+
+    RippleDrawable softGameRipple(int fill, int shadowColor, int radiusDp) {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(SURFACE);
+        mask.setCornerRadius(dp(radiusDp));
+        return new RippleDrawable(ColorStateList.valueOf(0x33ffd452),
+                softGameSurface(fill, shadowColor, radiusDp), mask);
+    }
+
+    /** 둥근 게임 캡슐 배지 (큰 가독성 11.5sp). */
+    TextView gamePill(String label, int fill, int textColor) {
+        TextView pill = pixelLabel(label, 11.5f, textColor);
+        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(fill);
+        bg.setCornerRadius(dp(99));
+        pill.setBackground(bg);
+        return pill;
+    }
+
+    /**
+     * 네모 박스 0%! 진짜 모바일 픽셀 RPG HUD 스타일 플로팅 픽셀 아이콘 버튼:
+     * - 배경 박스 없이 54dp 대형 픽셀아트 아이콘 + 은은한 바닥 그림자 + 우상단 알림 배지 + 14sp 굵은 라벨!
+     */
+    LinearLayout floatingPixelAction(PixelMenuIcons.Id iconId, String title, String badgeText,
+                                     int badgeFill, int badgeTextCol, boolean highlightGlow,
+                                     View.OnClickListener onClick) {
+        return floatingSpriteAction(PixelMenuIcons.get(iconId), 54, 54, title, badgeText,
+                badgeFill, badgeTextCol, highlightGlow, onClick);
+    }
+
+    /** 임의의 픽셀 비트맵(보스·동물·아이템·메뉴 아이콘)을 네모 박스 없이 자유롭게 띄우는 게임 오브젝트 버튼 (4열 밀착 최적화). */
+    LinearLayout floatingSpriteAction(android.graphics.Bitmap bmp, int iconWdp, int iconHdp,
+                                      String title, String badgeText,
+                                      int badgeFill, int badgeTextCol, boolean highlightGlow,
+                                      View.OnClickListener onClick) {
+        LinearLayout wrap = column();
+        wrap.setGravity(Gravity.CENTER_HORIZONTAL);
+        wrap.setPadding(dp(2), dp(5), dp(2), dp(7));
+
+        android.widget.FrameLayout stage = new android.widget.FrameLayout(context);
+        int stageH = dp(iconHdp + 10);
+
+        // 1. 오브젝트 바닥 그림자 (네모 박스 대신 3D 게임 바닥 타원 그림자!)
+        View shadow = new View(context);
+        GradientDrawable shBg = new GradientDrawable();
+        shBg.setShape(GradientDrawable.OVAL);
+        shBg.setColor(highlightGlow ? 0x55f8cc46 : 0x262b1d16);
+        shadow.setBackground(shBg);
+        android.widget.FrameLayout.LayoutParams slp = new android.widget.FrameLayout.LayoutParams(
+                dp(highlightGlow ? iconWdp + 6 : Math.max(24, iconWdp - 8)),
+                dp(highlightGlow ? iconHdp + 2 : 10),
+                highlightGlow ? Gravity.CENTER : (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        stage.addView(shadow, slp);
+
+        // 2. 선명한 도트 픽셀 스프라이트 (PixelSpriteView로 메모리 낭비 없이 100% 칼같은 도트!)
+        PixelSpriteView iv = new PixelSpriteView(context, bmp);
+        stage.addView(iv, new android.widget.FrameLayout.LayoutParams(
+                dp(iconWdp), dp(iconHdp), Gravity.CENTER));
+
+        // 3. 우상단 플로팅 알림 배지 (있을 때만)
+        if (badgeText != null && !badgeText.isEmpty()) {
+            TextView b = pixelLabel(badgeText, 10f, badgeTextCol);
+            b.setPadding(dp(5), dp(1), dp(5), dp(1));
+            GradientDrawable bBg = new GradientDrawable();
+            bBg.setColor(badgeFill);
+            bBg.setCornerRadius(dp(99));
+            bBg.setStroke(Math.max(2, dp(1.2f)), PIXEL_OUTLINE);
+            b.setBackground(bBg);
+            b.setMaxLines(1);
+            stage.addView(b, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.END));
+        }
+        wrap.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, stageH));
+
+        // 4. 크고 또렷한 도트 한글 라벨!
+        TextView titleTv = text(title, 13f, BRAND_DARK, true);
+        titleTv.setGravity(Gravity.CENTER);
+        titleTv.setMaxLines(1);
+        titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = dp(3);
+        wrap.addView(titleTv, tlp);
+
+        wrap.setOnClickListener(v -> {
+            SsmHaptics.tick(v);
+            if (onClick != null) onClick.onClick(v);
+        });
+        SsmHaptics.attachSpringPress(wrap, 0.90f);
+        return wrap;
+    }
+
+    /** 세련된 여백 + 1dp 은은한 픽셀 헤어라인 구분선 (무겁고 굵은 갈색 줄 완전 삭제!). */
+    View woodShelfPlank() {
+        LinearLayout wrap = column();
+        wrap.setPadding(dp(12), dp(4), dp(12), dp(4));
+        View hairline = new View(context);
+        hairline.setBackgroundColor(0x1f2b1d16);
+        wrap.addView(hairline, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
+        return wrap;
+    }
+
+    /** 감각적인 16비트 픽셀 RPG 섹션 헤더 (작은 황금 픽셀 다이아몬드 + 큰 도트 타이틀 + 우측 상태 캡슐). */
+    LinearLayout sectionRibbon(String title, String badgeText, int badgeFill, int badgeTextCol) {
+        LinearLayout r = row();
+        r.setPadding(dp(2), dp(4), dp(2), dp(4));
+        View diamond = new View(context);
+        diamond.setBackground(shape(GOLD, 2, PIXEL_OUTLINE));
+        diamond.setRotation(45f);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(8), dp(8));
+        dlp.setMarginEnd(dp(8));
+        r.addView(diamond, dlp);
+        weight(r, heading(title, 15.5f), 0);
+        if (badgeText != null && !badgeText.isEmpty()) {
+            r.addView(gamePill(badgeText, badgeFill, badgeTextCol));
+        }
+        return r;
+    }
+
+    /** 아이콘 중심의 대형 게임 오브젝트 타일 (큰 이모지/스프라이트 + 1줄 타이틀 + 미니 알림 캡슐). */
+    LinearLayout gameIconTile(String emoji, String title, String badgeText,
+                              int fill, int shadowColor, int badgeFill, int badgeTextCol,
+                              View.OnClickListener onClick) {
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setPadding(dp(8), dp(10), dp(8), dp(12));
+        tile.setBackground(softGameRipple(fill, shadowColor, 18));
+
+        if (badgeText != null && !badgeText.isEmpty()) {
+            TextView badge = gamePill(badgeText, badgeFill, badgeTextCol);
+            badge.setMaxLines(1);
+            badge.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tile.addView(badge, new LinearLayout.LayoutParams(-2, -2));
+        }
+
+        TextView iconTv = text(emoji, 30, INK, false);
+        iconTv.setGravity(Gravity.CENTER);
+        iconTv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-2, -2);
+        ilp.topMargin = dp(4);
+        tile.addView(iconTv, ilp);
+
+        TextView titleTv = text(title, 12.5f, fill == BRAND_DARK ? SURFACE : BRAND_DARK, true);
+        titleTv.setGravity(Gravity.CENTER);
+        titleTv.setMaxLines(1);
+        titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = dp(4);
+        tile.addView(titleTv, tlp);
+
+        tile.setOnClickListener(v -> {
+            SsmHaptics.tick(v);
+            if (onClick != null) onClick.onClick(v);
+        });
+        SsmHaptics.attachSpringPress(tile, 0.94f);
+        return tile;
+    }
+
+    /** 픽셀 아트 비트맵 기반 대형 게임 오브젝트 타일 (보스/동물/유물 스프라이트 100% 선명 렌더링). */
+    LinearLayout gameSpriteTile(android.graphics.Bitmap sprite, int spriteWdp, int spriteHdp,
+                                String title, String badgeText,
+                                int fill, int shadowColor, int badgeFill, int badgeTextCol,
+                                View.OnClickListener onClick) {
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setPadding(dp(8), dp(10), dp(8), dp(12));
+        tile.setBackground(softGameRipple(fill, shadowColor, 18));
+
+        if (badgeText != null && !badgeText.isEmpty()) {
+            TextView badge = gamePill(badgeText, badgeFill, badgeTextCol);
+            badge.setMaxLines(1);
+            badge.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tile.addView(badge, new LinearLayout.LayoutParams(-2, -2));
+        }
+
+        ImageView iv = new ImageView(context);
+        iv.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(sprite, dp(spriteWdp), dp(spriteHdp), false));
+        iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(spriteWdp + 6), dp(spriteHdp + 4));
+        ilp.topMargin = dp(5);
+        tile.addView(iv, ilp);
+
+        TextView titleTv = text(title, 12.5f, fill == BRAND_DARK ? SURFACE : BRAND_DARK, true);
+        titleTv.setGravity(Gravity.CENTER);
+        titleTv.setMaxLines(1);
+        titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = dp(5);
+        tile.addView(titleTv, tlp);
+
+        tile.setOnClickListener(v -> {
+            SsmHaptics.tick(v);
+            if (onClick != null) onClick.onClick(v);
+        });
+        SsmHaptics.attachSpringPress(tile, 0.94f);
+        return tile;
+    }
+
     /** 각진 픽셀 RPG 스탯/칭호 배지. */
     TextView gameBadge(String label, int fill, int textColor, int stroke) {
         TextView badge = pixelLabel(label, 11, textColor);
@@ -126,8 +373,8 @@ final class LedgerUi {
         Button button = new Button(context);
         button.setText(label);
         button.setAllCaps(false);
-        button.setTextSize(13.5f);
-        button.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        button.setTextSize(14.5f);
+        button.setTypeface(pixelTypeface(context, true), Typeface.NORMAL);
         button.setMinHeight(dp(46));
         button.setMinimumHeight(dp(46));
         button.setMinWidth(0);
@@ -218,12 +465,7 @@ final class LedgerUi {
     View icon(Icon icon, int color) {
         boolean active = (color == BRAND_DARK || color == INK || color == GOLD);
         android.graphics.Bitmap bmp = PixelCatSprites.navPixelIcon(icon, active);
-        ImageView image = new ImageView(context);
-        int sz = dp(24);
-        image.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(bmp, sz, sz, false));
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return image;
+        return new PixelSpriteView(context, bmp);
     }
 
     /** 14×14 픽셀 RPG 아이템 슬롯형 카테고리 아이콘. */

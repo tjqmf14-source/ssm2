@@ -74,7 +74,7 @@ final class DopamineDialogs {
                 11, BRAND, false), 6);
 
         AdventureDex.playSfx(activity, "treasure");
-        new AlertDialog.Builder(activity)
+        PixelDialogStyler.builder(activity)
                 .setTitle("🥚 빠직!! 신비의 알이 부화했어요!")
                 .setView(box)
                 .setPositiveButton("반가워!", (d, w) -> { if (onDone != null) onDone.run(); })
@@ -171,7 +171,7 @@ final class DopamineDialogs {
             }, 520L);
         });
 
-        new AlertDialog.Builder(activity)
+        PixelDialogStyler.builder(activity)
                 .setTitle("🎰 8비트 황금 캡슐 뽑기")
                 .setView(wrapScroll(activity, root))
                 .setNegativeButton("닫기", null)
@@ -195,7 +195,7 @@ final class DopamineDialogs {
         LinearLayout stepsBox = ui.column();
         ui.add(box, stepsBox, 10);
 
-        AlertDialog dialog = new AlertDialog.Builder(activity)
+        AlertDialog dialog = PixelDialogStyler.builder(activity)
                 .setTitle("💥 " + title)
                 .setView(box)
                 .setPositiveButton("대박 수령!", (d, w) -> { if (onDone != null) onDone.run(); })
@@ -231,42 +231,144 @@ final class DopamineDialogs {
         }
     }
 
-    /** ⑤ 숲속 도토리 무 주식시장 팝업 */
+    /** ⑤ 숲속 도토리 무 주식시장 팝업 (실시간 12시간 인터랙티브 차트 + 종목별 미니 그래프!) */
     static void showStockMarket(Activity activity, LedgerUi ui, Runnable onChanged) {
         if (activity == null) return;
         LinearLayout root = ui.column();
-        root.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(12));
+        root.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(12));
+        final int[] selectedIdx = {0};
 
         Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
             root.removeAllViews();
             SsmGameEngine.PlayerProfile prof = SsmGameEngine.loadProfile(activity);
-            int hr = LocalTime.now().getHour();
-            root.addView(ui.text(String.format(Locale.KOREA, "보유 ● %d 코인 · %s 시세 (매일 오전/오후 갱신)",
-                    prof.coinBalance(), hr < 12 ? "오전장" : "오후장"), 12, BRAND, true));
-            ui.add(root, ui.text("저점 세일에 매수했다가 떡상 폭등 시 매도해 코인 대박을 노려보세요!", 11, MUTED, false), 3);
+            LocalDate today = LocalDate.now();
+            LocalTime nowT = LocalTime.now();
+            int hr = nowT.getHour();
+            int remMin = DopamineEngine.minutesUntilNextMarketRefresh(nowT);
 
-            List<DopamineEngine.StockQuote> quotes = DopamineEngine.loadMarketQuotes(activity, LocalDate.now(), hr);
-            for (DopamineEngine.StockQuote q : quotes) {
-                LinearLayout card = ui.bentoCard(SOFT, LINE, 12);
+            LinearLayout hdr = ui.row();
+            LinearLayout hdrCopy = ui.column();
+            hdrCopy.addView(ui.pixelLabel(String.format(Locale.KOREA, "● %d 코인 · %02d시 장",
+                    prof.coinBalance(), hr), 12f, BRAND));
+            ui.add(hdrCopy, ui.text("다음 시세 갱신 " + remMin + "분 후 · 매시간 정각 변동", 10.5f, MUTED, false), 2);
+            ui.weight(hdr, hdrCopy, 0);
+            TextView refBtn = ui.pixelLabel("🔄 갱신", 10, BRAND_DARK);
+            refBtn.setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(7));
+            refBtn.setBackground(ui.bevelRipple(GOLD, 6, LedgerUi.PIXEL_OUTLINE, 0xffb36c1e));
+            refBtn.setOnClickListener(v -> {
+                SsmHaptics.tick(v);
+                rebuild[0].run();
+            });
+            hdr.addView(refBtn);
+            root.addView(hdr);
+
+            List<DopamineEngine.StockQuote> quotes = DopamineEngine.loadMarketQuotes(activity, today, hr);
+
+            // 0. 내 주식 총 평가손익 & 총 수익률(+/-) 요약 바!
+            int totalCost = 0;
+            int totalEval = 0;
+            for (DopamineEngine.StockQuote sq : quotes) {
+                if (sq.ownedQty() > 0) {
+                    totalCost += sq.ownedQty() * Math.max(1, sq.avgBuyPrice());
+                    totalEval += sq.ownedQty() * sq.currentPrice();
+                }
+            }
+            LinearLayout pnlBar = ui.row();
+            pnlBar.setPadding(ui.dp(10), ui.dp(7), ui.dp(10), ui.dp(7));
+            if (totalCost > 0) {
+                int totalPnl = totalEval - totalCost;
+                double totalPct = (totalPnl * 100.0) / totalCost;
+                boolean up = totalPnl >= 0;
+                int pnlColor = totalPnl > 0 ? 0xffd93848 : (totalPnl < 0 ? 0xff2574c4 : BRAND_DARK);
+                int barBg = totalPnl > 0 ? 0xffffeff0 : (totalPnl < 0 ? 0xffeef5ff : SOFT);
+                int barBorder = totalPnl > 0 ? 0xfff0b4ba : (totalPnl < 0 ? 0xffb4cef0 : LINE);
+                pnlBar.setBackground(ui.shape(barBg, 9, barBorder));
+                String sign = up ? "+" : "";
+                String pnlTxt = String.format(Locale.KOREA, "내 총 수익률 %s%.1f%% (%s%d●)",
+                        sign, totalPct, sign, totalPnl);
+                ui.weight(pnlBar, ui.text(pnlTxt, 11.5f, pnlColor, true), 0);
+                pnlBar.addView(ui.text("총 평가 " + totalEval + "●", 10.5f, MUTED, true));
+            } else {
+                pnlBar.setBackground(ui.shape(SOFT, 9, LINE));
+                ui.weight(pnlBar, ui.text("보유 종목 없음 · 매수하면 내 수익률(+/-)이 실시간 표시돼요", 10.5f, MUTED, false), 0);
+            }
+            ui.add(root, pnlBar, 7);
+
+            int sel = Math.max(0, Math.min(quotes.size() - 1, selectedIdx[0]));
+            DopamineEngine.StockQuote heroQ = quotes.get(sel);
+
+            // 1. 대형 12시간 실시간 캔버스 시세 그래프!
+            StockChartView heroChart = new StockChartView(activity, false);
+            List<Integer> heroHist = DopamineEngine.recentHourlyPrices(heroQ.def(), sel, today, hr, 12);
+            String heroTitle = String.format(Locale.KOREA, "%s %s  %d● (%s%d%%)",
+                    heroQ.def().emoji(), heroQ.def().name(), heroQ.currentPrice(),
+                    heroQ.pctChange() >= 0 ? "+" : "", heroQ.pctChange());
+            heroChart.setData(heroHist, heroQ.def().basePrice(),
+                    heroQ.ownedQty() > 0 ? heroQ.avgBuyPrice() : 0, hr, heroTitle);
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(146));
+            hlp.topMargin = ui.dp(8);
+            root.addView(heroChart, hlp);
+
+            // 속보 뉴스 티커
+            TextView news = ui.text(DopamineEngine.hourlyMarketHeadline(today, hr), 10.5f, BRAND_DARK, true);
+            news.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+            news.setBackground(ui.shape(LIME_SOFT, 8, LIME_LINE));
+            ui.add(root, news, 7);
+
+            // 2. 종목 카드 (탭하면 상단 메인 차트 전환 + 각 카드에 8시간 미니 그래프 내장!)
+            for (int qi = 0; qi < quotes.size(); qi++) {
+                final int idx = qi;
+                DopamineEngine.StockQuote q = quotes.get(qi);
+                boolean isSelected = idx == sel;
+                LinearLayout card = ui.bentoCard(isSelected ? 0xfffff8e6 : SOFT, isSelected ? GOLD : LINE, 10);
+                card.setOnClickListener(v -> {
+                    SsmHaptics.tick(v);
+                    selectedIdx[0] = idx;
+                    rebuild[0].run();
+                });
+
                 LinearLayout top = ui.row();
-                ui.weight(top, ui.text(q.def().emoji() + " " + q.def().name() + " · " + q.currentPrice() + "●",
-                        14, INK, true), 0);
-                String pctStr = (q.pctChange() >= 0 ? "+" : "") + q.pctChange() + "% " + q.tag();
-                TextView pct = ui.text(pctStr, 11, q.pctChange() >= 0 ? DANGER : BRAND, true);
-                top.addView(pct);
+                LinearLayout nameCol = ui.column();
+                nameCol.addView(ui.text(q.def().emoji() + " " + q.def().name() + "  " + q.currentPrice() + "●",
+                        13f, INK, true));
+                String pctStr = (q.pctChange() >= 0 ? "+" : "") + q.pctChange() + "% · " + q.tag();
+                nameCol.addView(ui.text(pctStr, 10.5f, q.pctChange() >= 0 ? 0xffd93848 : 0xff2574c4, true));
+                ui.weight(top, nameCol, 0);
+
+                // 종목별 미니 실시간 스파크라인 그래프!
+                StockChartView spark = new StockChartView(activity, true);
+                spark.setData(DopamineEngine.recentHourlyPrices(q.def(), idx, today, hr, 8),
+                        q.def().basePrice(), q.ownedQty() > 0 ? q.avgBuyPrice() : 0, hr, "");
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ui.dp(92), ui.dp(38));
+                slp.leftMargin = ui.dp(8);
+                top.addView(spark, slp);
                 card.addView(top);
 
-                String holdStr = q.ownedQty() > 0
-                        ? String.format(Locale.KOREA, "보유 %d개 (평균가 %d● · 평가 %d●)",
-                        q.ownedQty(), q.avgBuyPrice(), q.ownedQty() * q.currentPrice())
-                        : "보유 없음 (기준가 " + q.def().basePrice() + "●)";
-                ui.add(card, ui.text(holdStr, 11, MUTED, false), 4);
+                if (q.ownedQty() > 0) {
+                    int avg = Math.max(1, q.avgBuyPrice());
+                    int pnl = (q.currentPrice() - avg) * q.ownedQty();
+                    double myPct = ((q.currentPrice() - avg) * 100.0) / avg;
+                    String sign = pnl >= 0 ? "+" : "";
+                    int myColor = pnl > 0 ? 0xffd93848 : (pnl < 0 ? 0xff2574c4 : MUTED);
+                    String holdStr = String.format(Locale.KOREA,
+                            "보유 %d주 · 평단 %d● · 평가 %d●",
+                            q.ownedQty(), avg, q.ownedQty() * q.currentPrice());
+                    String myRetStr = String.format(Locale.KOREA,
+                            "내 수익률 %s%.1f%% (%s%d●)", sign, myPct, sign, pnl);
+                    ui.add(card, ui.text(holdStr, 10.5f, MUTED, false), 4);
+                    ui.add(card, ui.text(myRetStr, 11.5f, myColor, true), 2);
+                } else {
+                    String holdStr = "기준가 " + q.def().basePrice() + "● · 눌러서 상단 차트 크게 보기";
+                    ui.add(card, ui.text(holdStr, 10.5f, MUTED, false), 4);
+                }
 
                 LinearLayout btns = ui.row();
-                boolean canBuy = prof.coinBalance() >= q.currentPrice();
-                Button buy1 = ui.button("1개 매수", canBuy, v -> {
+                boolean canBuy1 = prof.coinBalance() >= q.currentPrice();
+                Button buy1 = ui.button("1개 매수", canBuy1, v -> {
                     SsmHaptics.tick(v);
+                    selectedIdx[0] = idx;
                     if (DopamineEngine.buyStock(activity, q, 1)) {
                         Toast.makeText(activity, q.def().name() + " 1개 매수 완료!", Toast.LENGTH_SHORT).show();
                         rebuild[0].run();
@@ -275,38 +377,58 @@ final class DopamineDialogs {
                         Toast.makeText(activity, "코인이 부족해요", Toast.LENGTH_SHORT).show();
                     }
                 });
-                if (canBuy) {
-                    buy1.setBackground(ui.ripple(LIME, 10, 0));
+                if (canBuy1) {
+                    buy1.setBackground(ui.bevelRipple(LIME, 6, LedgerUi.PIXEL_OUTLINE, 0xffb36c1e));
                     buy1.setTextColor(BRAND_DARK);
                 }
-                buy1.setTextSize(11);
-                buy1.setMinHeight(ui.dp(34));
-                buy1.setMinimumHeight(ui.dp(34));
+                buy1.setTextSize(10.5f);
+                buy1.setMinHeight(ui.dp(32));
+                buy1.setMinimumHeight(ui.dp(32));
                 ui.weight(btns, buy1, 0);
 
-                Button sellAll = ui.button(q.ownedQty() > 0 ? ("전량 매도 (+" + (q.ownedQty() * q.currentPrice()) + "●)") : "매도",
-                        false, v -> {
+                boolean canBuy5 = prof.coinBalance() >= q.currentPrice() * 5;
+                Button buy5 = ui.button("5개 매수", canBuy5, v -> {
+                    SsmHaptics.tick(v);
+                    selectedIdx[0] = idx;
+                    if (DopamineEngine.buyStock(activity, q, 5)) {
+                        Toast.makeText(activity, q.def().name() + " 5개 대량 매수!", Toast.LENGTH_SHORT).show();
+                        rebuild[0].run();
+                        if (onChanged != null) onChanged.run();
+                    } else {
+                        Toast.makeText(activity, "5개 매수 코인이 부족해요", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                buy5.setTextSize(10.5f);
+                buy5.setMinHeight(ui.dp(32));
+                buy5.setMinimumHeight(ui.dp(32));
+                ui.weight(btns, buy5, 5);
+
+                Button sellAll = ui.button(q.ownedQty() > 0 ? "전량 매도" : "매도", false, v -> {
                     if (q.ownedQty() <= 0) return;
                     SsmHaptics.confirm(v);
+                    selectedIdx[0] = idx;
+                    int avg = Math.max(1, q.avgBuyPrice());
+                    int realizedPnl = (q.currentPrice() - avg) * q.ownedQty();
                     int rev = DopamineEngine.sellStock(activity, q, q.ownedQty());
                     AdventureDex.playSfx(activity, "treasure");
-                    Toast.makeText(activity, q.def().name() + " 전량 매도! +" + rev + "●", Toast.LENGTH_SHORT).show();
+                    String pnlNote = realizedPnl >= 0 ? (" (+" + realizedPnl + "● 수익!)") : (" (" + realizedPnl + "● 손실)");
+                    Toast.makeText(activity, q.def().name() + " 전량 매도! +" + rev + "●" + pnlNote, Toast.LENGTH_SHORT).show();
                     rebuild[0].run();
                     if (onChanged != null) onChanged.run();
                 });
                 sellAll.setEnabled(q.ownedQty() > 0);
-                sellAll.setTextSize(11);
-                sellAll.setMinHeight(ui.dp(34));
-                sellAll.setMinimumHeight(ui.dp(34));
-                ui.weight(btns, sellAll, 8);
-                ui.add(card, btns, 8);
-                ui.add(root, card, 8);
+                sellAll.setTextSize(10.5f);
+                sellAll.setMinHeight(ui.dp(32));
+                sellAll.setMinimumHeight(ui.dp(32));
+                ui.weight(btns, sellAll, 5);
+                ui.add(card, btns, 6);
+                ui.add(root, card, 7);
             }
         };
         rebuild[0].run();
 
-        new AlertDialog.Builder(activity)
-                .setTitle("📈 숲속 도토리 무 주식시장")
+        PixelDialogStyler.builder(activity)
+                .setTitle("📈 숲속 도토리 주식시장")
                 .setView(wrapScroll(activity, root))
                 .setNegativeButton("닫기", null)
                 .show();
@@ -353,7 +475,7 @@ final class DopamineDialogs {
                         10, selCount > 0 ? BRAND : MUTED, false));
                 tile.setOnClickListener(v -> {
                     if (cnt <= 0) {
-                        Toast.makeText(activity, "낚시·원정·레이드에서 재료를 모을 수 있어요!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(activity, "낚시·원정·보스전에서 재료를 모을 수 있어요!", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     SsmHaptics.tick(v);
@@ -403,7 +525,7 @@ final class DopamineDialogs {
         };
         rebuild[0].run();
 
-        new AlertDialog.Builder(activity)
+        PixelDialogStyler.builder(activity)
                 .setTitle("🍳 캠프파이어 보글보글 요리")
                 .setView(wrapScroll(activity, root))
                 .setNegativeButton("닫기", null)
@@ -512,7 +634,7 @@ final class DopamineDialogs {
         };
         rebuild[0].run();
 
-        new AlertDialog.Builder(activity)
+        PixelDialogStyler.builder(activity)
                 .setTitle("🏝️ 동물 3마리 비밀 보물섬 원정대")
                 .setView(wrapScroll(activity, root))
                 .setNegativeButton("닫기", null)
@@ -576,7 +698,7 @@ final class DopamineDialogs {
         };
         rebuild[0].run();
 
-        new AlertDialog.Builder(activity)
+        PixelDialogStyler.builder(activity)
                 .setTitle("🏆 히든 업적 & 황금 트로피 진열장")
                 .setView(wrapScroll(activity, root))
                 .setNegativeButton("닫기", null)

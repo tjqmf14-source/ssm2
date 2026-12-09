@@ -17,12 +17,7 @@ final class PrivateDialogs {
     PrivateDialogs(Activity activity) { this.activity = activity; }
 
     AlertDialog.Builder builder() {
-        return new AlertDialog.Builder(activity) {
-            @Override public AlertDialog create() {
-                AlertDialog dialog = super.create();
-                return track(dialog);
-            }
-        };
+        return PixelDialogStyler.builder(activity, this);
     }
 
     <T extends Dialog> T track(T dialog) {

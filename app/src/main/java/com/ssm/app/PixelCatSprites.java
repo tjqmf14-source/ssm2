@@ -51,7 +51,8 @@ final class PixelCatSprites {
         HAPPY_0, HAPPY_1,
         SLEEP_0, SLEEP_1,
         PET, CELEBRATE,
-        ATTACK_WINDUP, ATTACK_SWIPE, ATTACK_SLAM
+        ATTACK_WINDUP, ATTACK_SWIPE, ATTACK_SLAM,
+        RUN_0, RUN_1, JUMP_APEX, SKILL_UPPER, SKILL_SPIN, PARRY_GUARD
     }
 
     enum AnimalKind { BUNNY, BIRD, SQUIRREL, CHICK, FOX, HEDGEHOG, FROG, DUCK }
@@ -549,6 +550,144 @@ final class PixelCatSprites {
                 "........................",
                 "........................"
         });
+        // 전력질주 포즈 1: 낮게 엎드려 귀를 젖히고 꼬리를 수평으로 뻗으며 앞발을 힘차게 내딛는 스프린트! (발끝 y=19 지면 밀착)
+        CAT_GRIDS.put(Pose.RUN_0, new String[]{
+                "........................",
+                "........................",
+                "........................",
+                "........................",
+                "........................",
+                "....KK....KK............",
+                "...KOOKKKKOOK...........",
+                "..KOOOSOSOOOSK..........",
+                ".KOOOOOOOOOOOOK.........",
+                "KOOEOOEOOEOOOKKKK.......",
+                "KOPOOEOEOOPOOSOSOKKKKK..",
+                "KOOOOOOOOOOOOSOSOOOSOSK.",
+                ".KOOOOLOLOOOOOOOOOOOKKK.",
+                ".KOOLLLLLOOOOOOOOOOOK...",
+                "..KDOOLLLLOOOOOOOOOSK...",
+                "..KSDDOOOOOOOOOOOOSK....",
+                ".KOKSDDOODDDODDDOSKOK...",
+                "KOK..KK......KK...KKOK..",
+                "KK..................KK..",
+                "........................"
+        });
+        // 전력질주 포즈 2: 공중 도약 스트라이드(네 발이 모아지며 몸이 쭉 뻗는 질주 중간 프레임!)
+        CAT_GRIDS.put(Pose.RUN_1, new String[]{
+                "........................",
+                "........................",
+                "........................",
+                "........................",
+                "....KK....KK............",
+                "...KOOKKKKOOK...........",
+                "..KOOOSOSOOOSK..........",
+                ".KOOOOOOOOOOOOK.........",
+                "KOOEOOEOOEOOOKKKK.......",
+                "KOPOOEOEOOPOOSOSOKKKK...",
+                "KOOOOOOOOOOOOSOSOOOSOK..",
+                ".KOOOOLOLOOOOOOOOOOOKK..",
+                ".KOOLLLLLOOOOOOOOOOOK...",
+                "..KDOOLLLLOOOOOOOOOSK...",
+                "...KSDDOOOOOOOOOOOSK....",
+                "....KSDDOODDDODDOSK.....",
+                ".....KKOKK....KKOK......",
+                ".......KOK...KOK........",
+                "........KK...KK.........",
+                "........................"
+        });
+        // 공중 정점 덤블링 포즈: 점프 최고점에서 동그랗게 말린 귀여운 공중 부유!
+        CAT_GRIDS.put(Pose.JUMP_APEX, new String[]{
+                "........................",
+                ".....K......K...........",
+                "....KOK....KOK..........",
+                "....KOSKKKKOSK..........",
+                "...KOOOSOSOOOSK....KK...",
+                "...KOOOOOOOOOOK...KOOK..",
+                "..KOOEOOEOOEOOOKK.KSSK..",
+                "..KOPOOEOEOOPOOSKKOOK...",
+                "..KOOOOOOOOOOOOSOSOK....",
+                "..KOOOOLOLOOOOOOOOOK....",
+                "...KOOLLLLLOOOOOOOSK....",
+                "...KDOOLLLLOOOOOOSK.....",
+                "....KSDDOOOOOOOOSK......",
+                ".....KSDOODDDODSK.......",
+                "......KKOK..KKOK........",
+                ".......KK....KK.........",
+                "........................",
+                "........................",
+                "........................",
+                "........................"
+        });
+        // 통통 냥펀치 어퍼컷 포즈: 팔이 길어지지 않고 귀여운 통통 앞발을 볼 옆으로 힘껏 치켜올린 도약 펀치!
+        CAT_GRIDS.put(Pose.SKILL_UPPER, new String[]{
+                "........................",
+                "..YY....................",
+                ".YWWY..K......K.........",
+                "..YY..KOK....KOK........",
+                "......KOSKKKKOSK........",
+                ".....KOOOSOSOOOSK.......",
+                "..KK.KOOOOOOOOOOK....KK.",
+                ".KLLKKOOEOOEOOEOOKK.KOOK",
+                ".KOOLKOPOOEOEOOPOOK.KSSK",
+                "..KKOKOOOOOOOOOOOSKKOOK.",
+                "....KOOOOLOLOOOOOOOSOK..",
+                "....KOOLLLLLOOOOOOOOK...",
+                ".....KDOOLLLLOOOOOOSK...",
+                ".....KSDDOOOOOOOOOOSK...",
+                "......KSDDOOOOOOOOSK....",
+                ".......KSDOODDDODSK.....",
+                ".......KOK....KOK.......",
+                ".......KK......KK.......",
+                "........................",
+                "........................"
+        });
+        // 360도 황금 회오리 냥스핀 스킬 포즈: 양발과 꼬리에 황금 기류를 두르고 회전 베기!
+        CAT_GRIDS.put(Pose.SKILL_SPIN, new String[]{
+                ".......YYYYYYYY.........",
+                "....YYYWWWWWWWWYYY......",
+                "...Y.K....K.......Y.....",
+                "....KOK..KOK............",
+                "...KOSKKKKOSK......YY...",
+                "..KOOOSOSOOOSK....YWWY..",
+                ".KOOEOOEOOEOOOKK...YY...",
+                ".KOPOOEOEOOPOOSOK.......",
+                "YYKOOOOOOOOOOOSOSOKKK...",
+                "WWKOOOOLOLOOOOOOOOOSOK..",
+                "YYKOOLLLLLOOOOOOOOOOSK..",
+                "..KDOOLLLLOOOOOOOOOSK...",
+                "...KSDDOOOOOOOOOOOSK....",
+                "....KSDOODDDODDDOSK.....",
+                ".....KOKKK....KKOK......",
+                "......KK.......KK.......",
+                "....YYYYYYYYYYYYYY......",
+                "......YYYYYYYYYY........",
+                "........................",
+                "........................"
+        });
+        // 보스 패링 황금 가드 포즈: 앞발을 교차해 방어 자세를 취하고 황금 방패 섬광 발동!
+        CAT_GRIDS.put(Pose.PARRY_GUARD, new String[]{
+                "........................",
+                "..YY....................",
+                ".YWWY...K......K........",
+                ".YWWY..KOK....KOK.......",
+                ".YWWY..KOSKKKKOSK.......",
+                ".YWWY.KOOOSOSOOOSK..KK..",
+                ".YWWY.KOOOOOOOOOOK.KOOK.",
+                ".YWWYKOOEOOEOOEOOOKKSSK.",
+                ".YWWYKOPOOEOEOOPOOSKOOK.",
+                ".YWWYKOOOOOOOOOOOOSOSK..",
+                ".YWWY.KOOOOLOLOOOOOOOK..",
+                ".YWWY.KOOLLLLLOOOOOOOK..",
+                "..YY..KDOOLLLLOOOOOOOK..",
+                "......KSDDOOOOOOOOOOSK..",
+                ".......KSDDOOOOOOOOSK...",
+                "........KSDOODDDODSK....",
+                "........KOKKKOKKKOK.....",
+                "........KK..KK..KK......",
+                "........................",
+                "........................"
+        });
     }
 
     private PixelCatSprites() {}
@@ -591,15 +730,16 @@ final class PixelCatSprites {
 
         if (pose != Pose.SLEEP_0 && pose != Pose.SLEEP_1) {
             int eyeY = switch (pose) {
-                case JUMP_UP, ATTACK_SWIPE, ATTACK_SLAM -> 5;
-                case WALK_0, CLIMB_0 -> 6;
-                case IDLE_0, BLINK, WALK_1, CLIMB_1, HAPPY_0, CELEBRATE -> 7;
-                case IDLE_1, DESCEND_0, DESCEND_1, JUMP_DOWN, TIRED_0, HAPPY_1, ATTACK_WINDUP -> 8;
+                case JUMP_UP, ATTACK_SWIPE, ATTACK_SLAM, JUMP_APEX -> 5;
+                case WALK_0, CLIMB_0, SKILL_SPIN, SKILL_UPPER -> 6;
+                case IDLE_0, BLINK, WALK_1, CLIMB_1, HAPPY_0, CELEBRATE, PARRY_GUARD -> 7;
+                case IDLE_1, DESCEND_0, DESCEND_1, JUMP_DOWN, TIRED_0, HAPPY_1, ATTACK_WINDUP, RUN_0, RUN_1 -> 8;
                 case TIRED_1, PET -> 9;
                 default -> 7;
             };
             int headX = switch (pose) {
-                case CLIMB_0, CLIMB_1, DESCEND_0, JUMP_UP, ATTACK_SWIPE, ATTACK_SLAM -> -1;
+                case CLIMB_0, CLIMB_1, DESCEND_0, JUMP_UP, ATTACK_SWIPE, ATTACK_SLAM, RUN_0, RUN_1 -> -1;
+                case SKILL_UPPER, PARRY_GUARD -> 2;
                 default -> 0;
             };
             int crownY = eyeY - 3;
@@ -636,6 +776,43 @@ final class PixelCatSprites {
             px(bmp, hx + 7, eyeY - 2, 0xff7dfae6);
             px(bmp, hx + 14, eyeY + 2, 0xffd2b8ff);
             px(bmp, hx + 16, eyeY + 4, 0xfffff2a6);
+        } else if ("black_shadow".equals(skin)) {
+            // 흑표범 닌자냥: 빛나는 황금 눈동자 + 붉은 닌자 머리띠!
+            px(bmp, hx + 4, eyeY, 0xfff8d55c); px(bmp, hx + 10, eyeY, 0xfff8d55c);
+            for (int x = hx + 3; x <= hx + 11; x++) px(bmp, x, eyeY - 2, R);
+            px(bmp, hx + 12, eyeY - 2, 0xffff7a86);
+        } else if ("panda_cat".equals(skin)) {
+            // 팬더 냥이: 귀여운 까만 눈가 패치!
+            px(bmp, hx + 3, eyeY, 0xff26282e); px(bmp, hx + 5, eyeY, 0xff26282e);
+            px(bmp, hx + 9, eyeY, 0xff26282e); px(bmp, hx + 11, eyeY, 0xff26282e);
+            px(bmp, hx + 4, eyeY - 1, 0xff26282e); px(bmp, hx + 10, eyeY - 1, 0xff26282e);
+        } else if ("cyber_neon".equals(skin)) {
+            // 사이버 네온냥: 형광 시안 고글 바이저!
+            for (int x = hx + 3; x <= hx + 11; x++) px(bmp, x, eyeY, 0xff00f0d8);
+            px(bmp, hx + 5, eyeY, W); px(bmp, hx + 9, eyeY, W);
+        } else if ("crimson_knight".equals(skin)) {
+            // 진홍 기사냥: 이마 황금 기사 문장!
+            px(bmp, hx + 7, eyeY - 2, Y); px(bmp, hx + 6, eyeY - 1, Y); px(bmp, hx + 8, eyeY - 1, Y);
+            px(bmp, hx + 7, eyeY - 1, W);
+        } else if ("frost_spirit".equals(skin)) {
+            // 빙결 정령냥: 얼음빛 푸른 눈 + 이마 눈꽃 결정!
+            px(bmp, hx + 4, eyeY, W); px(bmp, hx + 10, eyeY, W);
+            px(bmp, hx + 7, eyeY - 2, W); px(bmp, hx + 14, eyeY + 2, W);
+        } else if ("phoenix_flame".equals(skin)) {
+            // 불사조 화염냥: 빛나는 황금 눈 + 불꽃 이마 볏!
+            px(bmp, hx + 4, eyeY, Y); px(bmp, hx + 10, eyeY, Y);
+            px(bmp, hx + 7, eyeY - 2, Y); px(bmp, hx + 7, eyeY - 3, W);
+        } else if ("rainbow_prism".equals(skin)) {
+            // 프리즘 무지개냥: 별빛 반짝이 + 파스텔 무지개 포인트!
+            px(bmp, hx + 6, eyeY - 2, Y); px(bmp, hx + 8, eyeY - 2, 0xff78d8ff);
+            px(bmp, hx + 13, eyeY + 2, 0xff92f0a8); px(bmp, hx + 15, eyeY + 4, Y);
+        } else if ("siamese".equals(skin)) {
+            // 로열 샴냥이: 초콜릿 얼굴 마스크 + 사파이어 블루 눈!
+            px(bmp, hx + 4, eyeY, 0xff499be3); px(bmp, hx + 10, eyeY, 0xff499be3);
+            px(bmp, hx + 6, eyeY + 1, 0xff4d3426); px(bmp, hx + 8, eyeY + 1, 0xff4d3426);
+        } else if ("snow_ragdoll".equals(skin)) {
+            // 눈꽃 랙돌냥: 맑은 사파이어 눈동자!
+            px(bmp, hx + 4, eyeY, 0xff499be3); px(bmp, hx + 10, eyeY, 0xff499be3);
         }
     }
 
@@ -792,6 +969,83 @@ final class PixelCatSprites {
                 case 'S' -> 0xff7a5ce8; // 빛나는 성운 줄무늬
                 case 'D' -> 0xff291c52;
                 case 'L' -> 0xff9ef0ff; // 별빛 시안 가슴털
+                default -> colorFor(ch);
+            };
+            // ===== 꾸미기 전용 냥이 외형 스킨 19종 (+ 기본 cheese = 총 20종!) =====
+            case "cream_latte" -> switch (ch) {
+                case 'O' -> 0xfff5e3c6; case 'S' -> 0xffc99a6b; case 'D' -> 0xffdfc29b; case 'L' -> 0xfffffdf7;
+                default -> colorFor(ch);
+            };
+            case "pink_sakura" -> switch (ch) {
+                case 'O' -> 0xffffc2d6; case 'S' -> 0xffe8749c; case 'D' -> 0xfff09ab8; case 'L' -> 0xfffff2f7;
+                default -> colorFor(ch);
+            };
+            case "mint_choco" -> switch (ch) {
+                case 'O' -> 0xff7de0c8; case 'S' -> 0xff5a3826; case 'D' -> 0xff58bfa8; case 'L' -> 0xffe6fff8;
+                default -> colorFor(ch);
+            };
+            case "lemon_soda" -> switch (ch) {
+                case 'O' -> 0xfffce46b; case 'S' -> 0xffe8b832; case 'D' -> 0xffe8ca48; case 'L' -> 0xfffffdf2;
+                default -> colorFor(ch);
+            };
+            case "matcha_mochi" -> switch (ch) {
+                case 'O' -> 0xff84ba6e; case 'S' -> 0xff4c7a3e; case 'D' -> 0xff659652; case 'L' -> 0xfff5ead6;
+                default -> colorFor(ch);
+            };
+            case "bee_honey" -> switch (ch) {
+                case 'O' -> 0xfff8c838; case 'S' -> 0xff2b1f16; case 'D' -> 0xffd99e1c; case 'L' -> 0xfffff4b8;
+                default -> colorFor(ch);
+            };
+            case "panda_cat" -> switch (ch) {
+                case 'O' -> 0xfffffdf7; case 'S' -> 0xff26282e; case 'D' -> 0xffdfe3e8; case 'L' -> 0xffffffff;
+                default -> colorFor(ch);
+            };
+            case "snow_ragdoll" -> switch (ch) {
+                case 'O' -> 0xfff5f9fc; case 'S' -> 0xff8cb2d9; case 'D' -> 0xffcfe0f0; case 'L' -> 0xffffffff;
+                default -> colorFor(ch);
+            };
+            case "siamese" -> switch (ch) {
+                case 'O' -> 0xffefe0c8; case 'S' -> 0xff4d3426; case 'D' -> 0xffbfa488; case 'L' -> 0xfffff7eb;
+                default -> colorFor(ch);
+            };
+            case "silver_tabby" -> switch (ch) {
+                case 'O' -> 0xffbcc6cf; case 'S' -> 0xff4a545e; case 'D' -> 0xff8f9ba6; case 'L' -> 0xfff0f4f7;
+                default -> colorFor(ch);
+            };
+            case "lavender_dream" -> switch (ch) {
+                case 'O' -> 0xffbfa3f0; case 'S' -> 0xff7b5ec4; case 'D' -> 0xff9a7dd6; case 'L' -> 0xfff5edff;
+                default -> colorFor(ch);
+            };
+            case "ocean_marine" -> switch (ch) {
+                case 'O' -> 0xff3b88c9; case 'S' -> 0xff21548a; case 'D' -> 0xff2c6ba3; case 'L' -> 0xffc7eeff;
+                default -> colorFor(ch);
+            };
+            case "sunset_fox" -> switch (ch) {
+                case 'O' -> 0xffe85838; case 'S' -> 0xff9e2b1c; case 'D' -> 0xffc73e26; case 'L' -> 0xfffff5e6;
+                default -> colorFor(ch);
+            };
+            case "black_shadow" -> switch (ch) {
+                case 'O' -> 0xff2c2f38; case 'S' -> 0xff191b22; case 'D' -> 0xff1f222a; case 'L' -> 0xff424754;
+                default -> colorFor(ch);
+            };
+            case "crimson_knight" -> switch (ch) {
+                case 'O' -> 0xffc72e3d; case 'S' -> 0xff7a1824; case 'D' -> 0xff961e2b; case 'L' -> 0xfff8d55c;
+                default -> colorFor(ch);
+            };
+            case "frost_spirit" -> switch (ch) {
+                case 'O' -> 0xff75c8f0; case 'S' -> 0xff3b82b8; case 'D' -> 0xff52a3d4; case 'L' -> 0xffeefaff;
+                default -> colorFor(ch);
+            };
+            case "cyber_neon" -> switch (ch) {
+                case 'O' -> 0xff1e2438; case 'S' -> 0xff00f0d8; case 'D' -> 0xff141828; case 'L' -> 0xffff42b8;
+                default -> colorFor(ch);
+            };
+            case "phoenix_flame" -> switch (ch) {
+                case 'O' -> 0xffff6228; case 'S' -> 0xfff8d55c; case 'D' -> 0xffc9281c; case 'L' -> 0xfffff5b8;
+                default -> colorFor(ch);
+            };
+            case "rainbow_prism" -> switch (ch) {
+                case 'O' -> 0xffffa6c9; case 'S' -> 0xff78d8ff; case 'D' -> 0xffc4a8f0; case 'L' -> 0xfffff09e;
                 default -> colorFor(ch);
             };
             default -> colorFor(ch);
@@ -4422,6 +4676,21 @@ final class PixelCatSprites {
                     "...KMMMWMGGTK.", "..KMMMWMGGTK..", "..KMMWMGGTK...", "..KMWMGGTK....",
                     "...KMGGTK.....", "...KGGK.......", "..KGKK........", ".KGK..........",
                     ".KK...........", ".............."};
+            case "claw_sigil" -> new String[]{
+                    "..............", "..KK..KK..KK..", ".KYYKKYYKKYYK.", ".KWWK.KWWK.KWW",
+                    "..KYYK.KYYK.KY", "..KOOOKKOOOK..", "...KOOOOOOK...", "...KOOYYOOK...",
+                    "....KYYYYK....", "....KYYYYK....", ".....KLLK.....", "......KK......",
+                    "..............", ".............."};
+            case "frost_amulet" -> new String[]{
+                    "......KK......", ".....KWWK.....", "....KBAABK....", "..KKKBAABKKK..",
+                    ".KBAWAAAAWABK.", ".KBBAAWWAAABK.", "..KKBAAWWBKK..", "...KBAWWABK...",
+                    "..KBBAAAAABBK.", ".KBBAWAAWABBK.", "..KKKBBBBKKK..", ".....KBBK.....",
+                    "......KK......", ".............."};
+            case "star_compass" -> new String[]{
+                    "....KKKKKK....", "...KYYYYYYK...", "..KYKBBBBKYK..", ".KYKBBYYBBKYK.",
+                    ".KYKBYWWYBKYK.", ".KYKYYWWYYKYK.", ".KYKBYWWYBKYK.", ".KYKBBYYBBKYK.",
+                    "..KYKBBBBKYK..", "...KYYYYYYK...", "....KKKKKK....", "......KK......",
+                    "..............", ".............."};
             default -> new String[]{
                     "....KKKKKK....", "...KYYYYYYK...", "..KYKBBBBKYK..", ".KYKBWWWBBKYK.",
                     ".KYKBWWBBBKYK.", ".KYKBWBBBBKYK.", ".KYKBBBBBBKYK.", ".KYKBBBBBBKYK.",

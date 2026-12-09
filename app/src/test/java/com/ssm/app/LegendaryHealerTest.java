@@ -42,7 +42,7 @@ public class LegendaryHealerTest {
         assertEquals(4, AnimalCatalog.LEGENDARY_FOUR.size());
         assertEquals(1, AnimalCatalog.LEGENDARY_HEALERS.size());
         assertEquals(5, AnimalCatalog.legends().size());
-        assertEquals(105, AnimalCatalog.allWithLegends().size());
+        assertEquals(205, AnimalCatalog.allWithLegends().size());
         assertTrue(AnimalCatalog.allWithLegends().contains(healer));
         assertFalse(AnimalCatalog.LEGENDARY_FOUR.contains(healer));
         assertEquals(AnimalCatalog.Rarity.MYTHIC, healer.rarity());

@@ -164,8 +164,32 @@ final class DopamineEngine {
             new RecipeDef("r_burnt_ball", "새까맣게 탄 주먹밥", "acorn", "acorn", "xp_2x", "웃기지만 의외로 고소한 경험치 +2배!", true)
     );
 
-    // ===== ⑧ 지출냥이 6종 전설 털색·진화 스킨 =====
+    // ===== ⑧ 지출냥이 비밀 진화체 (6종) + 꾸미기 전용 외형 스킨 (20종) 완전 분리! =====
     record CatSkinDef(String id, String name, String unlockHint, int previewColor, boolean hasAura) {}
+    record CosmeticSkinDef(String id, String name, String styleTag, int priceCoins, int previewColor) {}
+
+    static final List<CosmeticSkinDef> COSMETIC_SKINS = List.of(
+            new CosmeticSkinDef("cheese", "치즈냥이", "기본", 0, 0xffe89643),
+            new CosmeticSkinDef("cream_latte", "크림 라떼냥", "귀여움", 35, 0xfff5e3c6),
+            new CosmeticSkinDef("pink_sakura", "벚꽃 딸기냥", "귀여움", 45, 0xffffc2d6),
+            new CosmeticSkinDef("mint_choco", "민트초코냥", "귀여움", 50, 0xff7de0c8),
+            new CosmeticSkinDef("lemon_soda", "레몬 소다냥", "귀여움", 50, 0xfffce46b),
+            new CosmeticSkinDef("matcha_mochi", "말차 모찌냥", "귀여움", 55, 0xff84ba6e),
+            new CosmeticSkinDef("bee_honey", "꿀벌 냥이", "귀여움", 60, 0xfff8c838),
+            new CosmeticSkinDef("panda_cat", "팬더 냥이", "귀여움", 65, 0xfffffdf7),
+            new CosmeticSkinDef("snow_ragdoll", "눈꽃 랙돌냥", "우아함", 70, 0xfff5f9fc),
+            new CosmeticSkinDef("siamese", "로열 샴냥이", "우아함", 75, 0xffefe0c8),
+            new CosmeticSkinDef("silver_tabby", "실버 아메숏냥", "우아함", 75, 0xffbcc6cf),
+            new CosmeticSkinDef("lavender_dream", "라벤더 별빛냥", "우아함", 85, 0xffbfa3f0),
+            new CosmeticSkinDef("ocean_marine", "심해 마린냥", "우아함", 90, 0xff3b88c9),
+            new CosmeticSkinDef("sunset_fox", "노을 여우냥", "간지", 100, 0xffe85838),
+            new CosmeticSkinDef("black_shadow", "흑표범 닌자냥", "간지", 110, 0xff2c2f38),
+            new CosmeticSkinDef("crimson_knight", "진홍 기사냥", "간지", 125, 0xffc72e3d),
+            new CosmeticSkinDef("frost_spirit", "빙결 정령냥", "간지", 140, 0xff75c8f0),
+            new CosmeticSkinDef("cyber_neon", "사이버 네온냥", "간지", 160, 0xff1e2438),
+            new CosmeticSkinDef("phoenix_flame", "불사조 화염냥", "전설", 190, 0xffff6228),
+            new CosmeticSkinDef("rainbow_prism", "프리즘 무지개냥", "전설", 220, 0xffffa6c9)
+    );
 
     static final List<CatSkinDef> CAT_SKINS = List.of(
             new CatSkinDef("cheese", "치즈냥이", "기본 스킨", 0xffe89643, false),
@@ -459,25 +483,81 @@ final class DopamineEngine {
     }
 
     // =========================================================================
-    // ⑤ 숲속 도토리 무 주식시장 (오전/오후 실시간 시세 변동)
+    // ⑤ 숲속 도토리 무 주식시장 (1시간마다 정각 실시간 시세 변동!)
     // =========================================================================
 
+    static int minutesUntilNextMarketRefresh(java.time.LocalTime now) {
+        if (now == null) return 60;
+        int rem = 60 - now.getMinute();
+        return rem <= 0 ? 60 : rem;
+    }
+
+    static String hourlyMarketHeadline(LocalDate date, int hourOfDay) {
+        int slot = Math.max(0, Math.min(23, hourOfDay));
+        String[] headlines = {
+                "📰 다람쥐 조합, 도토리 대량 매집 소문 확산!",
+                "📰 치즈 공방 특급 풍년! 프리미엄 치즈 강세 기대",
+                "📰 숲속 야생 꿀 수확량 급감… 꿀단지 변동성 주의",
+                "📰 반짝 은어 떼 회귀! 달빛 호수 어업주 관심 집중",
+                "📰 산행 냥이 소비 절약 훈풍에 전 종목 활발한 거래",
+                "📰 숲속 중앙은행 도토리 금리 동결… 눈치보기 장세",
+                "📰 황금 붕어빵 축제 임박! 원재료 수요 급증 조짐",
+                "📰 밤하늘 별빛 관측객 증가, 숲속 테마주 순환매"
+        };
+        int idx = Math.floorMod((int) (date.toEpochDay() * 13L + slot * 7L), headlines.length);
+        return headlines[idx];
+    }
+
+    private static int computeHourlyPrice(StockDef def, int stockIdx, LocalDate date, int hourOfDay) {
+        int slot = Math.max(0, Math.min(23, hourOfDay));
+        long seedBase = date.toEpochDay() * 97L + slot * 7919L;
+        Random rng = new Random(seedBase ^ (def.id().hashCode() * 131L) ^ (stockIdx * 53L));
+        float roll = rng.nextFloat();
+        float mult;
+        if (roll < 0.14f) {
+            mult = 2.10f + rng.nextFloat() * 1.05f;
+        } else if (roll < 0.36f) {
+            mult = 1.22f + rng.nextFloat() * 0.45f;
+        } else if (roll < 0.68f) {
+            mult = 0.85f + rng.nextFloat() * 0.30f;
+        } else {
+            mult = 0.50f + rng.nextFloat() * 0.28f;
+        }
+        return Math.max(5, Math.round(def.basePrice() * mult));
+    }
+
+    /** 최근 count시간(현재 시각 포함)의 시간별 시세 흐름 반환. */
+    static List<Integer> recentHourlyPrices(StockDef def, int stockIdx, LocalDate date, int hourOfDay, int count) {
+        List<Integer> hist = new ArrayList<>(count);
+        for (int back = count - 1; back >= 0; back--) {
+            int rawH = hourOfDay - back;
+            LocalDate d = date;
+            int h = rawH;
+            while (h < 0) {
+                h += 24;
+                d = d.minusDays(1);
+            }
+            hist.add(computeHourlyPrice(def, stockIdx, d, h));
+        }
+        return hist;
+    }
+
     static List<StockQuote> loadMarketQuotes(Context context, LocalDate date, int hourOfDay) {
-        int slot = hourOfDay < 12 ? 0 : 1;
-        long seedBase = date.toEpochDay() * 31L + slot * 7919L;
+        int slot = Math.max(0, Math.min(23, hourOfDay));
+        long seedBase = date.toEpochDay() * 97L + slot * 7919L;
         SharedPreferences p = context != null ? prefs(context) : null;
         List<StockQuote> out = new ArrayList<>();
         for (int i = 0; i < STOCKS.size(); i++) {
             StockDef def = STOCKS.get(i);
-            Random rng = new Random(seedBase ^ (def.id().hashCode() * 131L) ^ (i * 97L));
+            Random rng = new Random(seedBase ^ (def.id().hashCode() * 131L) ^ (i * 53L));
             float roll = rng.nextFloat();
             float mult;
             String tag;
             if (roll < 0.14f) {
-                mult = 2.15f + rng.nextFloat() * 1.05f; // +115% ~ +220% 대폭등!
+                mult = 2.10f + rng.nextFloat() * 1.05f; // +110% ~ +215% 대폭등!
                 tag = "🔥 떡상 폭등!";
-            } else if (roll < 0.34f) {
-                mult = 1.25f + rng.nextFloat() * 0.45f;
+            } else if (roll < 0.36f) {
+                mult = 1.22f + rng.nextFloat() * 0.45f;
                 tag = "▲ 강세장";
             } else if (roll < 0.68f) {
                 mult = 0.85f + rng.nextFloat() * 0.30f;
@@ -708,6 +788,24 @@ final class DopamineEngine {
         if (context == null) return false;
         // 모든 진화 스킨은 특정 레벨 진화 이벤트에서 실루엣을 선택해 진화하기 전까지 비공개!
         return IdleDefenseEngine.isEvolutionRevealed(context, skinId);
+    }
+
+    static boolean isCosmeticSkinOwned(Context context, String skinId) {
+        if ("cheese".equals(skinId)) return true;
+        if (context == null || skinId == null) return false;
+        return prefs(context).getBoolean("cos_skin_" + skinId, false);
+    }
+
+    static boolean purchaseCosmeticSkin(Context context, CosmeticSkinDef skin) {
+        if (context == null || skin == null) return false;
+        if (isCosmeticSkinOwned(context, skin.id())) {
+            selectSkin(context, skin.id());
+            return true;
+        }
+        if (skin.priceCoins() > 0 && !SsmGameEngine.spendCoins(context, skin.priceCoins())) return false;
+        prefs(context).edit().putBoolean("cos_skin_" + skin.id(), true).apply();
+        selectSkin(context, skin.id());
+        return true;
     }
 
     static void selectSkin(Context context, String skinId) {

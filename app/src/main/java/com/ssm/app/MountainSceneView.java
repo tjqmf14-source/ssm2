@@ -490,6 +490,21 @@ final class MountainSceneView extends View implements SensorEventListener {
     private float bossTelegraphCd = 7.5f;
     private float bossTelegraphTimer = 0f;
     private float bossGroggyTimer = 0f;
+    private float catParryStanceTimer = 0f;
+    private final PixelVfxEngine pixelVfx = new PixelVfxEngine();
+    private float lastCatScreenX = 0f;
+    private float lastCatScreenY = 0f;
+    // ① 합체 필살기 컷인 연출 상태
+    private int tagBurstCharge = 0;
+    private float tagBurstCutinTimer = 0f;
+    private String tagBurstTitle = "";
+    private AnimalCatalog.Species tagBurstPartner = null;
+    // ② 돌발 황금 영수증 고블린 추격전 상태
+    private boolean goldGoblinActive = false;
+    private float goldGoblinWorldX = 0f;
+    private float goldGoblinTimer = 0f;
+    private float goldGoblinCooldown = 18f;
+    private final RectF goldGoblinRect = new RectF();
     private final RectF bossRetryRect = new RectF();
     private final RectF parryBannerRect = new RectF();
     private boolean bossRetryVisible = false;
@@ -547,8 +562,9 @@ final class MountainSceneView extends View implements SensorEventListener {
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         fillPaint.setAntiAlias(false);
         textPaint.setColor(0xff29372f);
-        textPaint.setTextSize(dp(12));
-        textPaint.setFakeBoldText(true);
+        textPaint.setTextSize(dp(12.5f));
+        textPaint.setTypeface(LedgerUi.pixelTypeface(context, true));
+        textPaint.setFakeBoldText(false);
         axisTextPaint.setColor(0xfff5f8f2);
         axisTextPaint.setTextSize(dp(10.5f));
         axisTextPaint.setFakeBoldText(true);
@@ -651,27 +667,9 @@ final class MountainSceneView extends View implements SensorEventListener {
         invalidate();
     }
 
-    /** ② 돌발 10초 연타 레이드 보스 즉시 출격! */
+    /** 탭드래곤(돌발 10초 레이드)은 완전히 삭제되었습니다 (호환용 no-op). */
     void startRaidBossNow() {
-        if (raidActive) return;
-        clearRelicEffects();
-        raidActive = true;
-        raidTimeLeftSec = 10.0f;
-        raidMaxHp = 100;
-        raidHp = 100;
-        raidTapCount = 0;
-        raidShakeTimer = 0.25f;
-        raidDmgPopText = ""; // The raid banner already carries the instructions.
-        raidDmgPopTimer = 0f;
-        catSleepUntilMs = 0L;
-        catSleepingOnRestSpot = false;
-        exploredDayIndex = -1;
-        SsmHaptics.confirm(this);
-        AdventureDex.playSfx(getContext(), "bark");
-        if (listener != null) {
-            listener.onCatSpeech("⚠️ 충동소비 드래곤 습격!! 화면을 마구 연타해 격퇴하자냥!");
-        }
-        invalidate();
+        raidActive = false;
     }
 
     /** ⑨ 메가 로켓 피버 30초 무지개 동전 폭포 즉시 발동! */
@@ -943,29 +941,13 @@ final class MountainSceneView extends View implements SensorEventListener {
                 default -> 33f;
             };
             float slopeMult = AdventurePhysics.slopeSpeedMultiplier(smoothedSlopeGrade);
-            float feverMult = megaFeverSec > 0f ? 2.4f : (raidActive ? 0.25f : 1.0f);
+            float feverMult = megaFeverSec > 0f ? 2.4f : 1.0f;
             float walkSpeedPx = dp(baseSpeedDp * slopeMult * feverMult);
             catSpeedPx = (catAirOffsetY > dp(1) && catJumpSpeedPx > 0f) ? catJumpSpeedPx : walkSpeedPx;
             scrollWorldPx += catSpeedPx * dt;
 
-            // ② 돌발 10초 레이드 보스 타이머 & ⑨ 메가 로켓 피버 업데이트
-            if (raidShakeTimer > 0f) raidShakeTimer = Math.max(0f, raidShakeTimer - dt);
-            if (raidDmgPopTimer > 0f) raidDmgPopTimer = Math.max(0f, raidDmgPopTimer - dt);
-            if (raidActive) {
-                raidTimeLeftSec -= dt;
-                if (raidTimeLeftSec <= 0f) {
-                    raidActive = false;
-                    if (listener != null) {
-                        listener.onCatSpeech("충동소비 드래곤이 도망갔다냥! 다음엔 더 빠르게 연타하자냥!");
-                    }
-                }
-            } else if (megaFeverSec <= 0f) {
-                nextSurpriseRaidSec -= dt;
-                if (nextSurpriseRaidSec <= 0f) {
-                    nextSurpriseRaidSec = 110f + rng.nextFloat() * 70f;
-                    startRaidBossNow();
-                }
-            }
+            // ⑨ 메가 로켓 피버 업데이트 (탭드래곤 돌발 레이드 완전 삭제)
+            raidActive = false;
             if (megaFeverSec > 0f) {
                 megaFeverSec = Math.max(0f, megaFeverSec - dt);
                 megaFeverCoinTimer -= dt;
@@ -1108,6 +1090,27 @@ final class MountainSceneView extends View implements SensorEventListener {
                 defSpawnTimer = isBossWave ? 1.6f : (1.45f + rng.nextFloat() * 0.75f);
             }
         }
+
+        if (catParryStanceTimer > 0f) catParryStanceTimer = Math.max(0f, catParryStanceTimer - dt);
+        if (tagBurstCutinTimer > 0f) tagBurstCutinTimer = Math.max(0f, tagBurstCutinTimer - dt);
+        // ② 돌발 황금 영수증 고블린 추격전 업데이트!
+        if (goldGoblinActive) {
+            goldGoblinTimer -= dt;
+            goldGoblinWorldX += dp(56f) * dt;
+            if (goldGoblinTimer <= 0f || goldGoblinWorldX > scrollWorldPx + dp(290f)) {
+                goldGoblinActive = false;
+                goldGoblinCooldown = 28f + rng.nextFloat() * 18f;
+            }
+        } else if (exploredDayIndex < 0 && !minimalMode) {
+            goldGoblinCooldown -= dt;
+            if (goldGoblinCooldown <= 0f) {
+                goldGoblinActive = true;
+                goldGoblinWorldX = scrollWorldPx + dp(28f);
+                goldGoblinTimer = 6.5f;
+                spawnDamagePop(scrollWorldPx + dp(36f), dp(54f), "황금 영수증 도둑 출현! 탭!", 0xfff8d85c, true);
+            }
+        }
+        if (pixelVfx.update(dt)) return; // 크리티컬·패링 히트스톱 찰나 정지!
 
         // 하드 보스전 35초 제한시간 + 3번: 보스 강공격 전조(Telegraph) & 저스트 패링/그로기 시스템!
         if (bossAlive) {
@@ -1264,7 +1267,7 @@ final class MountainSceneView extends View implements SensorEventListener {
                 float airBonus = (m.species().isFlyer() && target.aerial) ? 1.35f : 1.0f;
                 int dmg = Math.max(1, Math.round(m.attackPower() * airBonus * (crit ? combatSnap.critMult() : 1.0f)));
                 int strikeStyle = strikeStyleFor(m.species());
-                float startLift = m.species().isFlyer() ? dp(58f + i * 12f) : dp(15f);
+                float startLift = m.species().isFlyer() ? dp(92f + i * 14f) : dp(15f);
                 spawnStrikeFx(strikeStyle, sx, startLift, target.worldX, dp(target.airLiftDp + 16f),
                         m.species().primary(), m.species().accent(),
                         strikeStyle == PhysicalStrikeFx.ACORN_TOSS ? 0.34f : 0.30f);
@@ -1301,7 +1304,7 @@ final class MountainSceneView extends View implements SensorEventListener {
                     for (DefenseEnemy e : defEnemies) {
                         if (!e.active) continue;
                         if (!IdleDefenseEngine.canAttackTarget(m.species(), e.aerial)) continue;
-                        spawnStrikeFx(strikeStyle, sx, m.species().isFlyer() ? dp(58f) : dp(16f),
+                        spawnStrikeFx(strikeStyle, sx, m.species().isFlyer() ? dp(92f) : dp(16f),
                                 e.worldX, dp(e.airLiftDp + 18f), m.species().accent(), 0xfff8d55c, 0.36f);
                         applyDamageToEnemy(e, skillDmg, true, dp(20f), worldIdx);
                     }
@@ -1382,7 +1385,11 @@ final class MountainSceneView extends View implements SensorEventListener {
         if (boss == null || combatSnap == null) return;
         bossTelegraphTimer = 0f;
         bossGroggyTimer = 3.0f;
+        catParryStanceTimer = 0.55f;
         bossTelegraphCd = 8.0f;
+        if (lastCatScreenX > 0f) {
+            pixelVfx.spawnParryCounter(lastCatScreenX + dp(28), lastCatScreenY - dp(24), dp(2.4f));
+        }
         SsmHaptics.confirm(this);
         AdventureDex.playSfx(getContext(), "treasure");
         ultBannerText = "⚡ JUST PARRY!! 보스 3초 그로기 + 냥이 폭딜 반격!";
@@ -1453,19 +1460,19 @@ final class MountainSceneView extends View implements SensorEventListener {
                 IdleDefenseEngine.StageBossDef bDef = IdleDefenseEngine.stageBossFor(worldIdx);
                 e.kind = 4;
                 e.aerial = bDef.aerial();
-                e.airLiftDp = e.aerial ? 44f : 0f;
+                e.airLiftDp = e.aerial ? 78f : 0f;
                 e.name = "👑 " + bDef.name();
                 bossTimeLeftSec = IdleDefenseEngine.BOSS_TIME_LIMIT_SEC;
             } else if (e.midBoss) {
                 var miniboss = StageMonsterCatalog.midBoss(worldIdx);
                 e.kind = 0; e.aerial = miniboss.aerial();
-                e.airLiftDp = e.aerial ? 40f : 0f;
+                e.airLiftDp = e.aerial ? 74f : 0f;
                 e.name = "중간보스 · " + miniboss.name();
                 e.damageMultiplier = 1.65f; e.speedMultiplier = .82f;
             } else {
                 var mob = StageMonsterCatalog.choose(worldIdx, wave, rng.nextInt(3));
                 e.kind = mob.variant(); e.aerial = mob.aerial();
-                e.airLiftDp = e.aerial ? 48f + rng.nextFloat() * 8f : 0f;
+                e.airLiftDp = e.aerial ? 82f + rng.nextFloat() * 14f : 0f;
                 e.name = mob.name(); e.damageMultiplier = mob.damageMultiplier(); e.speedMultiplier = mob.speedMultiplier();
             }
             int hp = IdleDefenseEngine.monsterMaxHp(worldIdx, wave, loop, boss);
@@ -1500,8 +1507,41 @@ final class MountainSceneView extends View implements SensorEventListener {
     private void startCatAttackMotion(float targetWorldX, boolean finisher) {
         if (!CombatMotionTiming.canStart(catLunge)) return;
         catLunge = 1.0f;
-        catVisualComboStep = finisher ? 2 : (catVisualComboStep + 1) % 3;
+        catVisualComboStep = finisher ? 3 : (catVisualComboStep + 1) % 4;
         catTargetWorldX = targetWorldX;
+        if (lastCatScreenX > 0f) {
+            PixelVfxEngine.SlashStyle style = switch (catVisualComboStep) {
+                case 1 -> PixelVfxEngine.SlashStyle.UPPERCUT;
+                case 2 -> PixelVfxEngine.SlashStyle.SLAM;
+                case 3 -> PixelVfxEngine.SlashStyle.WHIRLWIND;
+                default -> PixelVfxEngine.SlashStyle.SWIPE;
+            };
+            EpicRpgEngine.WeaponDef wpn = EpicRpgEngine.equippedWeapon(getContext());
+            int wEnh = EpicRpgEngine.equippedEnhanceLevel(getContext());
+            EpicRpgEngine.AuraTier aura = EpicRpgEngine.auraTierForLevel(wEnh);
+            int trailCol = (wEnh >= 5 && aura.color != 0) ? aura.color : wpn.slashColor();
+            float slashRad = dp(catVisualComboStep == 3 ? 34f : 26f) * aura.slashScale;
+            pixelVfx.spawnSlash(lastCatScreenX + dp(26), lastCatScreenY - dp(22),
+                    slashRad, style, trailCol, catVisualComboStep >= 2);
+            pixelVfx.spawnDustPuff(lastCatScreenX, lastCatScreenY, 5, dp(2.4f));
+            // ① 합체 필살기 게이지 충전 -> 100% 도달 시 컷인 궁극기 자동 발동!
+            tagBurstCharge += 14;
+            if (tagBurstCharge >= 100 && combatSnap != null && !combatSnap.squad().isEmpty()) {
+                tagBurstCharge = 0;
+                AnimalCatalog.Species pSp = combatSnap.squad().get(0).species();
+                tagBurstPartner = pSp;
+                tagBurstTitle = "합체 필살기!! 지출냥이 × " + pSp.name() + "!!";
+                tagBurstCutinTimer = 0.95f;
+                pixelVfx.spawnParryCounter(lastCatScreenX + dp(46), lastCatScreenY - dp(28), dp(2.8f));
+                pixelVfx.spawnLightning(lastCatScreenX + dp(75), lastCatScreenY - dp(120),
+                        lastCatScreenX + dp(75), lastCatScreenY - dp(14), 0xfff8e26b);
+                int wIdx = AnimalCatalog.worldIndexOf(world != null ? world.id() : "");
+                int burstDmg = Math.max(12, Math.round(combatSnap.totalDps() * 3.2f));
+                for (DefenseEnemy de : defEnemies) {
+                    if (de.active) applyDamageToEnemyDirect(de, burstDmg, true, dp(18f), wIdx);
+                }
+            }
+        }
     }
 
     /** 동행 동물(최대 2마리) 기본 대형 X 위치 (절대 겹치지 않는 여유 간격!). */
@@ -1569,7 +1609,9 @@ final class MountainSceneView extends View implements SensorEventListener {
         String hitWorld = world == null ? "" : world.id();
         applyDamageToEnemyDirect(e, dmg, crit, knockbackPx, worldIdx);
         if (relicCooldown > 0f || relicRun != null || world == null || !world.id().equals(hitWorld)) return;
-        RelicCircuitEngine.Run run = new RelicCircuitEngine.Run(relicSlots, crit);
+        RelicCircuitEngine.ResonanceSummary res = RelicCircuitState.evaluate(getContext());
+        RelicCircuitEngine.Run run = new RelicCircuitEngine.Run(
+                relicSlots, crit, RelicCircuitState.allLevels(getContext()), res.powerMult());
         RelicCircuitEngine.Proc first = run.next(false);
         if (first == null) return;
         relicRun = run;
@@ -1578,9 +1620,9 @@ final class MountainSceneView extends View implements SensorEventListener {
         relicAerial = aerial;
         // Scale from the original attack stat; critical multipliers cannot amplify themselves.
         relicBaseDamage = Math.max(1, Math.round(combatSnap.catAttack()));
-        relicCooldown = RelicCircuitEngine.COOLDOWN_SEC;
+        relicCooldown = res.cooldownSec();
         relicProcWait = 0.16f;
-        relicChainText = "유물 회로 점화!";
+        relicChainText = res.linkedSteps() >= 3 ? "🔥 3단 풀공명 점화!" : "⚡ 유물 회로 점화!";
         relicChainTimer = 1.8f;
     }
 
@@ -1637,13 +1679,15 @@ final class MountainSceneView extends View implements SensorEventListener {
             relicTarget = target;
             int style = switch (proc.event()) {
                 case ACORN -> PhysicalStrikeFx.ACORN_TOSS;
-                case LIGHTNING -> PhysicalStrikeFx.RELIC_LIGHTNING;
+                case LIGHTNING, STAR -> PhysicalStrikeFx.RELIC_LIGHTNING;
                 default -> PhysicalStrikeFx.RAM_STOMP;
             };
             spawnStrikeFx(style, scrollWorldPx + dp(10), dp(30), target.worldX,
                     dp(target.airLiftDp + 18), proc.color(), 0xffffe4a0, 0.48f);
             int damage = Math.max(1, Math.round(relicBaseDamage * proc.power()));
-            applyDamageToEnemyDirect(target, damage, false, dp(6), AnimalCatalog.worldIndexOf(world.id()));
+            float kb = proc.event() == RelicCircuitEngine.Event.FROST ? dp(18) : dp(6);
+            applyDamageToEnemyDirect(target, damage, proc.event() == RelicCircuitEngine.Event.STAR, kb,
+                    AnimalCatalog.worldIndexOf(world.id()));
             killed = !target.active;
         }
         if (relicRun != run) return; // A stage transition can cancel the old circuit.
@@ -1659,6 +1703,21 @@ final class MountainSceneView extends View implements SensorEventListener {
         e.hp -= dmg;
         e.hitFlash = 1.0f;
         e.knockbackPx = Math.min(dp(34f), e.knockbackPx + (e.boss || e.midBoss ? knockbackPx * 0.4f : knockbackPx));
+        if (lastCatScreenX > 0f) {
+            float fxX = lastCatScreenX + Math.max(dp(18f), Math.min(dp(140f), e.worldX - scrollWorldPx));
+            float fxY = lastCatScreenY - dp(e.aerial ? 58f : (e.boss ? 36f : 22f));
+            if (crit) {
+                pixelVfx.spawnCritImpact(fxX, fxY, dp(2.4f));
+            } else {
+                pixelVfx.spawnHitSparks(fxX, fxY, 7, dp(2.2f), false);
+            }
+            if (e.hp <= 0) {
+                pixelVfx.spawnShockwave(fxX, fxY, dp(6f), dp(e.boss ? 58f : 30f),
+                        e.boss ? 0xfff8d85c : 0xffff8899, e.boss ? 0.38f : 0.24f);
+                pixelVfx.spawnHitSparks(fxX, fxY, e.boss ? 22 : 10, dp(2.5f), e.boss);
+                if (e.boss) pixelVfx.triggerJuice(0.06f, 0.28f, dp(4f), 0xfffff2a6, 0.35f);
+            }
+        }
         spawnDamagePop(e.worldX, dp(e.boss ? 46f : 32f),
                 crit ? ("⚡-" + dmg) : ("-" + dmg),
                 crit ? 0xfff8d55c : 0xfffffdf7, crit);
@@ -3252,7 +3311,16 @@ final class MountainSceneView extends View implements SensorEventListener {
         drawCelestialHorizonSpill(canvas, w, h, atmo, pxTiltX * 0.08f, pxTiltY * 0.08f);
 
         // Layer 7 & 8: Side-scrolling real-spending mountain + rich pixel props + animal friends + marching "씀냥이"
+        canvas.save();
+        canvas.translate(pixelVfx.shakeOffsetX(), pixelVfx.shakeOffsetY());
         drawAdventureTrailAndCharacters(canvas, w, h, px, atmo, pxTiltX * 0.75f, pxTiltY * 0.44f);
+        canvas.restore();
+
+        // Layer 8.5: 16비트 도트 액션 VFX (크레센트 슬래시 · 스파크 · 번개 · 충격파 · 히트 플래시!)
+        if (!minimalMode && exploredDayIndex < 0) {
+            pixelVfx.draw(canvas, w, h, px);
+            drawTagBurstCutin(canvas, w, h);
+        }
 
         // Layer 9: Foreground parallax grass & wildflowers (1.28x scroll)
         drawForegroundFoliage(canvas, w, h, px, atmo, -scrollWorldPx * 1.28f + pxTiltX, pxTiltY * 0.55f);
@@ -3563,7 +3631,7 @@ final class MountainSceneView extends View implements SensorEventListener {
         float propStride = dp(76);
         int firstChunk = (int) Math.floor((baseWorldLeft - dp(90)) / propStride);
         int lastChunk = (int) Math.ceil((baseWorldLeft + w + dp(90)) / propStride);
-        int propScale = Math.max(2, Math.round(dp(2.5f)));
+        int propScale = Math.max(2, Math.round(dp(2.8f)));
 
         for (int chunk = firstChunk; chunk <= lastChunk; chunk++) {
             int hash = Math.abs(chunk * 73856093 ^ 19349663);
@@ -4136,9 +4204,9 @@ final class MountainSceneView extends View implements SensorEventListener {
                     float attackTiltDeg = 0f;
                     float sLift;
                     if (m.species().isFlyer()) {
-                        // 공중 새: 순찰 고도(58/70dp)에서 공중 적의 고도까지 실제 급강하 다이빙!
-                        float patrolLift = dp(58f + si * 12f);
-                        float targetLift = dp(Math.max(40f, squadTargetLiftDp[si] + 6f));
+                        // 공중 새: 더 높은 하늘 순찰 고도(92/106dp)에서 공중 적의 고도까지 호쾌하게 급강하 다이빙!
+                        float patrolLift = dp(92f + si * 14f);
+                        float targetLift = dp(Math.max(72f, squadTargetLiftDp[si] + 6f));
                         sLift = patrolLift + (targetLift - patrolLift) * lungeArc;
                         attackTiltDeg = lungeArc * 24f;
                     } else if (m.species().shape() == AnimalCatalog.Shape.SPINY_HEDGEHOG) {
@@ -4164,15 +4232,27 @@ final class MountainSceneView extends View implements SensorEventListener {
                     fillPaint.setColor(0x2e1e1410);
                     canvas.drawRect(sScreenX - sw * 0.34f, sGroundY - px * 0.6f,
                             sScreenX + sw * 0.34f, sGroundY + px * 0.7f, fillPaint);
-                    if (m.species().isMythic() || m.shiny()) {
-                        fillPaint.setColor(m.species().isMythic() ? 0x36f8d55c : 0x28f8d55c);
-                        canvas.drawCircle(sScreenX, sGroundY - sh * 0.5f - totalLift, Math.max(sw, sh) * 0.54f, fillPaint);
-                    }
+                    boolean awakened = EpicRpgEngine.isAnimalAwakened(getContext(), m.species().id());
+                    drawRarityAuraImpact(canvas, sScreenX, sGroundY - sh * 0.5f - totalLift,
+                            Math.max(sw, sh) * 0.54f, m.species().rarity(), awakened, m.shiny(), timeSec + si * 1.1f);
                     canvas.save();
                     canvas.rotate(attackTiltDeg, sScreenX, sGroundY - sh * 0.5f - totalLift);
                     canvas.scale(motionOut[0], motionOut[1], sScreenX, sGroundY - totalLift);
                     PixelCatSprites.drawPixelBitmap(canvas, sBmp,
                             sScreenX - sw / 2f, sGroundY - sh - totalLift + px, sScale, false, pixelPaint);
+                    if (awakened) {
+                        // ⑥ ★6 신화 각성 동물 머리 위 빛나는 황금 픽셀 왕관 + 등급 보석!
+                        float crY = sGroundY - sh - totalLift - dp(6f);
+                        boolean isUniq = m.species().rarity() == AnimalCatalog.Rarity.UNIQUE;
+                        boolean isMyth = m.species().isMythic();
+                        fillPaint.setColor(isUniq ? 0xffd28eff : 0xfff8d55c);
+                        canvas.drawRect(sScreenX - dp(6f), crY, sScreenX + dp(6f), crY + dp(4f), fillPaint);
+                        canvas.drawRect(sScreenX - dp(6f), crY - dp(3f), sScreenX - dp(3.5f), crY, fillPaint);
+                        canvas.drawRect(sScreenX - dp(1.5f), crY - dp(4f), sScreenX + dp(1.5f), crY, fillPaint);
+                        canvas.drawRect(sScreenX + dp(3.5f), crY - dp(3f), sScreenX + dp(6f), crY, fillPaint);
+                        fillPaint.setColor(isUniq ? 0xff8b2eff : (isMyth ? 0xfffff6a8 : 0xff6ee7ff));
+                        canvas.drawRect(sScreenX - dp(1.2f), crY + dp(1f), sScreenX + dp(1.2f), crY + dp(3f), fillPaint);
+                    }
                     canvas.restore();
                 }
             }
@@ -4362,10 +4442,9 @@ final class MountainSceneView extends View implements SensorEventListener {
                         aniScreenX + shadowHalfW, aniGroundY + px * 0.9f, fillPaint);
                 canvas.restore();
 
-                if (ani.shiny) {
-                    fillPaint.setColor(0x3af8d55c);
-                    canvas.drawCircle(aniScreenX, aTop + drawH * 0.5f, Math.max(drawW, drawH) * 0.56f, fillPaint);
-                }
+                boolean wildAwakened = EpicRpgEngine.isAnimalAwakened(getContext(), drawSpecies.id());
+                drawRarityAuraImpact(canvas, aniScreenX, aTop + drawH * 0.5f,
+                        Math.max(drawW, drawH) * 0.54f, drawSpecies.rarity(), wildAwakened, ani.shiny, timeSec + i * 1.3f);
 
                 // Draw animal sprite with species-specific squash/stretch & roll motion along slope!
                 canvas.save();
@@ -4446,7 +4525,7 @@ final class MountainSceneView extends View implements SensorEventListener {
             displaySlopeDeg = AdventurePhysics.computeClampedTiltDeg(yBack, yFront, pawSpan * 1.10f);
         }
 
-        int catScale = Math.max(2, Math.round(dp(3.0f)));
+        int catScale = Math.max(2, Math.round(dp(2.8f)));
         boolean sleepingNow = exploredDayIndex < 0 && nowMs < catSleepUntilMs;
         boolean isMoving = !minimalMode && ValueAnimator.areAnimatorsEnabled()
                 && exploredDayIndex < 0 && nowMs >= petUntilMs && !sleepingNow
@@ -4488,6 +4567,8 @@ final class MountainSceneView extends View implements SensorEventListener {
         float landDrop = airborne ? 0f : (catLandSquash * px * 0.9f);
 
         float drawCenterX = catScreenX + sx + surgeOffsetX;
+        lastCatScreenX = drawCenterX;
+        lastCatScreenY = catGroundY;
         float renderSlopeDeg = airborne ? gaitRockDeg : (displaySlopeDeg + gaitRockDeg);
         // 기울어질 때 발끝이 지면에 자연스럽게 밀착되도록 미세 보정
         float slopeSeatOffset = airborne ? 0f : (Math.abs(displaySlopeDeg) * 0.045f * px + landDrop);
@@ -4691,8 +4772,8 @@ final class MountainSceneView extends View implements SensorEventListener {
             if (ex < -dp(95) || ex > w + dp(95)) { e.drawW = 0f; continue; }
             float normH = sampleWorldHeight(points, e.worldX, cycleW);
             float eGroundY = bottomY - normH * spanY;
-            int eScale = e.boss ? Math.max(2, Math.round(dp(2.1f)))
-                    : (e.midBoss ? Math.max(2, Math.round(dp(1.95f))) : Math.max(2, Math.round(dp(1.75f))));
+            // 고양이·소품·동물·잡몹·중간보스·최종보스 전체 1도트=2.8dp(MonsterArt 2x 정수 기준 1.40dp) 100% 통일! (믹셀 0%!)
+            int eScale = Math.max(2, Math.round(dp(1.40f)));
             int eFrame = ((int) (e.animPhase * 5f)) & 3;
             Bitmap eBmp = e.boss
                     ? MonsterSprites.boss(e.bossWorldIdx, eFrame)
@@ -4729,11 +4810,45 @@ final class MountainSceneView extends View implements SensorEventListener {
                     }
                 }
             }
-            if (e.hitFlash > 0.1f) {
-                fillPaint.setColor((Math.round(145f * e.hitFlash) << 24) | 0xffffff);
-                canvas.drawCircle(ex, eTop + eh * 0.5f, Math.max(ew, eh) * 0.55f, fillPaint);
+            // 종별·보스별 디테일 모션 변형 (호흡 스쿼시 · 전조 반동 · 그로기 비틀거림 · 공중 선회 · 피격 반동!)
+            float eScaleX = 1f, eScaleY = 1f, eTiltDeg = 0f;
+            if (e.boss || e.midBoss) {
+                if (bossGroggyTimer > 0f && e.boss) {
+                    eTiltDeg = (float) Math.sin(timeSec * 14f) * 11f;
+                    eScaleX = 1.06f; eScaleY = 0.92f;
+                } else if (bossTelegraphTimer > 0f && e.boss) {
+                    float pulse = 0.5f + 0.5f * (float) Math.sin(timeSec * 18f);
+                    eTiltDeg = 10f * pulse; // 강공격 직전 뒤로 힘 모으기!
+                    eScaleX = 1.08f + 0.06f * pulse;
+                    eScaleY = 0.94f + 0.08f * pulse;
+                } else {
+                    float breath = (float) Math.sin(e.animPhase * 4.2f);
+                    eScaleX = 1f + breath * 0.05f;
+                    eScaleY = 1f - breath * 0.05f;
+                    eTiltDeg = (float) Math.cos(e.animPhase * 2.8f) * 3.5f;
+                }
+            } else if (e.aerial) {
+                eTiltDeg = (float) Math.sin(e.animPhase * 4.6f) * 12f;
+                float flap = (float) Math.sin(e.animPhase * 9.5f);
+                eScaleY = 1f + flap * 0.07f;
+            } else {
+                float hop = Math.abs((float) Math.sin(e.animPhase * (e.kind == 1 ? 6.5f : 5.0f)));
+                eScaleX = 1f + (1f - hop) * 0.09f;
+                eScaleY = 1f - (1f - hop) * 0.08f;
+                eTiltDeg = (float) Math.sin(e.animPhase * 5.0f) * 6.5f;
             }
+            if (e.hitFlash > 0.05f) {
+                eTiltDeg += 15f * e.hitFlash;
+                eScaleX *= (1f - 0.10f * e.hitFlash);
+                eScaleY *= (1f + 0.12f * e.hitFlash);
+                fillPaint.setColor((Math.round(165f * e.hitFlash) << 24) | 0xffffff);
+                canvas.drawCircle(ex, eTop + eh * 0.5f, Math.max(ew, eh) * 0.54f, fillPaint);
+            }
+            canvas.save();
+            canvas.rotate(eTiltDeg, ex, eTop + eh * 0.65f);
+            canvas.scale(eScaleX, eScaleY, ex, eTop + eh);
             PixelCatSprites.drawPixelBitmap(canvas, eBmp, eLeft, eTop, eScale, pixelPaint);
+            canvas.restore();
 
             // 몬스터·초대형 보스 머리 위 픽셀 HP 바 + 보스 제한시간!
             float barW = e.boss ? dp(94) : (e.midBoss ? dp(76) : dp(42));
@@ -4903,6 +5018,148 @@ final class MountainSceneView extends View implements SensorEventListener {
             textPaint.setColor((alpha << 24) | (pop.color & 0xffffff));
             canvas.drawText(pop.text, pxPop, pyPop, textPaint);
         }
+        // ② 돌발 황금 영수증 고블린 렌더링 (전력질주 + 황금 코인 반짝이!)
+        if (goldGoblinActive) {
+            float gx = goldGoblinWorldX - baseWorldLeft + sx;
+            if (gx >= -dp(40) && gx <= w + dp(40)) {
+                float gn = sampleWorldHeight(points, goldGoblinWorldX, cycleW);
+                float gy = bottomY - gn * spanY;
+                int gScale = Math.max(2, Math.round(dp(1.45f)));
+                Bitmap gBmp = MonsterSprites.goldGoblin(((int) (timeSec * 10f)) & 3);
+                float gw = gBmp.getWidth() * gScale;
+                float gh = gBmp.getHeight() * gScale;
+                float gLeft = gx - gw * 0.5f;
+                float gTop = gy - gh - Math.abs((float) Math.sin(timeSec * 12f)) * dp(4f) + px;
+                fillPaint.setColor(0x44f8d85c);
+                canvas.drawCircle(gx, gTop + gh * 0.5f, gw * 0.62f, fillPaint);
+                PixelCatSprites.drawPixelBitmap(canvas, gBmp, gLeft, gTop, gScale, pixelPaint);
+                goldGoblinRect.set(gLeft - dp(16), gTop - dp(16), gLeft + gw + dp(16), gTop + gh + dp(16));
+                textPaint.setTextSize(dp(10.5f));
+                textPaint.setTextAlign(Paint.Align.CENTER);
+                textPaint.setColor(0xffffe26b);
+                canvas.drawText("영수증 도둑! 탭!", gx, gTop - dp(6), textPaint);
+            } else {
+                goldGoblinRect.setEmpty();
+            }
+        } else {
+            goldGoblinRect.setEmpty();
+        }
+    }
+
+    /** ⑥ 희귀도별 전용 오라 임팩트: 유니크 = 보라색 오라, 전설(MYTHIC) = 노란색(황금) 오라! */
+    private void drawRarityAuraImpact(Canvas canvas, float cx, float cy, float baseRadius,
+                                      AnimalCatalog.Rarity rarity, boolean awakened, boolean shiny, float phase) {
+        boolean isUnique = rarity == AnimalCatalog.Rarity.UNIQUE;
+        boolean isMythic = rarity == AnimalCatalog.Rarity.MYTHIC;
+        if (!isUnique && !isMythic && !awakened && !shiny) return;
+
+        float pulse = 0.92f + 0.14f * (float) Math.sin(phase * 5.2f);
+        float rOuter = baseRadius * (awakened ? 1.24f : 1.08f) * pulse;
+        float rInner = baseRadius * (awakened ? 0.86f : 0.74f) * (1.04f - 0.06f * (float) Math.sin(phase * 5.2f));
+
+        if (isMythic) {
+            // 전설(MYTHIC): 눈부신 노란색(황금) 2중 오라 + 황금 링 + 상승 도트 불꽃!
+            fillPaint.setColor(awakened ? 0x58ffdf3b : 0x42ffd838);
+            canvas.drawCircle(cx, cy, rOuter, fillPaint);
+            fillPaint.setColor(awakened ? 0x6cfff38a : 0x52ffec70);
+            canvas.drawCircle(cx, cy, rInner, fillPaint);
+
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setStrokeWidth(dp(awakened ? 2.1f : 1.5f));
+            strokePaint.setColor(awakened ? 0xddffe84d : 0x99ffd530);
+            canvas.drawCircle(cx, cy, rOuter * 0.94f, strokePaint);
+
+            int motes = awakened ? 6 : 4;
+            float pxSz = dp(awakened ? 3.2f : 2.5f);
+            for (int k = 0; k < motes; k++) {
+                float a = phase * 2.6f + k * ((float) (Math.PI * 2.0) / motes);
+                float lift = ((phase * 1.4f + k * 0.37f) % 1.0f) * rOuter * 0.65f;
+                float mx = cx + (float) Math.cos(a) * rOuter * 0.88f;
+                float my = cy + (float) Math.sin(a) * rOuter * 0.48f - lift * 0.45f;
+                fillPaint.setColor((k & 1) == 0 ? 0xfffff49e : 0xffffc81c);
+                canvas.drawRect(mx - pxSz * 0.5f, my - pxSz * 0.5f, mx + pxSz * 0.5f, my + pxSz * 0.5f, fillPaint);
+            }
+        } else if (isUnique) {
+            // 유니크(UNIQUE): 강렬한 보라색 2중 오라 + 바이올렛 링 + 상승 도트 불꽃!
+            fillPaint.setColor(awakened ? 0x58a84dff : 0x42983dff);
+            canvas.drawCircle(cx, cy, rOuter, fillPaint);
+            fillPaint.setColor(awakened ? 0x6cd896ff : 0x52c87eff);
+            canvas.drawCircle(cx, cy, rInner, fillPaint);
+
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setStrokeWidth(dp(awakened ? 2.1f : 1.5f));
+            strokePaint.setColor(awakened ? 0xddcf7dff : 0x99b35cff);
+            canvas.drawCircle(cx, cy, rOuter * 0.94f, strokePaint);
+
+            int motes = awakened ? 6 : 4;
+            float pxSz = dp(awakened ? 3.2f : 2.5f);
+            for (int k = 0; k < motes; k++) {
+                float a = phase * 2.8f + k * ((float) (Math.PI * 2.0) / motes);
+                float lift = ((phase * 1.5f + k * 0.41f) % 1.0f) * rOuter * 0.65f;
+                float mx = cx + (float) Math.cos(a) * rOuter * 0.88f;
+                float my = cy + (float) Math.sin(a) * rOuter * 0.48f - lift * 0.45f;
+                fillPaint.setColor((k & 1) == 0 ? 0xffebbdff : 0xff9b38ff);
+                canvas.drawRect(mx - pxSz * 0.5f, my - pxSz * 0.5f, mx + pxSz * 0.5f, my + pxSz * 0.5f, fillPaint);
+            }
+        } else {
+            // 일반·희귀·에픽 각성 또는 이로치: 은은한 보조 오라
+            fillPaint.setColor(awakened ? 0x3a7de3ff : 0x2ef8d55c);
+            canvas.drawCircle(cx, cy, rOuter * 0.92f, fillPaint);
+            if (awakened) {
+                strokePaint.setStyle(Paint.Style.STROKE);
+                strokePaint.setStrokeWidth(dp(1.4f));
+                strokePaint.setColor(0x8899ecff);
+                canvas.drawCircle(cx, cy, rOuter * 0.88f, strokePaint);
+            }
+        }
+    }
+
+    /** ① 합체 필살기 0.95초 다크 시네마 대각선 픽셀 컷인 배너! */
+    private void drawTagBurstCutin(Canvas canvas, int w, int h) {
+        if (tagBurstCutinTimer <= 0f) return;
+        float t = Math.min(1f, tagBurstCutinTimer / 0.95f);
+        int bgA = Math.min(170, Math.round(t * 170f));
+        fillPaint.setColor(bgA << 24);
+        canvas.drawRect(0, 0, w, h, fillPaint);
+
+        float cy = h * 0.44f;
+        float bandH = dp(56f);
+        fillPaint.setColor(0xee24140e);
+        canvas.drawRect(0, cy - bandH * 0.5f, w, cy + bandH * 0.5f, fillPaint);
+        fillPaint.setColor(0xfff8d85c);
+        canvas.drawRect(0, cy - bandH * 0.5f, w, cy - bandH * 0.5f + dp(3f), fillPaint);
+        canvas.drawRect(0, cy + bandH * 0.5f - dp(3f), w, cy + bandH * 0.5f, fillPaint);
+
+        int cs = Math.max(2, Math.round(dp(1.9f)));
+        Bitmap cBmp = PixelCatSprites.cat(PixelCatSprites.Pose.SKILL_SPIN, "", "", "",
+                DopamineEngine.selectedSkinId(getContext()));
+        PixelCatSprites.drawPixelBitmap(canvas, cBmp, dp(14), cy - (cBmp.getHeight() * cs) * 0.5f, cs, pixelPaint);
+        if (tagBurstPartner != null) {
+            Bitmap pBmp = AnimalCatalog.sprite(tagBurstPartner, 0, false);
+            PixelCatSprites.drawPixelBitmap(canvas, pBmp, w - dp(14) - pBmp.getWidth() * cs,
+                    cy - (pBmp.getHeight() * cs) * 0.5f, cs, pixelPaint);
+        }
+        textPaint.setTextSize(dp(13.5f));
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setColor(0xffffe26b);
+        canvas.drawText(tagBurstTitle, w * 0.5f, cy + dp(5f), textPaint);
+    }
+
+    /** ⑤ 날씨·시간대 연동 히든 보스 번개 강림 연출! */
+    void summonHiddenBossNow() {
+        EpicRpgEngine.HiddenBossDef hb = EpicRpgEngine.activeHiddenBoss(
+                LocalTime.now(), WorldAdventureEngine.checkInStreak(getContext()));
+        pixelVfx.spawnLightning(getWidth() * 0.65f, 0f, getWidth() * 0.65f, getHeight() * 0.65f, 0xffffe26b);
+        pixelVfx.spawnLightning(getWidth() * 0.45f, 0f, getWidth() * 0.50f, getHeight() * 0.60f, 0xffc478ff);
+        pixelVfx.spawnParryCounter(getWidth() * 0.58f, getHeight() * 0.52f, dp(3.0f));
+        ultBannerText = hb.triggerLabel() + " · " + hb.name() + " 강림!!";
+        ultBannerTimer = 2.6f;
+        ultFlashColor = 0xffff4268;
+        ultFlashTimer = 0.45f;
+        SsmGameEngine.grantReward(getContext(), "hidden_boss:" + System.currentTimeMillis(),
+                "hidden_boss", hb.rewardXp(), hb.rewardCoins(), java.time.LocalDate.now().toString());
+        spawnDamagePop(scrollWorldPx + dp(40), dp(64), "히든 보스 처치! +" + hb.rewardCoins() + "●", 0xfff8d85c, true);
+        triggerBossChallengeNow();
     }
 
     /** ⚔️ 웨이브 진행 배지 · 보스 패링 경고 · 4대 전설 성수 컷인 (상단 HUD 하단 실측 좌표 기반 0% 겹침 배치!). */
@@ -5037,13 +5294,24 @@ final class MountainSceneView extends View implements SensorEventListener {
             return (((int) (timeSec * 1.8f)) & 1) == 0
                     ? PixelCatSprites.Pose.SLEEP_0 : PixelCatSprites.Pose.SLEEP_1;
         }
-        // ⚔️ 냥이 전용 3단 콤보 전투 스프라이트 포즈 (웅크림 → 앞발 할퀴기 → 공중 양발 찍기!)
+        // ⚔️ 냥이 전용 패링 가드 & 4단 액션 콤보 포즈 (할퀴기 → 어퍼컷 → 양발 찍기 → 360도 황금 회오리!)
+        if (exploredDayIndex < 0 && catParryStanceTimer > 0f && catKoTimer <= 0f) {
+            return PixelCatSprites.Pose.PARRY_GUARD;
+        }
         if (exploredDayIndex < 0 && catLunge > 0.04f && catKoTimer <= 0f) {
             if (catLunge > 0.78f) return PixelCatSprites.Pose.ATTACK_WINDUP;
-            return catVisualComboStep == 2 ? PixelCatSprites.Pose.ATTACK_SLAM : PixelCatSprites.Pose.ATTACK_SWIPE;
+            return switch (catVisualComboStep) {
+                case 1 -> PixelCatSprites.Pose.SKILL_UPPER;
+                case 2 -> PixelCatSprites.Pose.ATTACK_SLAM;
+                case 3 -> PixelCatSprites.Pose.SKILL_SPIN;
+                default -> PixelCatSprites.Pose.ATTACK_SWIPE;
+            };
         }
+        // 3단계 공중 점프 모션 (상승 → 공중 정점 덤블링 → 착지 준비!)
         if (exploredDayIndex < 0 && catAirOffsetY > dp(2)) {
-            return catAirVy > dp(18) ? PixelCatSprites.Pose.JUMP_UP : PixelCatSprites.Pose.JUMP_DOWN;
+            if (catAirVy > dp(42)) return PixelCatSprites.Pose.JUMP_UP;
+            if (catAirVy < -dp(42)) return PixelCatSprites.Pose.JUMP_DOWN;
+            return PixelCatSprites.Pose.JUMP_APEX;
         }
         int frame = isMoving ? (((int) Math.floor(catStridePhase)) & 1) : (((int) (timeSec * 3.2f)) & 1);
         TerrainEngine.Mood mood = terrain.metrics().mood();
@@ -5053,6 +5321,10 @@ final class MountainSceneView extends View implements SensorEventListener {
         if (!isMoving) {
             if (((int) timeSec) % 4 == 0) return PixelCatSprites.Pose.BLINK;
             return frame == 0 ? PixelCatSprites.Pose.IDLE_0 : PixelCatSprites.Pose.IDLE_1;
+        }
+        // 피버 / 흥분 / 빠른 대시 이동 시 전력질주 스프린트 포즈!
+        if (megaFeverSec > 0f || excited) {
+            return frame == 0 ? PixelCatSprites.Pose.RUN_0 : PixelCatSprites.Pose.RUN_1;
         }
         // 경사가 뚜렷한 오르막/내리막에서는 경사 전용 모션을 우선 표현
         if (slopeMotion == AdventurePhysics.SlopeMotion.UPHILL) {
@@ -5372,7 +5644,7 @@ final class MountainSceneView extends View implements SensorEventListener {
         }
     }
 
-    /** ② 돌발 10초 레이드 보스(거대 충동소비 드래곤) + ⑨ 메가 로켓 피버 무지개 오로라 HUD 오버레이. */
+    /** ⑨ 메가 로켓 피버 무지개 오로라 HUD 오버레이 (탭드래곤 완전 삭제). */
     private void drawRaidAndMegaFeverOverlay(Canvas canvas, int w, int h, int px) {
         if (megaFeverSec > 0f) {
             // 무지개 오로라 상단 웨이브
@@ -5390,58 +5662,12 @@ final class MountainSceneView extends View implements SensorEventListener {
             textPaint.setFakeBoldText(true);
             textPaint.setTextAlign(Paint.Align.CENTER);
             float tw = textPaint.measureText(fText) + dp(24);
-            tooltipRect.set(w * 0.5f - tw / 2f, h * 0.36f, w * 0.5f + tw / 2f, h * 0.36f + dp(26));
+            float fy = hudBottomPx > 0 ? Math.max(hudBottomPx + dp(34f), h * 0.36f) : h * 0.36f;
+            tooltipRect.set(w * 0.5f - tw / 2f, fy, w * 0.5f + tw / 2f, fy + dp(26));
             fillPaint.setColor(0xee2b1d16);
             canvas.drawRoundRect(tooltipRect, dp(13), dp(13), fillPaint);
             textPaint.setColor(0xfff8d55c);
             canvas.drawText(fText, w * 0.5f, tooltipRect.centerY() + dp(4f), textPaint);
-        }
-
-        if (raidActive) {
-            // 붉은 경고 점멸 + 거대 픽셀 충동소비 드래곤
-            float flash = 0.5f + 0.5f * (float) Math.sin(timeSec * 12f);
-            fillPaint.setColor((Math.round(28f * flash) << 24) | 0xe43a3a);
-            canvas.drawRect(0, 0, w, h, fillPaint);
-
-            float shakeX = raidShakeTimer > 0f ? ((rng.nextFloat() - 0.5f) * dp(12)) : 0f;
-            float shakeY = raidShakeTimer > 0f ? ((rng.nextFloat() - 0.5f) * dp(8)) : 0f;
-            Bitmap boss = MonsterSprites.raidDragon(((int) (timeSec * 5f)) & 3);
-            int dScale = Math.max(1, (int) Math.min(w * .64f / boss.getWidth(), h * .28f / boss.getHeight()));
-            float bx = w * 0.66f - (boss.getWidth() * dScale) / 2f + shakeX;
-            float by = h * 0.54f - (boss.getHeight() * dScale) / 2f + (float) Math.sin(timeSec * 4f) * dp(8) + shakeY;
-            PixelCatSprites.drawPixelBitmap(canvas, boss, bx, by, dScale, pixelPaint);
-
-            // 보스 HP 바 & 카운트다운 배너
-            float barW = dp(136);
-            float barL = w * 0.66f - barW / 2f;
-            float barT = by - dp(16);
-            tooltipRect.set(barL, barT, barL + barW, barT + dp(10));
-            fillPaint.setColor(0xdc2b1d16);
-            canvas.drawRoundRect(tooltipRect, dp(5), dp(5), fillPaint);
-            float hpRatio = Math.max(0f, raidHp / (float) Math.max(1, raidMaxHp));
-            tooltipRect.set(barL + dp(1), barT + dp(1), barL + dp(1) + (barW - dp(2)) * hpRatio, barT + dp(9));
-            fillPaint.setColor(0xffe45662);
-            canvas.drawRoundRect(tooltipRect, dp(4), dp(4), fillPaint);
-
-            String warn = String.format(Locale.KOREA, "⚠️ 충동소비 드래곤! %.1f초 · 화면을 마구 연타!", Math.max(0f, raidTimeLeftSec));
-            textPaint.setTextSize(dp(12f));
-            textPaint.setFakeBoldText(true);
-            textPaint.setTextAlign(Paint.Align.CENTER);
-            float bw = textPaint.measureText(warn) + dp(24);
-            tooltipRect.set(w * 0.5f - bw / 2f, h * 0.36f, w * 0.5f + bw / 2f, h * 0.36f + dp(28));
-            fillPaint.setColor(0xeecc3333);
-            canvas.drawRoundRect(tooltipRect, dp(14), dp(14), fillPaint);
-            textPaint.setColor(0xfffffdf7);
-            canvas.drawText(warn, w * 0.5f, tooltipRect.centerY() + dp(4.5f), textPaint);
-
-            if (raidDmgPopTimer > 0f && !raidDmgPopText.isEmpty()) {
-                float lift = (1f - raidDmgPopTimer / 0.75f) * dp(26);
-                textPaint.setTextSize(dp(15f));
-                textPaint.setColor(0xff2b1d16);
-                canvas.drawText(raidDmgPopText, w * 0.72f + dp(1), by - dp(20) - lift + dp(1), textPaint);
-                textPaint.setColor(raidDmgPopText.contains("CRIT") ? 0xfff8d55c : 0xfffffdf7);
-                canvas.drawText(raidDmgPopText, w * 0.72f, by - dp(20) - lift, textPaint);
-            }
         }
     }
 
@@ -6101,44 +6327,6 @@ final class MountainSceneView extends View implements SensorEventListener {
                     scrubbing = false;
                     return true;
                 }
-                // ② 돌발 10초 레이드 보스 진행 중에는 화면 어디든 광클 연타로 보스 공격!
-                if (exploredDayIndex < 0 && raidActive) {
-                    raidTapCount++;
-                    boolean crit = rng.nextFloat() < 0.28f;
-                    int dmg = crit ? (14 + rng.nextInt(8)) : (7 + rng.nextInt(5));
-                    raidHp = Math.max(0, raidHp - dmg);
-                    raidShakeTimer = 0.16f;
-                    raidDmgPopText = crit ? ("⚡ -" + dmg + " CRIT!!") : ("-" + dmg + "!");
-                    raidDmgPopTimer = 0.75f;
-                    activeCatEmote = PixelCatSprites.EmoteKind.STAR;
-                    greetUntilMs = System.currentTimeMillis() + 900L;
-                    SsmHaptics.confirm(this);
-                    AdventureDex.playSfx(getContext(), crit ? "treasure" : "jump");
-                    for (int k = 0; k < (crit ? 6 : 3); k++) {
-                        spawnColoredPuff(scrollWorldPx + dp(70 + (-10 + k * 6)), dp(42),
-                                dp(-24 + k * 12), dp(24 + (k % 2) * 12), 0.45f, 2,
-                                crit ? 0xfff8d55c : 0xffff7a88);
-                    }
-                    if (raidHp <= 0) {
-                        raidActive = false;
-                        int reward = DopamineEngine.recordRaidVictory(getContext(), raidTapCount);
-                        int viewW = getWidth() > 0 ? getWidth() : Math.round(dp(390));
-                        for (int i = 0; i < Math.min(10, coinRain.length); i++) {
-                            CoinDrop cd = coinRain[i];
-                            cd.active = true;
-                            cd.screenX = dp(24) + rng.nextFloat() * Math.max(dp(100), viewW - dp(48));
-                            cd.screenY = -dp(12 + rng.nextFloat() * 80f);
-                            cd.vy = dp(130 + rng.nextFloat() * 50f);
-                        }
-                        AdventureDex.playSfx(getContext(), "treasure");
-                        if (listener != null) {
-                            listener.onCatSpeech("🔥 레이드 격퇴!! +" + reward + "● · 황금 잉어 & 알 +25%!");
-                            listener.onRewardUpdated();
-                        }
-                    }
-                    invalidate();
-                    return true;
-                }
                 // Check if user tapped 지출냥이 directly! (잠자는 중 터치하면 반갑게 깨어남)
                 float pad = dp(18);
                 if (event.getX() >= catDrawX - pad && event.getX() <= catDrawX + catDrawW + pad
@@ -6299,6 +6487,21 @@ final class MountainSceneView extends View implements SensorEventListener {
                             return true;
                         }
                     }
+                }
+                // ② 돌발 황금 영수증 고블린 탭 -> 보따리 폭발! 코인 분수 + 유물 조각 보상!!
+                if (exploredDayIndex < 0 && goldGoblinActive && !goldGoblinRect.isEmpty()
+                        && goldGoblinRect.contains(event.getX(), event.getY())) {
+                    goldGoblinActive = false;
+                    goldGoblinCooldown = 34f + rng.nextFloat() * 18f;
+                    int loot = 38 + rng.nextInt(28);
+                    SsmGameEngine.grantReward(getContext(), "goblin:" + System.currentTimeMillis(),
+                            "gold_goblin", 35, loot, java.time.LocalDate.now().toString());
+                    SsmHaptics.confirm(this);
+                    AdventureDex.playSfx(getContext(), "treasure");
+                    pixelVfx.spawnParryCounter(event.getX(), event.getY(), dp(2.8f));
+                    spawnDamagePop(goldGoblinWorldX, dp(48f), "황금 보따리! +" + loot + "●!", 0xfff8d85c, true);
+                    if (listener != null) listener.onCatSpeech("황금 영수증 도둑을 잡았다냥! +" + loot + "● 대박이다냥!");
+                    return true;
                 }
                 // ⚔️ 3번: 보스 강공격 전조 중 화면/배너 탭 -> 즉시 저스트 패링 성공!!
                 if (exploredDayIndex < 0 && bossTelegraphTimer > 0f && catKoTimer <= 0f

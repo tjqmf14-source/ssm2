@@ -79,13 +79,13 @@ final class AnimalCatalog {
         }
     }
 
-    /** 실제 동물 크기를 지출냥이(24×20, catScale=3.0dp) 기준으로 5단계 현실 비율로 반영 (24×22 고해상도 스프라이트 기준). */
+    /** 실제 동물 크기를 지출냥이(24×20, catScale=2.8dp) 기준으로 통일감 있는 5단계 비율로 반영 (외곽선 굵기 편차 최소화!). */
     enum SizeTier {
-        TINY(1.00f, 1.55f, "초소형"),
-        SMALL(1.00f, 1.90f, "소형"),
-        MEDIUM(1.06f, 2.25f, "중형"),
-        LARGE(1.20f, 2.40f, "대형"),
-        GIANT(1.38f, 2.55f, "초대형");
+        TINY(1.00f, 1.95f, "초소형"),
+        SMALL(1.00f, 2.25f, "소형"),
+        MEDIUM(1.06f, 2.50f, "중형"),
+        LARGE(1.20f, 2.65f, "대형"),
+        GIANT(1.38f, 2.80f, "초대형");
 
         final float bodyRatio;
         final float renderDp;
@@ -145,16 +145,26 @@ final class AnimalCatalog {
         return switch (s.id()) {
             case "UNICORN", "GRIFFIN", "PHOENIX", "STAR_DRAGON", "NARWHAL",
                  "PANDA", "ELEPHANT", "GIRAFFE", "LION_CUB", "TIGER_CUB",
-                 "SNOW_LEOPARD", "PEACOCK", "MOOSE", "POLAR_BEAR" -> Rarity.UNIQUE;
+                 "SNOW_LEOPARD", "PEACOCK", "MOOSE", "POLAR_BEAR",
+                 "GOLDEN_RETRIEVER", "WHITE_STAG", "SAKURA_FOX", "CRYSTAL_TURTLE",
+                 "GOLDEN_EAGLE", "MAPLE_BEAR", "MOON_WHALE", "ICE_DRAGON",
+                 "CLOUD_PEGASUS", "AURORA_DEER" -> Rarity.UNIQUE;
             case "RED_PANDA", "FOX", "ARCTIC_FOX", "WOLF", "LYNX", "FLAMINGO",
                  "SWAN", "CRANE", "OWL", "SNOW_OWL", "PENGUIN", "KOALA",
                  "AXOLOTL", "PLATYPUS", "TOUCAN", "ZEBRA", "BEAR", "REINDEER",
-                 "ELK", "CAPYBARA", "ALPACA", "EAGLE", "FALCON", "SEAL", "WALRUS" -> Rarity.EPIC;
+                 "ELK", "CAPYBARA", "ALPACA", "EAGLE", "FALCON", "SEAL", "WALRUS",
+                 "SAMOYED", "FLYING_SQUIRREL", "PINK_SWAN", "GLOW_FROG", "CONDOR",
+                 "RED_DEER", "SEA_OTTER", "BELUGA", "CHEETAH", "COSMIC_OWL" -> Rarity.EPIC;
             case "CORGI", "SHIBA", "HUSKY", "DEER", "FAWN", "RACCOON", "OTTER",
                  "BEAVER", "BADGER", "FERRET", "HEDGEHOG", "CHAMELEON", "KINGFISHER",
                  "PARROT", "HUMMINGBIRD", "PONY", "LLAMA", "MEERKAT", "WALLABY",
                  "QUOKKA", "SLOTH", "PUFFIN", "PELICAN", "HERON", "MACAQUE",
-                 "BIGHORN", "MTN_GOAT", "SNOW_HARE", "FIREFLY_BUG", "TURTLE" -> Rarity.RARE;
+                 "BIGHORN", "MTN_GOAT", "SNOW_HARE", "FIREFLY_BUG", "TURTLE",
+                 "BEAGLE", "POMERANIAN", "RED_FOX", "PINE_OWL", "LOVEBIRD",
+                 "CHERRY_BUNNY", "MOSS_SNAIL", "TREE_FROG", "IBEX", "KESTREL",
+                 "AUTUMN_FOX", "MAPLE_SQUIRREL", "MANDARIN_DUCK", "MOON_SWAN",
+                 "ARCTIC_WOLF", "ICE_PENGUIN", "CLOUD_LLAMA", "SUN_PARROT",
+                 "STAR_FOX", "AURORA_CAT" -> Rarity.RARE;
             default -> Rarity.COMMON;
         };
     }
@@ -207,46 +217,54 @@ final class AnimalCatalog {
         switch (kind) {
             case SPRING_HOP -> {
                 if (airborne) {
-                    float stretch = Math.max(-0.10f, Math.min(0.16f, vy / Math.max(1f, px * 260f)));
-                    sx = 1f - stretch * 0.55f;
+                    float stretch = Math.max(-0.12f, Math.min(0.20f, vy / Math.max(1f, px * 230f)));
+                    sx = 1f - stretch * 0.60f;
                     sy = 1f + stretch;
-                    roll = Math.max(-12f, Math.min(10f, -vy / Math.max(1f, px * 20f)));
+                    roll = Math.max(-16f, Math.min(14f, -vy / Math.max(1f, px * 18f)));
                 } else if (moving) {
-                    float b = Math.abs((float) Math.sin(phase * 6.5f));
-                    sx = 1f + (1f - b) * 0.07f;
-                    sy = 1f - (1f - b) * 0.07f;
-                    bob = b * px * 2.4f;
+                    float cycle = (phase * 3.4f) % 1.0f;
+                    if (cycle < 0.22f) { // 도약 직전 웅크림 예비동작!
+                        float sq = (float) Math.sin((cycle / 0.22f) * Math.PI);
+                        sx = 1f + sq * 0.14f;
+                        sy = 1f - sq * 0.14f;
+                    } else {
+                        float arc = (float) Math.sin(((cycle - 0.22f) / 0.78f) * Math.PI);
+                        sx = 1f - arc * 0.08f;
+                        sy = 1f + arc * 0.12f;
+                        bob = arc * px * 4.2f;
+                        roll = (cycle < 0.6f ? -7f : 6f) * arc;
+                    }
                 }
             }
             case FROG_BOING -> {
                 if (airborne) {
-                    sx = 0.86f;
-                    sy = 1.20f;
-                    roll = Math.max(-16f, Math.min(14f, -vy / Math.max(1f, px * 16f)));
+                    sx = 0.82f;
+                    sy = 1.24f;
+                    roll = Math.max(-18f, Math.min(16f, -vy / Math.max(1f, px * 15f)));
                 } else {
-                    // 도약 전 납작하게 웅크려 힘 모으는 개구리 특유 탄력
-                    float crouch = 0.5f + 0.5f * (float) Math.sin(phase * 4.2f);
-                    sx = 1f + crouch * 0.14f;
-                    sy = 1f - crouch * 0.16f;
+                    float crouch = 0.5f + 0.5f * (float) Math.sin(phase * 4.5f);
+                    sx = 1f + crouch * 0.18f;
+                    sy = 1f - crouch * 0.18f;
+                    bob = (crouch < 0.2f ? (0.2f - crouch) * px * 10f : 0f);
                 }
             }
             case WADDLE_SWAY -> {
-                float w = (float) Math.sin(phase * (moving ? 6.6f : 3.2f));
-                roll = w * (moving ? 11.5f : 5.5f);
-                bob = Math.abs(w) * px * (moving ? 1.3f : 0.4f);
-                sx = 1f + Math.abs(w) * 0.04f;
-                sy = 1f - Math.abs(w) * 0.03f;
+                float w = (float) Math.sin(phase * (moving ? 7.2f : 3.4f));
+                roll = w * (moving ? 14.0f : 6.5f);
+                bob = Math.abs(w) * px * (moving ? 1.8f : 0.5f);
+                sx = 1f + Math.abs(w) * 0.06f;
+                sy = 1f - Math.abs(w) * 0.05f;
             }
             case GALLOP_BOUND -> {
-                float g = (float) Math.sin(phase * (moving ? 7.8f : 3.0f));
-                float gc = (float) Math.cos(phase * (moving ? 7.8f : 3.0f));
+                float g = (float) Math.sin(phase * (moving ? 8.6f : 3.2f));
+                float gc = (float) Math.cos(phase * (moving ? 8.6f : 3.2f));
                 if (moving) {
-                    roll = gc * 8.5f;
-                    bob = Math.max(0f, g) * px * 3.0f;
-                    sx = 1f + g * 0.08f;
-                    sy = 1f - g * 0.05f;
+                    roll = gc * 11.5f;
+                    bob = Math.max(0f, g) * px * 4.2f;
+                    sx = 1f + g * 0.11f;
+                    sy = 1f - g * 0.07f;
                 } else {
-                    sy = 1f + g * 0.03f;
+                    sy = 1f + g * 0.04f;
                 }
             }
             case SCURRY_DART -> {
@@ -364,10 +382,10 @@ final class AnimalCatalog {
         return Math.max(2, Math.round(density * tier.renderDp));
     }
 
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<>(240);
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<>(480);
 
     static final List<Species> ALL = List.of(
-            // ===== 월드 1: 지출냥이 마을 (0) =====
+            // ===== 월드 1: 지출냥이 마을 (0) — 20종 =====
             sp("BUNNY", "하얀 토끼", 0, Shape.RABBIT, F_NONE, 0xfffffdf7, 0xfff0e6d2, 0xfff79ab0, MoveStyle.HOP),
             sp("CHICK", "아기 병아리", 0, Shape.TINY_BIRD, F_NONE, 0xfff8d55c, 0xfffff1a8, 0xffe8883a, MoveStyle.HOP),
             sp("DUCK", "들판 오리", 0, Shape.WATERFOWL, F_NONE, 0xfffffdf7, 0xffe6e2d5, 0xfff29a38, MoveStyle.STROLL),
@@ -378,8 +396,18 @@ final class AnimalCatalog {
             sp("SPARROW", "참새", 0, Shape.TINY_BIRD, F_MASK, 0xffa6764c, 0xfff2e6d5, 0xff5c3e29, MoveStyle.FLY),
             sp("HAMSTER", "볼빵빵 햄스터", 0, Shape.RODENT_ROUND, F_NONE, 0xffe8b068, 0xfffff7e6, 0xffb87838, MoveStyle.WANDER),
             sp("CALF", "얼룩 송아지", 0, Shape.CALF_BOVINE, F_SPOTS, 0xfffffdf7, 0xfff7b8c4, 0xff3b322e, MoveStyle.STROLL),
+            sp("ROOSTER", "아침 수탉", 0, Shape.PEACOCK_PHEASANT, F_CREST | F_RED_NOSE, 0xffe05a3a, 0xfff8d55c, 0xff3d7a58, MoveStyle.STROLL),
+            sp("HEN", "알품는 암탉", 0, Shape.WATERFOWL, F_CREST, 0xffd98a4a, 0xfff7e3c2, 0xffe04e58, MoveStyle.WANDER),
+            sp("GOOSE", "거위", 0, Shape.WATERFOWL, F_LONG_BEAK, 0xfff5f3ed, 0xffd5d1c8, 0xffe8883a, MoveStyle.STROLL),
+            sp("BEAGLE", "비글 강아지", 0, Shape.LONG_DOG, F_FLOP_EARS | F_SPOTS, 0xffc97d42, 0xfffffdf7, 0xff4a3324, MoveStyle.HOP),
+            sp("POMERANIAN", "포메라니안", 0, Shape.FLUFFY_SHEEP, F_NONE, 0xfff2b866, 0xfffff2d6, 0xffb86b2c, MoveStyle.HOP),
+            sp("SAMOYED", "사모예드", 0, Shape.LONG_DOG, F_MANE, 0xfffffdf7, 0xffeef4f8, 0xfff79ab0, MoveStyle.STROLL),
+            sp("GOLDEN_RETRIEVER", "골든 리트리버", 0, Shape.LONG_DOG, F_FLOP_EARS, 0xfff2b84b, 0xffffeac2, 0xffb87328, MoveStyle.STROLL),
+            sp("DONKEY", "아기 당나귀", 0, Shape.HORSE_EQUINE, F_MANE, 0xff9aa4ad, 0xffe3e8ed, 0xff5a646e, MoveStyle.STROLL),
+            sp("BLACK_SHEEP", "까만 몽글양", 0, Shape.FLUFFY_SHEEP, F_NONE, 0xff3d3735, 0xff6e625c, 0xfff5ead6, MoveStyle.STROLL),
+            sp("PIGEON", "마을 비둘기", 0, Shape.TINY_BIRD, F_NONE, 0xff9aa4ad, 0xffe6edf2, 0xff5ca364, MoveStyle.FLY),
 
-            // ===== 월드 2: 초록숲 (1) =====
+            // ===== 월드 2: 초록숲 (1) — 20종 =====
             sp("SQUIRREL", "다람쥐", 1, Shape.BUSHY_SQUIRREL, F_NONE, 0xffb8622a, 0xfff5d7ad, 0xff7a3b18, MoveStyle.HOP),
             sp("BIRD", "파랑새", 1, Shape.SWOOP_BIRD, F_NONE, 0xff5eb3db, 0xffc7ebfa, 0xfff4c24e, MoveStyle.FLY),
             sp("FOX", "아기 여우", 1, Shape.FOX_CANID, F_NONE, 0xffe57835, 0xfffffdf7, 0xff8a3b19, MoveStyle.STROLL),
@@ -390,8 +418,18 @@ final class AnimalCatalog {
             sp("BOAR", "아기 멧돼지", 1, Shape.PIG_BODY, F_TUSKS | F_MANE, 0xff6b503e, 0xff9c7c63, 0xff3d2c22, MoveStyle.STROLL),
             sp("BADGER", "오소리", 1, Shape.LONG_WEASEL, F_MASK | F_STRIPES, 0xff54565c, 0xfff5f3ee, 0xff2b2c30, MoveStyle.WANDER),
             sp("WEASEL", "족제비", 1, Shape.LONG_WEASEL, F_NONE, 0xffd18c45, 0xfffaf0d7, 0xff7d4b22, MoveStyle.HOP),
+            sp("FLYING_SQUIRREL", "하늘다람쥐", 1, Shape.BUSHY_SQUIRREL, F_FLOP_EARS, 0xffc49c78, 0xfffff7eb, 0xff6e523a, MoveStyle.FLY),
+            sp("RED_FOX", "붉은숲 여우", 1, Shape.FOX_CANID, F_RING_TAIL, 0xffd94e32, 0xfffff2e0, 0xff3b241c, MoveStyle.STROLL),
+            sp("PINE_OWL", "솔부엉이", 1, Shape.RAPTOR_WING, F_EAR_TUFT, 0xff7a5c43, 0xffd9c2a3, 0xfff8d55c, MoveStyle.FLY),
+            sp("BLUE_JAY", "어치새", 1, Shape.SWOOP_BIRD, F_CREST, 0xff4688c9, 0xfffffdf7, 0xff2b3847, MoveStyle.FLY),
+            sp("FOREST_HARE", "숲산토끼", 1, Shape.RABBIT, F_NONE, 0xffa67c52, 0xffe8d5b7, 0xff6e482c, MoveStyle.HOP),
+            sp("FIELD_MOUSE", "들판 생쥐", 1, Shape.RODENT_ROUND, F_NONE, 0xff9c8c7c, 0xffe6dcd0, 0xfff79ab0, MoveStyle.WANDER),
+            sp("ROBIN", "울새", 1, Shape.TINY_BIRD, F_NONE, 0xff8c6e54, 0xffe86b35, 0xfffffdf7, MoveStyle.FLY),
+            sp("MAGPIE", "까치", 1, Shape.SWOOP_BIRD, F_FAN_TAIL, 0xff2b323d, 0xfffffdf7, 0xff499be3, MoveStyle.FLY),
+            sp("SKUNK", "줄무늬 스컹크", 1, Shape.BUSHY_SQUIRREL, F_STRIPES, 0xff2e2c30, 0xfffffdf7, 0xff5a585e, MoveStyle.WANDER),
+            sp("WHITE_STAG", "백록 사슴", 1, Shape.DEER_ANTLER, F_HORN_BRANCH | F_GLOW, 0xfffffdf7, 0xffdff2e6, 0xfff8d55c, MoveStyle.STROLL),
 
-            // ===== 월드 3: 벚꽃 언덕 (2) =====
+            // ===== 월드 3: 벚꽃 언덕 (2) — 20종 =====
             sp("SHIBA", "시바견", 2, Shape.LONG_DOG, F_NONE, 0xffde8f43, 0xfffff7e6, 0xffa85e25, MoveStyle.STROLL),
             sp("SWALLOW", "제비", 2, Shape.SWOOP_BIRD, F_FAN_TAIL, 0xff2f3b59, 0xfffffdf7, 0xffd65645, MoveStyle.FLY),
             sp("FLAMINGO", "홍학", 2, Shape.TALL_WADER, F_LONG_BEAK, 0xfff58ca8, 0xffffcad8, 0xff382c2e, MoveStyle.STROLL),
@@ -402,8 +440,18 @@ final class AnimalCatalog {
             sp("GUINEA_PIG", "기니피그", 2, Shape.RODENT_ROUND, F_SPOTS, 0xfffff7eb, 0xffe38b46, 0xff593d2b, MoveStyle.WANDER),
             sp("HUMMINGBIRD", "벌새", 2, Shape.TINY_BIRD, F_LONG_BEAK, 0xff3ab58b, 0xff7ce3b4, 0xffe85684, MoveStyle.FLY),
             sp("PONY", "꼬마 조랑말", 2, Shape.HORSE_EQUINE, F_MANE, 0xffc77b4a, 0xfff5dec2, 0xff633720, MoveStyle.STROLL),
+            sp("SAKURA_FOX", "벚꽃 여우", 2, Shape.FOX_CANID, F_GLOW, 0xffffc2d4, 0xfffffdf7, 0xffe86b8a, MoveStyle.HOP),
+            sp("CHERRY_BUNNY", "복숭아 토끼", 2, Shape.RABBIT, F_NONE, 0xffffd6e0, 0xfffff5f8, 0xffe86b8a, MoveStyle.HOP),
+            sp("LOVEBIRD", "모란앵무", 2, Shape.TINY_BIRD, F_NONE, 0xff78cf6b, 0xfff57896, 0xfff8d55c, MoveStyle.FLY),
+            sp("COCKATIEL", "왕관앵무", 2, Shape.SWOOP_BIRD, F_CREST, 0xfffff5d6, 0xfff8d55c, 0xffe86b35, MoveStyle.FLY),
+            sp("PINK_SWAN", "분홍 백조", 2, Shape.TALL_WADER, F_NONE, 0xffffdce6, 0xfffffdf7, 0xffe86b8a, MoveStyle.STROLL),
+            sp("CANARY", "노랑 카나리아", 2, Shape.TINY_BIRD, F_NONE, 0xfff8e15c, 0xfffff7b8, 0xffe89643, MoveStyle.FLY),
+            sp("AKITA", "아키타견", 2, Shape.LONG_DOG, F_NONE, 0xffe8a65a, 0xfffffdf7, 0xffa65728, MoveStyle.STROLL),
+            sp("CHINCHILLA", "친칠라", 2, Shape.RODENT_ROUND, F_FLOP_EARS, 0xffb8c0c8, 0xffeef2f5, 0xff6e757d, MoveStyle.HOP),
+            sp("WHITE_DOVE", "하얀 꽃비둘기", 2, Shape.SWOOP_BIRD, F_NONE, 0xfffffdf7, 0xfff2e8ee, 0xfff79ab0, MoveStyle.FLY),
+            sp("MINI_HORSE", "조랑 망아지", 2, Shape.HORSE_EQUINE, F_SPOTS, 0xffe8c296, 0xfffff5e6, 0xff8c5228, MoveStyle.HOP),
 
-            // ===== 월드 4: 버섯 계곡 (3) =====
+            // ===== 월드 4: 버섯 계곡 (3) — 20종 =====
             sp("FROG", "청개구리", 3, Shape.FROG_AMPHIB, F_NONE, 0xff62b858, 0xffb8e68c, 0xff347536, MoveStyle.HOP),
             sp("TURTLE", "숲거북", 3, Shape.SHELL_CREATURE, F_SPOTS, 0xff5a8c52, 0xff85b869, 0xff4c3d2e, MoveStyle.WANDER),
             sp("SNAIL", "달팽이", 3, Shape.SHELL_CREATURE, F_ANTENNA, 0xffc98955, 0xffe6cfa8, 0xff85512b, MoveStyle.WANDER),
@@ -414,8 +462,18 @@ final class AnimalCatalog {
             sp("TOAD", "두꺼비", 3, Shape.FROG_AMPHIB, F_SPOTS, 0xff8c7254, 0xffc4ad8d, 0xff574430, MoveStyle.HOP),
             sp("FERRET", "페럿", 3, Shape.LONG_WEASEL, F_MASK, 0xffede3d1, 0xff594336, 0xff382921, MoveStyle.HOP),
             sp("ARMADILLO", "아르마딜로", 3, Shape.SPINY_HEDGEHOG, F_STRIPES, 0xffa68a73, 0xffd9c3ad, 0xff6e5847, MoveStyle.WANDER),
+            sp("GLOW_FROG", "반짝 독개구리", 3, Shape.FROG_AMPHIB, F_SPOTS | F_GLOW, 0xff58a8e8, 0xffa8e0f7, 0xfff8d55c, MoveStyle.HOP),
+            sp("MOSS_SNAIL", "이끼 달팽이", 3, Shape.SHELL_CREATURE, F_ANTENNA, 0xff5ca364, 0xff92cc78, 0xff6e4028, MoveStyle.WANDER),
+            sp("TREE_FROG", "황금 청개구리", 3, Shape.FROG_AMPHIB, F_NONE, 0xfff8c846, 0xfffff2a6, 0xff5ca364, MoveStyle.HOP),
+            sp("IGUANA", "초록 이구아나", 3, Shape.LIZARD_TAIL, F_CREST, 0xff4fa85a, 0xff92cc78, 0xff2b5c34, MoveStyle.STROLL),
+            sp("BEETLE_STAG", "사슴벌레", 3, Shape.BEETLE_GLOW, F_HORN_BRANCH, 0xff3b2a24, 0xff6e4838, 0xffe8a846, MoveStyle.WANDER),
+            sp("RHINO_BEETLE", "장수풍뎅이", 3, Shape.BEETLE_GLOW, F_HORN_SINGLE, 0xff4d3228, 0xff85543e, 0xfff8c846, MoveStyle.WANDER),
+            sp("LADYBUG", "무당벌레", 3, Shape.BEETLE_GLOW, F_SPOTS, 0xffe04e58, 0xffff9ab0, 0xff2b1d16, MoveStyle.FLY),
+            sp("PANGOLIN", "천산갑", 3, Shape.SPINY_HEDGEHOG, F_STRIPES, 0xff8c6647, 0xffbfa07c, 0xff4d3624, MoveStyle.WANDER),
+            sp("NEWT", "붉은배 영원", 3, Shape.LIZARD_TAIL, F_NONE, 0xff3d4047, 0xffe05a46, 0xfff8c846, MoveStyle.WANDER),
+            sp("CRYSTAL_TURTLE", "수정 등껍질거북", 3, Shape.SHELL_CREATURE, F_GLOW, 0xff8d6ec4, 0xffc4a8f0, 0xfff8d55c, MoveStyle.WANDER),
 
-            // ===== 월드 5: 푸른 능선 (4) =====
+            // ===== 월드 5: 푸른 능선 (4) — 20종 =====
             sp("EAGLE", "검독수리", 4, Shape.RAPTOR_WING, F_LONG_BEAK, 0xff593f2e, 0xfffffdf7, 0xfff2ba42, MoveStyle.FLY),
             sp("MTN_GOAT", "산양", 4, Shape.HORNED_GOAT, F_MANE, 0xffe8eef2, 0xffc2cdd4, 0xff4f575e, MoveStyle.HOP),
             sp("MARMOT", "마멋", 4, Shape.RODENT_ROUND, F_NONE, 0xffa67c52, 0xffe3c8a1, 0xff593e28, MoveStyle.WANDER),
@@ -426,8 +484,18 @@ final class AnimalCatalog {
             sp("PHEASANT", "꿩", 4, Shape.PEACOCK_PHEASANT, F_RED_NOSE, 0xffa85232, 0xff3d7a58, 0xfff2ba49, MoveStyle.STROLL),
             sp("BIGHORN", "큰뿔양", 4, Shape.HORNED_GOAT, F_HORN_SPIRAL, 0xff9e8368, 0xffe8dcc8, 0xffc7a675, MoveStyle.STROLL),
             sp("CRANE", "두루미", 4, Shape.TALL_WADER, F_CREST | F_LONG_BEAK, 0xfffffdf7, 0xff32363d, 0xffe34646, MoveStyle.STROLL),
+            sp("CONDOR", "안데스 콘도르", 4, Shape.RAPTOR_WING, F_MANE | F_LONG_BEAK, 0xff2e323b, 0xfffffdf7, 0xffe05a5a, MoveStyle.FLY),
+            sp("GOLDEN_EAGLE", "황금 독수리", 4, Shape.RAPTOR_WING, F_CREST | F_GLOW, 0xffd48f2a, 0xfff8d55c, 0xfffff7e6, MoveStyle.FLY),
+            sp("IBEX", "절벽 아이벡스", 4, Shape.HORNED_GOAT, F_HORN_SPIRAL, 0xff8c735c, 0xffd9c8b4, 0xff4a3b2e, MoveStyle.HOP),
+            sp("KESTREL", "황조롱이", 4, Shape.SWOOP_BIRD, F_SPOTS, 0xffc96e3b, 0xffe8d5b8, 0xff4a586e, MoveStyle.FLY),
+            sp("COYOTE", "고원 코요테", 4, Shape.FOX_CANID, F_NONE, 0xffb89c78, 0xfff2e6d5, 0xff6e5842, MoveStyle.STROLL),
+            sp("PRAIRIE_DOG", "프레리독", 4, Shape.RODENT_ROUND, F_NONE, 0xffd4a66e, 0xfff5e3c2, 0xff755336, MoveStyle.WANDER),
+            sp("KANGAROO", "캥거루", 4, Shape.UPRIGHT_HOP, F_NONE, 0xffc97a42, 0xfff2d9b8, 0xff754222, MoveStyle.HOP),
+            sp("PUMA", "바위산 퓨마", 4, Shape.BIG_CAT, F_NONE, 0xffc99a62, 0xfff2dec2, 0xff7a5736, MoveStyle.STROLL),
+            sp("STORK", "황새", 4, Shape.TALL_WADER, F_LONG_BEAK, 0xfffffdf7, 0xff2b3038, 0xffe04e58, MoveStyle.STROLL),
+            sp("CHAMOIS", "알프스 산양", 4, Shape.HORNED_GOAT, F_MASK, 0xffa67e58, 0xfff2e6d5, 0xff3b2d24, MoveStyle.HOP),
 
-            // ===== 월드 6: 단풍산 (5) =====
+            // ===== 월드 6: 단풍산 (5) — 20종 =====
             sp("RED_PANDA", "레서판다", 5, Shape.BUSHY_SQUIRREL, F_MASK | F_RING_TAIL, 0xffd45e2e, 0xfffff2e0, 0xff4a271c, MoveStyle.STROLL),
             sp("CHIPMUNK", "줄다람쥐", 5, Shape.BUSHY_SQUIRREL, F_STRIPES, 0xffc97d42, 0xfff7e3c2, 0xff4f2c18, MoveStyle.HOP),
             sp("BEAR", "반달가슴곰", 5, Shape.BEAR_HEAVY, F_CRESCENT, 0xff3a3538, 0xff61585c, 0xfffff7e6, MoveStyle.STROLL),
@@ -438,8 +506,18 @@ final class AnimalCatalog {
             sp("ELK", "와피티 사슴", 5, Shape.DEER_ANTLER, F_HORN_BRANCH | F_MANE, 0xffb37d4c, 0xff5c3b24, 0xffd9c39e, MoveStyle.STROLL),
             sp("BEAVER", "비버", 5, Shape.LONG_WEASEL, F_FAN_TAIL, 0xff7a4d30, 0xffb5835a, 0xff472d1e, MoveStyle.WANDER),
             sp("CAPYBARA", "카피바라", 5, Shape.PIG_BODY, F_NONE, 0xff9e7049, 0xffc4986c, 0xff593c26, MoveStyle.STROLL),
+            sp("AUTUMN_FOX", "단풍 꼬리여우", 5, Shape.FOX_CANID, F_RING_TAIL, 0xffe05a28, 0xfff8c846, 0xff752a16, MoveStyle.STROLL),
+            sp("MAPLE_SQUIRREL", "단풍 다람쥐", 5, Shape.BUSHY_SQUIRREL, F_NONE, 0xffd94e32, 0xfff8d55c, 0xff852818, MoveStyle.HOP),
+            sp("RED_DEER", "붉은 사슴", 5, Shape.DEER_ANTLER, F_HORN_BRANCH, 0xffa64d28, 0xffe8c29e, 0xff5c2816, MoveStyle.STROLL),
+            sp("GRIZZLY", "갈색 큰곰", 5, Shape.BEAR_HEAVY, F_NONE, 0xff754e32, 0xffa67854, 0xff422818, MoveStyle.STROLL),
+            sp("MAPLE_BEAR", "황금 단풍곰", 5, Shape.BEAR_HEAVY, F_CRESCENT | F_GLOW, 0xffd46a28, 0xfff8d55c, 0xff7a3014, MoveStyle.STROLL),
+            sp("PORCUPINE", "호저", 5, Shape.SPINY_HEDGEHOG, F_STRIPES, 0xff59473c, 0xfff5ead6, 0xff2b201a, MoveStyle.WANDER),
+            sp("BOBCAT", "붉은 스라소니", 5, Shape.BIG_CAT, F_EAR_TUFT, 0xffb86b42, 0xfff2dec2, 0xff5c301c, MoveStyle.HOP),
+            sp("GROUSE", "들꿩", 5, Shape.PEACOCK_PHEASANT, F_SPOTS, 0xff8c5a38, 0xffd9b896, 0xffe04e58, MoveStyle.WANDER),
+            sp("BUSH_MONKEY", "황금 원숭이", 5, Shape.MONKEY_CLIMB, F_MANE, 0xffe8a846, 0xffffecc2, 0xff9e5422, MoveStyle.HOP),
+            sp("PINE_MARTEN", "황금 담비", 5, Shape.LONG_WEASEL, F_NONE, 0xffc97a32, 0xffffe680, 0xff6e3b18, MoveStyle.HOP),
 
-            // ===== 월드 7: 달빛 호수 (6) =====
+            // ===== 월드 7: 달빛 호수 (6) — 20종 =====
             sp("OTTER", "수달", 6, Shape.LONG_WEASEL, F_NONE, 0xff73543d, 0xffccb095, 0xff422f22, MoveStyle.STROLL),
             sp("SWAN", "백조", 6, Shape.TALL_WADER, F_NONE, 0xfffffdf7, 0xffe1eaf0, 0xfff28e38, MoveStyle.STROLL),
             sp("KINGFISHER", "물총새", 6, Shape.SWOOP_BIRD, F_LONG_BEAK, 0xff2899b8, 0xffe87a38, 0xff1c5e78, MoveStyle.FLY),
@@ -450,8 +528,18 @@ final class AnimalCatalog {
             sp("PLATYPUS", "오리너구리", 6, Shape.WATERFOWL, F_FAN_TAIL | F_LONG_BEAK, 0xff6e503b, 0xff9e7c62, 0xff4d5259, MoveStyle.WANDER),
             sp("PELICAN", "펠리컨", 6, Shape.TALL_WADER, F_LONG_BEAK, 0xfff7f4ed, 0xffd9d4c7, 0xfff2b84b, MoveStyle.STROLL),
             sp("HERON", "왜가리", 6, Shape.TALL_WADER, F_CREST | F_LONG_BEAK, 0xff8ea2b5, 0xfffffdf7, 0xff3d4a59, MoveStyle.STROLL),
+            sp("MANDARIN_DUCK", "원앙", 6, Shape.WATERFOWL, F_CREST, 0xffe87a38, 0xff2e8a8a, 0xfff8d55c, MoveStyle.STROLL),
+            sp("SEA_OTTER", "해달", 6, Shape.LONG_WEASEL, F_NONE, 0xff8c6e58, 0xffe8d9c8, 0xff4a382b, MoveStyle.STROLL),
+            sp("MOON_SWAN", "흑조", 6, Shape.TALL_WADER, F_NONE, 0xff2e323d, 0xff545b6e, 0xffe04e58, MoveStyle.STROLL),
+            sp("LOON", "아비새", 6, Shape.WATERFOWL, F_SPOTS, 0xff2b3847, 0xfffffdf7, 0xff66b6de, MoveStyle.STROLL),
+            sp("BARN_OWL", "가면올빼미", 6, Shape.RAPTOR_WING, F_MASK, 0xffd9b88c, 0xfffffdf7, 0xff8c6647, MoveStyle.FLY),
+            sp("DRAGONFLY", "달빛 잠자리", 6, Shape.BEETLE_GLOW, F_GLOW, 0xff499be3, 0xffa8e0f7, 0xfff8d55c, MoveStyle.FLY),
+            sp("WATER_TURTLE", "남생이", 6, Shape.SHELL_CREATURE, F_NONE, 0xff3b6e64, 0xff78b8a8, 0xff2b4742, MoveStyle.WANDER),
+            sp("MINK", "물가 밍크", 6, Shape.LONG_WEASEL, F_NONE, 0xff4a362c, 0xff7a5c4d, 0xfffffdf7, MoveStyle.HOP),
+            sp("CORMORANT", "가마우지", 6, Shape.TALL_WADER, F_LONG_BEAK, 0xff2b3640, 0xff4f6270, 0xfff8c846, MoveStyle.STROLL),
+            sp("MOON_WHALE", "달빛 아기고래", 6, Shape.SEAL_AQUATIC, F_GLOW, 0xff4c78b8, 0xffa8e0f7, 0xfff8e26b, MoveStyle.FLY),
 
-            // ===== 월드 8: 눈꽃 설산 (7) =====
+            // ===== 월드 8: 눈꽃 설산 (7) — 20종 =====
             sp("PENGUIN", "황제펭귄", 7, Shape.UPRIGHT_HOP, F_NONE, 0xff2e3440, 0xfffffdf7, 0xfff7ba42, MoveStyle.STROLL),
             sp("POLAR_BEAR", "북극곰", 7, Shape.BEAR_HEAVY, F_NONE, 0xfff2f7fa, 0xffd5e3ed, 0xff5a6975, MoveStyle.STROLL),
             sp("ARCTIC_FOX", "북극여우", 7, Shape.FOX_CANID, F_NONE, 0xfff5f9fc, 0xffd9e8f2, 0xff8ca2b5, MoveStyle.HOP),
@@ -462,8 +550,18 @@ final class AnimalCatalog {
             sp("HUSKY", "시베리안 허스키", 7, Shape.LONG_DOG, F_MASK, 0xff6e7b8a, 0xfffffdf7, 0xff3d4854, MoveStyle.STROLL),
             sp("PTARMIGAN", "뇌조", 7, Shape.TINY_BIRD, F_RED_NOSE, 0xfff7fafc, 0xffdce6ed, 0xffe34646, MoveStyle.HOP),
             sp("SNOW_HARE", "북극토끼", 7, Shape.RABBIT, F_EAR_TUFT, 0xfff2f7fa, 0xffdce8f0, 0xff3b424a, MoveStyle.HOP),
+            sp("BELUGA", "흰돌고래 벨루가", 7, Shape.SEAL_AQUATIC, F_GLOW, 0xfff2f9fc, 0xffc7e8f7, 0xff66b6de, MoveStyle.STROLL),
+            sp("ARCTIC_WOLF", "설원 늑대", 7, Shape.FOX_CANID, F_MANE, 0xffeef4f8, 0xffc7d8e6, 0xff5a728a, MoveStyle.STROLL),
+            sp("ICE_PENGUIN", "아델리 펭귄", 7, Shape.UPRIGHT_HOP, F_MASK, 0xff384659, 0xfffffdf7, 0xff66b6de, MoveStyle.STROLL),
+            sp("ERMINE", "북극 흰담비", 7, Shape.LONG_WEASEL, F_NONE, 0xfffffdf7, 0xffe1ebf2, 0xff2b2e38, MoveStyle.HOP),
+            sp("MUSK_OX", "사향소", 7, Shape.CALF_BOVINE, F_HORN_SPIRAL | F_MANE, 0xff4d3b32, 0xff7a6254, 0xffd9cfc0, MoveStyle.STROLL),
+            sp("SNOW_MONKEY", "온천 눈원숭이", 7, Shape.MONKEY_CLIMB, F_RED_NOSE, 0xffc7bfb8, 0xfff2ece6, 0xffe06e6e, MoveStyle.HOP),
+            sp("MALAMUTE", "말라뮤트", 7, Shape.LONG_DOG, F_MANE, 0xff545e6b, 0xfffffdf7, 0xff2e3440, MoveStyle.STROLL),
+            sp("LEMMING", "북극 레밍", 7, Shape.RODENT_ROUND, F_SPOTS, 0xffc7a675, 0xfff5e8d0, 0xff59422e, MoveStyle.WANDER),
+            sp("SNOW_BUNTING", "눈멧새", 7, Shape.TINY_BIRD, F_NONE, 0xfffffdf7, 0xffb8d4e8, 0xff5a646e, MoveStyle.FLY),
+            sp("ICE_DRAGON", "빙하 아기용", 7, Shape.RAPTOR_WING, F_HORN_SINGLE | F_GLOW, 0xff66b6de, 0xffd9f5ff, 0xfffffdf7, MoveStyle.FLY),
 
-            // ===== 월드 9: 구름 위 정상 (8) =====
+            // ===== 월드 9: 구름 위 정상 (8) — 20종 =====
             sp("PANDA", "자이언트 판다", 8, Shape.BEAR_HEAVY, F_MASK | F_STRIPES, 0xfffffdf7, 0xffe8e8e6, 0xff2b2c30, MoveStyle.STROLL),
             sp("KOALA", "코알라", 8, Shape.BEAR_HEAVY, F_FLOP_EARS, 0xff99a1a8, 0xffe8edf0, 0xff464c52, MoveStyle.WANDER),
             sp("SLOTH", "나무늘보", 8, Shape.BEAR_HEAVY, F_MASK, 0xff9e876e, 0xffe8dbc5, 0xff594838, MoveStyle.WANDER),
@@ -474,8 +572,18 @@ final class AnimalCatalog {
             sp("ZEBRA", "얼룩말", 8, Shape.HORSE_EQUINE, F_STRIPES | F_MANE, 0xfffffdf7, 0xffe6e6e6, 0xff2e3038, MoveStyle.STROLL),
             sp("LION_CUB", "아기 사자", 8, Shape.BIG_CAT, F_MANE, 0xffe8aa4d, 0xfffce0a6, 0xffa65e26, MoveStyle.STROLL),
             sp("TIGER_CUB", "아기 호랑이", 8, Shape.BIG_CAT, F_STRIPES, 0xffe88235, 0xfffff0d4, 0xff2e2522, MoveStyle.HOP),
+            sp("CHEETAH", "구름 치타", 8, Shape.BIG_CAT, F_SPOTS, 0xfff2c252, 0xfffff2c7, 0xff3b2c20, MoveStyle.HOP),
+            sp("CLOUD_LLAMA", "구름 알파카", 8, Shape.FLUFFY_SHEEP, F_GLOW, 0xfffffdf7, 0xffd9f0ff, 0xfff8d55c, MoveStyle.STROLL),
+            sp("SUN_PARROT", "태양 금강앵무", 8, Shape.SWOOP_BIRD, F_CREST | F_FAN_TAIL, 0xffe04e58, 0xfff8d55c, 0xff499be3, MoveStyle.FLY),
+            sp("HIPPO", "아기 하마", 8, Shape.PIG_BODY, F_NONE, 0xff8c7d94, 0xffc4b8cc, 0xfff79ab0, MoveStyle.STROLL),
+            sp("RHINO", "아기 코뿔소", 8, Shape.ELEPHANT_BIG, F_HORN_SINGLE, 0xff858e96, 0xffbcc4cc, 0xfff5ead6, MoveStyle.STROLL),
+            sp("OKAPI", "오카피", 8, Shape.GIRAFFE_TALL, F_STRIPES, 0xff753d28, 0xfffffdf7, 0xff3b2016, MoveStyle.STROLL),
+            sp("LEMUR", "여우원숭이", 8, Shape.MONKEY_CLIMB, F_RING_TAIL | F_MASK, 0xff9aa4ad, 0xfffffdf7, 0xff2e3238, MoveStyle.HOP),
+            sp("WOMBAT", "웜뱃", 8, Shape.RODENT_ROUND, F_NONE, 0xff8c7258, 0xffbfa68c, 0xff4a3b2c, MoveStyle.WANDER),
+            sp("MACAW", "청금강앵무", 8, Shape.SWOOP_BIRD, F_LONG_BEAK, 0xff3b8cc4, 0xfff8d55c, 0xff2b5478, MoveStyle.FLY),
+            sp("CLOUD_PEGASUS", "구름 페가수스", 8, Shape.HORSE_EQUINE, F_MANE | F_GLOW, 0xfffffdf7, 0xffa8e0f7, 0xfff8d55c, MoveStyle.FLY),
 
-            // ===== 월드 10: 오로라 산맥 (9) =====
+            // ===== 월드 10: 오로라 산맥 (9) — 20종 =====
             sp("WOLF", "은빛 늑대", 9, Shape.FOX_CANID, F_MANE, 0xff94a3b5, 0xffe3ecf5, 0xff4c5b6e, MoveStyle.STROLL),
             sp("LYNX", "스라소니", 9, Shape.BIG_CAT, F_EAR_TUFT | F_SPOTS, 0xffbfa386, 0xfff2e6d5, 0xff5e4938, MoveStyle.HOP),
             sp("SNOW_LEOPARD", "설표범", 9, Shape.BIG_CAT, F_SPOTS, 0xffdce3eb, 0xfff7fafc, 0xff5a6470, MoveStyle.HOP),
@@ -485,7 +593,17 @@ final class AnimalCatalog {
             sp("UNICORN", "꼬마 유니콘", 9, Shape.HORSE_EQUINE, F_HORN_SINGLE | F_MANE | F_GLOW, 0xfffffdf7, 0xffebd9ff, 0xfff8d55c, MoveStyle.HOP),
             sp("GRIFFIN", "아기 그리핀", 9, Shape.RAPTOR_WING, F_MANE | F_LONG_BEAK, 0xffd99e4e, 0xfffff2d4, 0xff8c5522, MoveStyle.FLY),
             sp("PHOENIX", "불사조", 9, Shape.RAPTOR_WING, F_CREST | F_GLOW, 0xffe85638, 0xfff8c846, 0xfffff2a6, MoveStyle.FLY),
-            sp("STAR_DRAGON", "별빛 아기 용", 9, Shape.RAPTOR_WING, F_HORN_SINGLE | F_GLOW, 0xff5c7ee0, 0xffa6d8ff, 0xfff8e26b, MoveStyle.FLY)
+            sp("STAR_DRAGON", "별빛 아기 용", 9, Shape.RAPTOR_WING, F_HORN_SINGLE | F_GLOW, 0xff5c7ee0, 0xffa6d8ff, 0xfff8e26b, MoveStyle.FLY),
+            sp("STAR_FOX", "은하 여우", 9, Shape.FOX_CANID, F_GLOW, 0xff7d62c4, 0xffd9c8ff, 0xfff8e26b, MoveStyle.HOP),
+            sp("COSMIC_OWL", "성운 올빼미", 9, Shape.RAPTOR_WING, F_EAR_TUFT | F_GLOW, 0xff4c3875, 0xffa8e0f7, 0xfff8d55c, MoveStyle.FLY),
+            sp("AURORA_CAT", "오로라 고양이", 9, Shape.BIG_CAT, F_GLOW, 0xff58c4b8, 0xffd4f7f2, 0xffc4a8f0, MoveStyle.HOP),
+            sp("NEBULA_BUNNY", "달토끼 요정", 9, Shape.RABBIT, F_GLOW, 0xffe8e0ff, 0xfffffdf7, 0xfff8d55c, MoveStyle.HOP),
+            sp("GALAXY_SWAN", "은하 백조", 9, Shape.TALL_WADER, F_GLOW, 0xff6688e0, 0xffd9e8ff, 0xfff8e26b, MoveStyle.FLY),
+            sp("MOON_WOLF", "월광 늑대", 9, Shape.FOX_CANID, F_CRESCENT | F_GLOW, 0xff3b4d78, 0xffb8d4f2, 0xfff8e26b, MoveStyle.STROLL),
+            sp("COMET_BIRD", "혜성 파랑새", 9, Shape.SWOOP_BIRD, F_FAN_TAIL | F_GLOW, 0xff49b8e3, 0xfffff2a6, 0xff8d6ec4, MoveStyle.FLY),
+            sp("VOID_PANDA", "별빛 판다", 9, Shape.BEAR_HEAVY, F_MASK | F_GLOW, 0xff3b3254, 0xffd9d0f2, 0xfff8d55c, MoveStyle.STROLL),
+            sp("DREAM_ALPACA", "별구름 알파카", 9, Shape.FLUFFY_SHEEP, F_GLOW, 0xffc4a8f0, 0xfffff2fc, 0xfff8d55c, MoveStyle.STROLL),
+            sp("AURORA_DEER", "오로라 성록", 9, Shape.DEER_ANTLER, F_HORN_BRANCH | F_GLOW, 0xff48c4a8, 0xffc8f7ee, 0xfff8e26b, MoveStyle.STROLL)
     );
 
     /** 👑 4대 전설의 성수 (청룡 · 백호 · 주작 · 현무 — 황금 알·황금 츄르·피버 초희귀 조우!) */

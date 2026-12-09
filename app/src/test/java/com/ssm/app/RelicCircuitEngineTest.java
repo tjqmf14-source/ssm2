@@ -35,4 +35,21 @@ public class RelicCircuitEngineTest {
         assertEquals(RelicCircuitEngine.Event.HEAL, r.next(false).event());
         assertNull(r.next(true));
     }
+
+    @Test public void expandedNineRelicsSupportResonancePassiveStatsAndLevels() {
+        assertEquals(9, RelicCircuitEngine.CATALOG.size());
+        var res = RelicCircuitEngine.evaluateCircuit(
+                List.of("claw_sigil", "frost_amulet", "star_compass"),
+                java.util.Map.of("claw_sigil", 3, "frost_amulet", 2, "star_compass", 5));
+        assertEquals(3, res.linkedSteps());
+        assertEquals(1.45f, res.powerMult(), 0.001f);
+        assertEquals(1.20f, res.cooldownSec(), 0.001f);
+        assertTrue(res.totalAtk() > 15 && res.totalDef() > 8 && res.totalHp() > 60);
+
+        // claw_sigil triggers even on non-critical normal hits!
+        var normalRun = new RelicCircuitEngine.Run(List.of("claw_sigil", "frost_amulet", "star_compass"), false);
+        assertEquals(RelicCircuitEngine.Event.ACORN, normalRun.next(false).event());
+        assertEquals(RelicCircuitEngine.Event.FROST, normalRun.next(false).event());
+        assertEquals(RelicCircuitEngine.Event.STAR, normalRun.next(false).event());
+    }
 }

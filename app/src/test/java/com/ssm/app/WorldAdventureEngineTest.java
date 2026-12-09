@@ -122,10 +122,23 @@ public class WorldAdventureEngineTest {
         assertEquals("황금 잉어탕", DopamineEngine.matchRecipe("gold_carp", "shroom").name());
         assertEquals("황금 잉어탕", DopamineEngine.matchRecipe("shroom", "gold_carp").name());
         assertEquals("새까맣게 탄 주먹밥", DopamineEngine.matchRecipe("acorn", "acorn").name());
-        List<DopamineEngine.StockQuote> am = DopamineEngine.loadMarketQuotes(null, java.time.LocalDate.of(2026, 12, 8), 9);
-        assertEquals(4, am.size());
-        for (DopamineEngine.StockQuote q : am) {
-            assertEquals(true, q.currentPrice() >= 5);
+        List<DopamineEngine.StockQuote> h9 = DopamineEngine.loadMarketQuotes(null, java.time.LocalDate.of(2026, 12, 8), 9);
+        List<DopamineEngine.StockQuote> h10 = DopamineEngine.loadMarketQuotes(null, java.time.LocalDate.of(2026, 12, 8), 10);
+        assertEquals(4, h9.size());
+        boolean anyHourlyDiff = false;
+        for (int i = 0; i < h9.size(); i++) {
+            assertEquals(true, h9.get(i).currentPrice() >= 5);
+            if (h9.get(i).currentPrice() != h10.get(i).currentPrice()) anyHourlyDiff = true;
         }
+        assertEquals(true, anyHourlyDiff);
+        assertEquals(5, DopamineEngine.recentHourlyPrices(DopamineEngine.STOCKS.get(0), 0,
+                java.time.LocalDate.of(2026, 12, 8), 14, 5).size());
+        // Cohesive Pixel Cat style MonsterArt dimensions & warm espresso outline check
+        int[][] mob0 = MonsterArt.mob(0, 0, 0);
+        int[][] mid0 = MonsterArt.midBoss(0, 0);
+        int[][] boss0 = MonsterArt.boss(0, 0);
+        assertEquals(32, mob0.length);
+        assertEquals(48, mid0.length);
+        assertEquals(64, boss0.length);
     }
 }

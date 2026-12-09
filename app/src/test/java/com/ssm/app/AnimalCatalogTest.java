@@ -11,8 +11,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public class AnimalCatalogTest {
-    @Test public void catalogContainsExactly100UniqueRealSpeciesAcross10Worlds() {
-        assertEquals(100, AnimalCatalog.ALL.size());
+    @Test public void catalogContainsExactly200UniqueRealSpeciesAcross10Worlds() {
+        assertEquals(200, AnimalCatalog.ALL.size());
 
         Set<String> ids = new HashSet<>();
         Set<String> names = new HashSet<>();
@@ -22,14 +22,14 @@ public class AnimalCatalogTest {
             assertTrue("중복 이름 발견: " + sp.name(), names.add(sp.name()));
             shapes.add(sp.shape());
         }
-        assertEquals(100, ids.size());
-        assertEquals(100, names.size());
+        assertEquals(200, ids.size());
+        assertEquals(200, names.size());
         assertTrue("최소 25종 이상의 서로 다른 해부학적 체형이 사용되어야 함: " + shapes.size(), shapes.size() >= 25);
 
-        // 10개 월드 단계별로 정확히 10종씩 균등 분배되었는지 검증
+        // 10개 월드 단계별로 정확히 20종씩 균등 분배되었는지 검증
         for (int w = 0; w < 10; w++) {
             List<AnimalCatalog.Species> list = AnimalCatalog.byWorld(w);
-            assertEquals("월드 " + w + " 동물 수는 10종이어야 함", 10, list.size());
+            assertEquals("월드 " + w + " 동물 수는 20종이어야 함", 20, list.size());
         }
     }
 

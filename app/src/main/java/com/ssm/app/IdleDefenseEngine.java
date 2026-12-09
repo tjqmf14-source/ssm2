@@ -485,7 +485,9 @@ final class IdleDefenseEngine {
         int star = starRank(context, sp.id());
         boolean shiny = context != null && AddictiveGameEngine.isShinyFound(context, sp.id());
         AnimalTrait tr = traitOf(context, sp.id());
-        float base = rarityBasePower(sp.rarity()) * starMultiplier(star) * tr.atkMult * (shiny ? 1.25f : 1.0f);
+        boolean awakened = context != null && EpicRpgEngine.isAnimalAwakened(context, sp.id());
+        float base = rarityBasePower(sp.rarity()) * starMultiplier(star) * tr.atkMult
+                * (shiny ? 1.25f : 1.0f) * (awakened ? 1.60f : 1.0f);
         if (LegendaryHealer.isHealer(sp)) base *= 0.35f; // Healing guardian trades burst damage for sustain.
         float worldBonus = 1.0f + Math.min(10, sp.worldIndex()) * 0.08f;
         return base * worldBonus * Math.max(1f, squadMult);
@@ -664,12 +666,15 @@ final class IdleDefenseEngine {
         String skin = context != null ? DopamineEngine.selectedSkinId(context) : "cheese";
         SsmGameEngine.PlayerProfile prof = context != null ? SsmGameEngine.loadProfile(context) : null;
         EquipmentStats eq = computeEquipmentStats(prof);
+        RelicCircuitEngine.ResonanceSummary relicRes = context != null
+                ? RelicCircuitState.evaluate(context)
+                : RelicCircuitEngine.evaluateCircuit(List.of(), java.util.Map.of());
 
-        float catAtk = (10f + (atkLv - 1) * 3.2f + (atkLv - 1) * (atkLv - 1) * 0.08f + eq.atk())
+        float catAtk = (10f + (atkLv - 1) * 3.2f + (atkLv - 1) * (atkLv - 1) * 0.08f + eq.atk() + relicRes.totalAtk())
                 * (1.0f + (Math.max(1, catLevel) - 1) * 0.025f);
-        int maxHp = Math.round(90f + (Math.max(1, catLevel) - 1) * 14f + (defLv - 1) * 22f + eq.maxHp());
-        int defense = Math.round(2f + (Math.max(1, catLevel) - 1) * 0.8f + (defLv - 1) * 2.2f + eq.def());
-        float critChance = Math.min(0.75f, 0.06f + (critLv - 1) * 0.005f + eq.critChance());
+        int maxHp = Math.round(90f + (Math.max(1, catLevel) - 1) * 14f + (defLv - 1) * 22f + eq.maxHp() + relicRes.totalHp());
+        int defense = Math.round(2f + (Math.max(1, catLevel) - 1) * 0.8f + (defLv - 1) * 2.2f + eq.def() + relicRes.totalDef());
+        float critChance = Math.min(0.78f, 0.06f + (critLv - 1) * 0.005f + eq.critChance() + relicRes.totalCrit());
         float critMult = 1.65f + (critLv - 1) * 0.02f;
         float aps = Math.min(3.4f, 0.95f + (spdLv - 1) * 0.022f + (critLv - 1) * 0.008f + eq.spdBonus());
         float squadMult = 1.0f + (sqLv - 1) * 0.06f;
@@ -704,7 +709,7 @@ final class IdleDefenseEngine {
         int supportCount = 0;
         boolean hasGroundMember = false;
         boolean hasAirMember = false;
-        float coinBonusMult = 1.0f;
+        float coinBonusMult = 1.0f + relicRes.totalCoinBonus();
         float squadDps = 0f;
         for (SquadMember m : squad) {
             if (m.role() == CombatRole.SUPPORT) supportCount++;
@@ -730,6 +735,13 @@ final class IdleDefenseEngine {
             aps = Math.min(4.2f, aps * (1f + supportCount * 0.07f));
             critChance = Math.min(0.95f, critChance + supportCount * 0.03f);
             defense += supportCount * 4;
+        }
+        // ④ 냥이 대장간 장착 무기 & 제련 강화 보너스 반영!
+        if (context != null) {
+            EpicRpgEngine.WeaponDef wpn = EpicRpgEngine.equippedWeapon(context);
+            int wEnh = EpicRpgEngine.equippedEnhanceLevel(context);
+            catAtk += EpicRpgEngine.computeWeaponAttack(wpn, wEnh);
+            critChance = Math.min(0.95f, critChance + EpicRpgEngine.computeWeaponCrit(wpn, wEnh));
         }
         float expectedCrit = 1f + critChance * (critMult - 1f);
         float totalDps = catAtk * aps * expectedCrit + squadDps * expectedCrit;

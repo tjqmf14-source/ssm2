@@ -65,7 +65,8 @@ final class CampSceneView extends View {
         super(context);
         fillPaint.setAntiAlias(false);
         bubbleTextPaint.setTextAlign(Paint.Align.CENTER);
-        bubbleTextPaint.setFakeBoldText(true);
+        bubbleTextPaint.setTypeface(LedgerUi.pixelTypeface(context, true));
+        bubbleTextPaint.setFakeBoldText(false);
     }
 
     void setInteractionListener(InteractionListener listener) {
@@ -155,7 +156,7 @@ final class CampSceneView extends View {
 
         float density = getResources().getDisplayMetrics().density;
         int px = Math.max(2, Math.round(density * 2.2f));
-        int propScale = Math.max(2, Math.round(density * 2.4f));
+        int propScale = Math.max(2, Math.round(density * 2.8f));
         long nowMs = System.currentTimeMillis();
 
         // 1. 쉼터 단계별 진화하는 밤하늘 (3단 그라데이션 + 원경 숲 실루엣)
@@ -510,7 +511,7 @@ final class CampSceneView extends View {
         }
 
         // 8. 중앙(또는 캣타워 위!)에서 쉬고 있는 지출냥이 + 진화 스킨 임팩트 오라!
-        int catScale = Math.max(2, Math.round(density * 3.0f));
+        int catScale = Math.max(2, Math.round(density * 2.8f));
         int frame = ((int) (timeSec * 2.2f)) & 1;
         boolean onTower = nowMs < catOnTowerUntilMs && placedCamp.contains("camp_tower");
         PixelCatSprites.Pose pose = (petActive || onTower)

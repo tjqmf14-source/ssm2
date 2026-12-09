@@ -89,7 +89,7 @@ public final class MainActivity extends Activity {
     }
 
     private enum AdventureTab {
-        CAMP("쉼터"), PLAY("플레이"), WARDROBE("꾸미기"), DEX("도감");
+        CAMP("쉼터"), PLAY("도전"), MINIGAME("미니게임"), WARDROBE("꾸미기"), DEX("도감");
 
         final String label;
 
@@ -133,7 +133,6 @@ public final class MainActivity extends Activity {
     private LinearLayout navigation;
     private LinearLayout results;
     private boolean pendingQuickAdd;
-    private boolean pendingStartRaid;
     private boolean pendingStartMegaFever;
     private final java.util.List<SpringAnimator> pageSprings = new java.util.ArrayList<>();
     private Page page = Page.HOME;
@@ -169,7 +168,7 @@ public final class MainActivity extends Activity {
     private int shellLeftInsetPx;
     private int shellRightInsetPx;
     private int shellBottomInsetPx;
-    private int selectedDexWorld = -1;
+    private int dexFilterMode = 0; // 0: 전체(#001~#200), 1: 발견만, 2: 반짝이
     private AdventureTab adventureTab = AdventureTab.CAMP;
     private WardrobeFilter wardrobeFilter = WardrobeFilter.OWNED;
     private boolean calendarViewMode;
@@ -242,8 +241,8 @@ public final class MainActivity extends Activity {
         navDock.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(8));
         navDock.setBackgroundColor(0x00000000);
         navigation = ui.row();
-        navigation.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(10));
-        navigation.setBackground(ui.bevelShape(0xf6261914, 8, GOLD, 0xff120a07));
+        navigation.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8));
+        navigation.setBackground(ui.shape(0xee241711, 18, 0xff5a3a26));
         navigation.setElevation(ui.dp(10));
         navDock.addView(navigation, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -673,7 +672,8 @@ public final class MainActivity extends Activity {
                 case ANALYSIS -> "⛰️";
                 case ADVENTURE -> switch (adventureTab) {
                     case CAMP -> "🏕️";
-                    case PLAY -> "🎮";
+                    case PLAY -> "⚔️";
+                    case MINIGAME -> "🎮";
                     case WARDROBE -> "🎒";
                     case DEX -> "📖";
                 };
@@ -763,26 +763,33 @@ public final class MainActivity extends Activity {
             boolean selected = page == entry;
             LinearLayout item = ui.column();
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(ui.dp(54));
-            item.setPadding(ui.dp(3), ui.dp(5), ui.dp(3), ui.dp(selected ? 9 : 6));
-            item.setBackground(selected
-                    ? ui.bevelRipple(GOLD, 6, LedgerUi.PIXEL_OUTLINE, 0xffa66510)
-                    : ui.ripple(0xff33221a, 6, 0xff543a2a));
+            item.setMinimumHeight(ui.dp(66));
+            item.setPadding(ui.dp(2), ui.dp(4), ui.dp(2), ui.dp(4));
+            // 아이콘 뒷 네모 박스 완전 제거! (선택 시 밝은 골드 아이콘 + 큰 14sp 글씨 + 골드 밑줄만 표시)
+            item.setBackground(null);
+            item.setAlpha(selected ? 1.0f : 0.65f);
             item.setSelected(selected);
             item.setFocusable(true);
             item.setContentDescription(entry.label);
             item.setOnClickListener(v -> open(entry));
-            SsmHaptics.attachSpringPress(item, 0.94f);
+            SsmHaptics.attachSpringPress(item, 0.90f);
 
-            item.addView(ui.icon(entry.icon, selected ? BRAND_DARK : 0xffccb8a8),
-                    new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
-            TextView label = ui.pixelLabel(entry.label, 10, selected ? BRAND_DARK : HERO_MUTED);
+            item.addView(ui.icon(entry.icon, selected ? GOLD : 0xffccb8a8),
+                    new LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)));
+            TextView label = ui.text(entry.label, 12.5f, selected ? GOLD : HERO_MUTED, true);
             label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.topMargin = ui.dp(2);
+            lp.topMargin = ui.dp(3);
             item.addView(label, lp);
-            ui.weight(navigation, item, idx == 0 ? 0 : 4);
+
+            View indicator = new View(this);
+            indicator.setBackground(ui.shape(selected ? GOLD : 0x00000000, 99, 0));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ui.dp(32), ui.dp(4));
+            ilp.topMargin = ui.dp(3);
+            item.addView(indicator, ilp);
+
+            ui.weight(navigation, item, idx == 0 ? 0 : 2);
             idx++;
         }
     }
@@ -1132,10 +1139,6 @@ public final class MainActivity extends Activity {
             }
         });
         scene.resumeScene();
-        if (pendingStartRaid) {
-            pendingStartRaid = false;
-            scene.post(scene::startRaidBossNow);
-        }
         if (pendingStartMegaFever) {
             pendingStartMegaFever = false;
             scene.post(scene::startMegaRocketFever);
@@ -1981,45 +1984,67 @@ public final class MainActivity extends Activity {
         TerrainEngine.TerrainProfile terrain = TerrainEngine.build(month, snapshot.days, budget, readFixedBudget(), LocalDate.now());
         SsmGameEngine.WorldDef currentWorld = SsmGameEngine.worldById(profile.selectedWorld());
 
-        // 모험 내부 4개 게임 서브 탭 바: [ 🏕️ 쉼터 | 🎮 플레이 | 🎒 꾸미기 | 📖 도감 ]
+        // 모험 내부 5개 개방형 픽셀아트 탭 바 (네모 박스 0% · 34dp 커스텀 픽셀 아이콘 + 13sp 큰 글씨 + 선택 밑줄!)
         LinearLayout subTabBar = ui.row();
-        subTabBar.setPadding(ui.dp(5), ui.dp(5), ui.dp(5), ui.dp(7));
-        subTabBar.setBackground(ui.bevelShape(SOFT, 20, LINE, 0xffdfd2c0));
+        subTabBar.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(4));
         for (AdventureTab tab : AdventureTab.values()) {
             boolean selected = adventureTab == tab;
-            String iconPrefix = switch (tab) {
-                case CAMP -> "🏕️ ";
-                case PLAY -> "🎮 ";
-                case WARDROBE -> "🎒 ";
-                case DEX -> "📖 ";
+            PixelMenuIcons.Id iconId = switch (tab) {
+                case CAMP -> PixelMenuIcons.Id.CAMP;
+                case PLAY -> PixelMenuIcons.Id.SWORD;
+                case MINIGAME -> PixelMenuIcons.Id.ARCADE;
+                case WARDROBE -> PixelMenuIcons.Id.WARDROBE;
+                case DEX -> PixelMenuIcons.Id.BOOK;
             };
-            TextView tabBtn = ui.text(iconPrefix + tab.label, 12, selected ? SURFACE : INK, true);
-            tabBtn.setGravity(Gravity.CENTER);
-            tabBtn.setPadding(ui.dp(4), ui.dp(9), ui.dp(4), ui.dp(selected ? 11 : 9));
-            tabBtn.setBackground(selected
-                    ? ui.bevelRipple(BRAND, 14, 0xffb35116, 0xff9a4310)
-                    : ui.ripple(SOFT, 14, 0));
-            tabBtn.setOnClickListener(v -> {
+            String shortLabel = tab == AdventureTab.MINIGAME ? "미니" : tab.label;
+            LinearLayout tabCell = ui.column();
+            tabCell.setGravity(Gravity.CENTER);
+            tabCell.setPadding(ui.dp(2), ui.dp(4), ui.dp(2), ui.dp(4));
+            tabCell.setAlpha(selected ? 1.0f : 0.65f);
+
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(
+                    PixelMenuIcons.get(iconId), ui.dp(34), ui.dp(34), false));
+            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            tabCell.addView(iv, new LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)));
+
+            TextView lbl = ui.text(shortLabel, 13f, selected ? BRAND : BRAND_DARK, true);
+            lbl.setMaxLines(1);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+            llp.topMargin = ui.dp(2);
+            tabCell.addView(lbl, llp);
+
+            // 선택된 탭 아래만 굵은 픽셀 골드 언더라인 표시 (네모 박스 없음!)
+            View bar = new View(this);
+            bar.setBackground(ui.shape(selected ? BRAND : 0x00000000, 99, 0));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui.dp(32), ui.dp(4));
+            blp.topMargin = ui.dp(3);
+            tabCell.addView(bar, blp);
+
+            tabCell.setOnClickListener(v -> {
                 if (adventureTab == tab) return;
                 SsmHaptics.tick(v);
                 adventureTab = tab;
                 scrollPositions[Page.ADVENTURE.ordinal()] = 0;
                 renderPage();
             });
-            SsmHaptics.attachSpringPress(tabBtn, 0.96f);
-            ui.weight(subTabBar, tabBtn, tab == AdventureTab.CAMP ? 0 : 4);
+            SsmHaptics.attachSpringPress(tabCell, 0.90f);
+            ui.weight(subTabBar, tabCell, 0);
         }
-        ui.add(content, subTabBar, 8);
+        ui.add(content, subTabBar, 4);
+        ui.add(content, ui.woodShelfPlank(), 0);
 
         switch (adventureTab) {
             case CAMP -> renderAdventureCamp(profile, budget, terrain, currentWorld);
             case PLAY -> renderAdventurePlay(profile, terrain);
+            case MINIGAME -> renderAdventureMinigames(profile, terrain);
             case WARDROBE -> renderAdventureWardrobe(profile);
             case DEX -> renderAdventureDex(profile);
         }
     }
 
-    /** 모험 > 쉼터 탭: 컴팩트 프로필 HUD · 넓어진 캠핑 쉼터(320dp) · 한 줄 일기 · 2×2 캠프 활동 오브젝트 런처 */
+    /** 🏕️ 모험 > 쉼터 탭: 개방형 게임 HUD (박스 없는 320dp 캠프 + 플로팅 16비트 픽셀 아이콘 6종 + 큰 글씨!) */
     private void renderAdventureCamp(SsmGameEngine.PlayerProfile profile, long budget,
                                      TerrainEngine.TerrainProfile terrain, SsmGameEngine.WorldDef currentWorld) {
         long nowMs = System.currentTimeMillis();
@@ -2032,18 +2057,18 @@ public final class MainActivity extends Activity {
             }
         }
         final int maxWorldSnap = maxUnlockedWorldIdx;
+        IdleDefenseEngine.CombatSnapshot rpgSnap = IdleDefenseEngine.computeCombatSnapshot(this, profile.level(), false);
 
-        // 1. 컴팩트 RPG 캐릭터 상태 HUD 카드
-        LinearLayout profileCard = ui.gamePanel(BRAND_DARK, 0xff6e4c36, 0xff1e120b, 24, 15);
-        LinearLayout topRow = ui.row();
+        // 1. 개방형 상단 RPG 스테이터스 스트립 (네모 박스 없이 깔끔한 캐릭터 + 큰 레벨/코인 + 플로팅 부대/지도 픽셀 아이콘!)
+        LinearLayout heroStrip = ui.row();
+        heroStrip.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+
         ImageView catAvatar = new ImageView(this);
         android.graphics.Bitmap catBmp = PixelCatSprites.cat(
                 PixelCatSprites.Pose.IDLE_0, profile.equippedHat(), profile.equippedScarf(),
                 profile.equippedPack(), DopamineEngine.selectedSkinId(this));
-        catAvatar.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(catBmp, ui.dp(66), ui.dp(56), false));
+        catAvatar.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(catBmp, ui.dp(62), ui.dp(52), false));
         catAvatar.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        catAvatar.setBackground(ui.shape(0x28f5f0df, 16, 0xff6e4c36));
-        catAvatar.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
         catAvatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         catAvatar.setOnClickListener(v -> {
             SsmHaptics.tick(v);
@@ -2052,333 +2077,174 @@ public final class MainActivity extends Activity {
             scrollPositions[Page.ADVENTURE.ordinal()] = 0;
             renderPage();
         });
-        topRow.addView(catAvatar, new LinearLayout.LayoutParams(ui.dp(70), ui.dp(60)));
+        heroStrip.addView(catAvatar, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(54)));
 
         LinearLayout infoCol = ui.column();
-        LinearLayout badgeRow = ui.row();
-        badgeRow.addView(ui.pixelLabel("Lv." + profile.level() + "/999", 13.5f, GOLD));
-        badgeRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        TextView campSquadBtn = ui.pixelLabel("🐾 동행 ›", 9.5f, SURFACE);
-        campSquadBtn.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
-        campSquadBtn.setBackground(ui.ripple(BRAND, 6, GOLD));
-        campSquadBtn.setOnClickListener(v -> {
-            SsmHaptics.tick(v);
-            showCombatSquadDialog(persistentScene);
-        });
-        badgeRow.addView(campSquadBtn);
-        TextView worldQuickBtn = ui.pixelLabel("🗺️ 지도", 9.5f, BRAND_DARK);
-        worldQuickBtn.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
-        worldQuickBtn.setBackground(ui.ripple(LIME, 6, LedgerUi.PIXEL_OUTLINE));
-        worldQuickBtn.setOnClickListener(v -> {
-            SsmHaptics.tick(v);
-            showWorldMapDialog(profile);
-        });
-        LinearLayout.LayoutParams wqLp = new LinearLayout.LayoutParams(-2, -2);
-        wqLp.setMarginStart(ui.dp(5));
-        badgeRow.addView(worldQuickBtn, wqLp);
-        infoCol.addView(badgeRow);
+        LinearLayout topStats = ui.row();
+        topStats.addView(ui.text("Lv." + profile.level(), 16f, BRAND_DARK, true));
+        TextView coinPill = ui.gamePill("● " + profile.coinBalance(), GOLD, BRAND_DARK);
+        LinearLayout.LayoutParams cplp = new LinearLayout.LayoutParams(-2, -2);
+        cplp.setMarginStart(ui.dp(8));
+        topStats.addView(coinPill, cplp);
+        infoCol.addView(topStats);
 
-        String rankLabel = SsmGameEngine.levelRankTitle(profile.level());
-        float passivePct = (SsmGameEngine.levelIdleMultiplier(profile.level()) - 1f) * 100f;
-        int streakDays = WorldAdventureEngine.checkInStreak(this);
-        int mapPieces = WorldAdventureEngine.mapPieces(this);
-        IdleDefenseEngine.CombatSnapshot rpgSnap = IdleDefenseEngine.computeCombatSnapshot(this, profile.level(), false);
-        ui.add(infoCol, ui.text(String.format(Locale.KOREA, "%s · 방치 +%.1f%% · 출석 %d일 · 지도 %d/%d",
-                rankLabel, passivePct, streakDays, mapPieces, WorldAdventureEngine.MAP_PIECES_TARGET),
-                11, HERO_MUTED, false), 4);
-        ui.add(infoCol, ui.pixelLabel(String.format(Locale.KOREA, "⚔️공%d · 🛡️방%d · ❤️HP%d · ⚡치%d%% · 동행%d/%d",
-                Math.round(rpgSnap.catAttack()), rpgSnap.defense(), rpgSnap.maxHp(),
-                Math.round(rpgSnap.critChance() * 100f), rpgSnap.squad().size(), rpgSnap.unlockedSlots()),
-                9.5f, GOLD), 3);
+        ui.add(infoCol, ui.text(String.format(Locale.KOREA, "공 %d · 방 %d · HP %d",
+                Math.round(rpgSnap.catAttack()), rpgSnap.defense(), rpgSnap.maxHp()), 12.5f, MUTED, true), 2);
 
-        LinearLayout xpRow = ui.row();
         LinearLayout xpTrack = ui.row();
-        xpTrack.setBackground(ui.shape(0x30ffffff, 99, 0));
-        float xpFrac = Math.max(0.03f, Math.min(1f, profile.currentLevelXp() / (float) Math.max(1, profile.nextLevelXp())));
+        xpTrack.setBackground(ui.shape(0x282b1d16, 99, 0));
+        float xpFrac = Math.max(0.05f, Math.min(1f, profile.currentLevelXp() / (float) Math.max(1, profile.nextLevelXp())));
         View xpFill = new View(this);
-        xpFill.setBackground(ui.shape(GOLD, 99, 0));
+        xpFill.setBackground(ui.shape(BRAND, 99, 0));
         xpTrack.addView(xpFill, new LinearLayout.LayoutParams(0, ui.dp(7), xpFrac));
-        xpTrack.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(7), 1f - xpFrac));
-        ui.weight(xpRow, xpTrack, 0);
-        TextView xpTxt = ui.pixelLabel(profile.currentLevelXp() + "/" + profile.nextLevelXp(), 10, SURFACE);
-        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(-2, -2);
-        xlp.setMarginStart(ui.dp(8));
-        xpRow.addView(xpTxt, xlp);
-        ui.add(infoCol, xpRow, 6);
+        xpTrack.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(7), Math.max(0f, 1f - xpFrac)));
+        ui.add(infoCol, xpTrack, 4);
+        ui.weight(heroStrip, infoCol, 8);
 
-        ui.weight(topRow, infoCol, 12);
-        profileCard.addView(topRow);
-        ui.add(content, profileCard, 10);
+        // 우측 개방형 픽셀 아이콘 2개 (동행 · 지도 — 네모 박스 없음!)
+        LinearLayout squadIcon = ui.floatingPixelAction(PixelMenuIcons.Id.SQUAD, "동행",
+                rpgSnap.squad().size() + "/" + rpgSnap.unlockedSlots(), BRAND, SURFACE, false,
+                v -> showCombatSquadDialog(persistentScene));
+        heroStrip.addView(squadIcon, new LinearLayout.LayoutParams(ui.dp(68), -2));
 
-        // 2. 넓어진 코지 캠핑 쉼터 (세로 높이 202dp → 320dp 대폭 확장!)
+        LinearLayout mapIcon = ui.floatingPixelAction(PixelMenuIcons.Id.MAP, "지도",
+                unlockedWorlds + "/10", GOLD, BRAND_DARK, false,
+                v -> showWorldMapDialog(profile));
+        heroStrip.addView(mapIcon, new LinearLayout.LayoutParams(ui.dp(68), -2));
+        ui.add(content, heroStrip, 6);
+
+        // 2. 풀-와이드 320dp 캠핑 쉼터 디오라마
         List<AnimalCatalog.Species> campVisitors = WorldAdventureEngine.pickCampVisitors(this);
         java.util.Set<String> placedCamp = WorldAdventureEngine.placedCampItems(this, profile.ownedItems());
         int ownedCampCount = AddictiveGameEngine.ownedCampItemCount(profile.ownedItems());
         AddictiveGameEngine.CampTier campTier = AddictiveGameEngine.campTierForOwnedCount(ownedCampCount);
         float campBonusMult = AddictiveGameEngine.totalCampRewardMultiplier(profile, placedCamp);
 
-        LinearLayout campCard = ui.gamePanel(SURFACE, LINE, 0xffdfd2c0, 24, 0);
-        campCard.setClipToOutline(true);
-        LinearLayout campHead = ui.row();
-        campHead.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
-        LinearLayout campTitleCol = ui.column();
-        campTitleCol.addView(ui.heading("🏕️ 지출냥이의 캠핑 쉼터", 16));
-        ui.add(campTitleCol, ui.text(String.format(Locale.KOREA, "Lv.%d %s · 소품과 동물을 탭해 보세요!",
-                campTier.level(), campTier.name()), 11, MUTED, false), 2);
-        ui.weight(campHead, campTitleCol, 0);
-        TextView decorLink = ui.text("🎒 꾸미기 ›", 11, BRAND_DARK, true);
-        decorLink.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(7));
-        decorLink.setBackground(ui.bevelRipple(LIME_SOFT, 99, LIME_LINE, 0xffe4cfa9));
-        decorLink.setOnClickListener(v -> {
-            SsmHaptics.tick(v);
-            adventureTab = AdventureTab.WARDROBE;
-            wardrobeFilter = WardrobeFilter.CAMP;
-            scrollPositions[Page.ADVENTURE.ordinal()] = 0;
-            renderPage();
-        });
-        campHead.addView(decorLink);
-        campCard.addView(campHead);
-
+        android.widget.FrameLayout campStage = new android.widget.FrameLayout(this);
+        campStage.setBackground(ui.shape(BRAND_DARK, 18, 0));
+        campStage.setClipToOutline(true);
         CampSceneView camp = new CampSceneView(this);
         boolean minimal = getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("game_minimal", false);
         camp.bind(profile, campVisitors, placedCamp, minimal);
         camp.setInteractionListener((msg, rewarded) -> {
             if (rewarded) refresh();
         });
-        campCard.addView(camp, new LinearLayout.LayoutParams(-1, ui.dp(320)));
-        ui.add(content, campCard, 12);
+        campStage.addView(camp, new android.widget.FrameLayout.LayoutParams(-1, ui.dp(320)));
 
-        // 2.5. 🏘️ 도파민 방치형 마을 자동 생산 & 수확 카드 (절약 배수 · 오프라인 창고 · 5종 시설 · 동물 일꾼)
+        // 디오라마 상단 좌/우 오버레이 게임 필 (네모 헤더 바 없이 게임 화면 위에 자연스럽게 오버레이!)
+        TextView tierOverlay = ui.gamePill("Lv." + campTier.level() + " " + campTier.name(), 0xcc261914, GOLD);
+        android.widget.FrameLayout.LayoutParams tolp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        tolp.setMargins(ui.dp(10), ui.dp(10), 0, 0);
+        campStage.addView(tierOverlay, tolp);
+
+        TextView decorOverlay = ui.gamePill("쉼터 꾸미기 ›", 0xeef8cc46, BRAND_DARK);
+        decorOverlay.setOnClickListener(v -> {
+            SsmHaptics.tick(v);
+            adventureTab = AdventureTab.WARDROBE;
+            wardrobeFilter = WardrobeFilter.CAMP;
+            scrollPositions[Page.ADVENTURE.ordinal()] = 0;
+            renderPage();
+        });
+        android.widget.FrameLayout.LayoutParams dolp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        dolp.setMargins(0, ui.dp(10), ui.dp(10), 0);
+        campStage.addView(decorOverlay, dolp);
+        ui.add(content, campStage, 4);
+
+        // 3. 네모 박스 0%! 3×2 개방형 플로팅 픽셀아트 오브젝트 액션 (큰 54dp 픽셀 아이콘 + 14sp 굵은 라벨!)
         long campTodayExpense = terrain.metrics().todayExpense();
         long campMonthExpense = snapshot.expense;
         IdleTycoonEngine.HarvestPreview campIdle = IdleTycoonEngine.pendingHarvest(
                 this, nowMs, campTodayExpense, campMonthExpense, budget);
-        LinearLayout idleCard = ui.gamePanel(BRAND_DARK, 0xff7a563d, 0xff1e120b, 22, 15);
-        LinearLayout idleTop = ui.row();
-        LinearLayout idleTitleCol = ui.column();
-        idleTitleCol.addView(ui.text("🏘️ 방치 마을 자동 생산", 15, SURFACE, true));
-        ui.add(idleTitleCol, ui.text(String.format(Locale.KOREA, "%s · %s · 창고 %d%%",
-                IdleTycoonEngine.formatRate(campIdle.coinsPerMin()), campIdle.savingLabel(), campIdle.fillPercent()),
-                11, GOLD, true), 2);
-        ui.weight(idleTop, idleTitleCol, 0);
-        TextView idleGearBtn = ui.pixelLabel("시설·일꾼 ›", 10, BRAND_DARK);
-        idleGearBtn.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
-        idleGearBtn.setBackground(ui.ripple(LIME_SOFT, 99, 0));
-        idleGearBtn.setOnClickListener(v -> {
-            SsmHaptics.tick(v);
-            showIdleVillageDialog(profile, campTodayExpense, campMonthExpense, budget);
-        });
-        idleTop.addView(idleGearBtn);
-        idleCard.addView(idleTop);
 
-        LinearLayout capTrack = ui.row();
-        capTrack.setBackground(ui.shape(0x30ffffff, 99, 0));
-        float capFrac = Math.max(0.03f, Math.min(1f, campIdle.fillPercent() / 100f));
-        View capFill = new View(this);
-        capFill.setBackground(ui.shape(GOLD, 99, 0));
-        capTrack.addView(capFill, new LinearLayout.LayoutParams(0, ui.dp(7), capFrac));
-        capTrack.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(7), Math.max(0f, 1f - capFrac)));
-        ui.add(idleCard, capTrack, 8);
-
-        LinearLayout idleBtnRow = ui.row();
-        Button harvestBtn = ui.button(campIdle.readyToClaim()
-                ? String.format(Locale.KOREA, "🧺 +%d● · +%d XP 수확!", campIdle.coins(), campIdle.xp())
-                : "⏳ 방치 코인 생산 중...", campIdle.readyToClaim(), v -> {
-            if (!campIdle.readyToClaim()) {
-                Toast.makeText(this, "잠시 뒤 코인이 쌓이면 바로 수확할 수 있어요!", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            SsmHaptics.confirm(v);
-            IdleTycoonEngine.HarvestResult hr = IdleTycoonEngine.claimHarvest(
-                    this, System.currentTimeMillis(), campTodayExpense, campMonthExpense, budget);
-            if (hr != null) {
-                AdventureDex.playSfx(this, "treasure");
-                String boom = hr.criticalBoom() ? "🔥 대풍년 1.5배! " : "🧺 방치 수확 완료! ";
-                Toast.makeText(this, String.format(Locale.KOREA, "%s+%d● · +%d XP!", boom, hr.coins(), hr.xp()),
-                        Toast.LENGTH_LONG).show();
-                SsmWidgetHelper.updateAll(this);
-                refresh();
-            }
-        });
-        if (campIdle.readyToClaim()) {
-            harvestBtn.setBackground(ui.bevelRipple(GOLD, 13, 0xffd2891e, 0xffb36c1e));
-            harvestBtn.setTextColor(BRAND_DARK);
-        } else {
-            harvestBtn.setBackground(ui.shape(0xff52392b, 13, 0xff70503d));
-            harvestBtn.setTextColor(HERO_MUTED);
-        }
-        harvestBtn.setTextSize(12);
-        harvestBtn.setMinHeight(ui.dp(40));
-        harvestBtn.setMinimumHeight(ui.dp(40));
-        ui.weight(idleBtnRow, harvestBtn, 0);
-        ui.add(idleCard, idleBtnRow, 9);
-        ui.add(content, idleCard, 12);
-
-        LinearLayout momentsCard = ui.card(14);
-        momentsCard.addView(ui.heading("집사가 없는 사이에…", 17));
-        ui.add(momentsCard, ui.text("친구들의 오프라인 모험과 발견한 유물을 확인하세요.", 12, MUTED, false), 4);
-        ui.add(momentsCard, ui.button("캠프 사건 기록 · 리플레이", true,
-                v -> AdventureMomentsDialogs.showHub(this, ui, privateDialogs, this::refresh)), 8);
-        ui.add(momentsCard, ui.button("유물 연쇄 회로 · 장착 / 조합", true,
-                v -> AdventureMomentsDialogs.showCircuit(this, ui, privateDialogs, this::refreshRelicCircuit)), 8);
-        ui.add(content, momentsCard, 12);
-
-        // 2.7. 🏕️ 5번: 진짜 RPG 거점 카드 — 🧪 회복 포션 약초밭 + 🥊 허수아비 오프라인 수련장!
         int curPotions = IdleDefenseEngine.potionCount(this);
         boolean herbReady = IdleDefenseEngine.canHarvestFreeHerb(this, nowMs);
-        int herbWaitMin = IdleDefenseEngine.herbCooldownMinutes(this, nowMs);
         IdleDefenseEngine.DummyTrainingState dummySt = IdleDefenseEngine.loadDummyTraining(this, nowMs);
+        boolean baseAlert = herbReady || (dummySt.species() != null && dummySt.pendingShards() > 0);
+        String baseBadge = dummySt.pendingShards() > 0
+                ? ("+" + dummySt.pendingShards())
+                : (herbReady ? "채집!" : (curPotions + "/10"));
 
-        LinearLayout rpgBaseCard = ui.card(14);
-        LinearLayout baseHead = ui.row();
-        ui.weight(baseHead, ui.heading("🏕️ RPG 전투 준비 거점", 15), 0);
-        baseHead.addView(ui.gameBadge("🧪 포션 " + curPotions + "/" + IdleDefenseEngine.MAX_POTIONS,
-                curPotions > 0 ? LIME_SOFT : SOFT, curPotions > 0 ? BRAND_DARK : MUTED, LedgerUi.PIXEL_OUTLINE));
-        rpgBaseCard.addView(baseHead);
-        ui.add(rpgBaseCard, ui.text("전투 중 HP가 35% 이하로 떨어지면 회복 포션을 자동 복용(+55% HP)하고, 대기 동물은 허수아비에서 조각을 수련해요!",
-                11, MUTED, false), 4);
-
-        LinearLayout potionRow = ui.row();
-        Button herbBtn = ui.button(herbReady ? "🌿 무료 약초 채집 (+1🧪)"
-                : (curPotions >= IdleDefenseEngine.MAX_POTIONS ? "🧪 포션 가득 참" : ("⏳ 약초 " + herbWaitMin + "분")),
-                herbReady, v -> {
-            if (!IdleDefenseEngine.harvestFreeHerbPotion(this, System.currentTimeMillis())) {
-                Toast.makeText(this, curPotions >= IdleDefenseEngine.MAX_POTIONS
-                        ? "포션 가방이 가득 찼어요! (최대 10개)" : ("약초가 자라는 중이에요 (" + herbWaitMin + "분 남음)"), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            SsmHaptics.confirm(v);
-            AdventureDex.playSfx(this, "treasure");
-            Toast.makeText(this, "🧪 야생 약초로 빨간 회복 포션 +1 조제 완료!", Toast.LENGTH_SHORT).show();
-            renderPage();
-        });
-        herbBtn.setTextSize(11.5f);
-        herbBtn.setMinHeight(ui.dp(38));
-        herbBtn.setMinimumHeight(ui.dp(38));
-        ui.weight(potionRow, herbBtn, 0);
-
-        Button brewBtn = ui.button("🧪 포션 구매 (" + IdleDefenseEngine.POTION_BREW_COST + "●)", false, v -> {
-            if (!IdleDefenseEngine.brewPotionWithCoins(this)) {
-                Toast.makeText(this, curPotions >= IdleDefenseEngine.MAX_POTIONS
-                        ? "포션이 최대치(10개)예요" : "코인이 부족해요 (12● 필요)", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            SsmHaptics.confirm(v);
-            Toast.makeText(this, "🧪 빨간 회복 포션 +1 구매 완료!", Toast.LENGTH_SHORT).show();
-            renderPage();
-        });
-        brewBtn.setTextSize(11.5f);
-        brewBtn.setMinHeight(ui.dp(38));
-        brewBtn.setMinimumHeight(ui.dp(38));
-        ui.weight(potionRow, brewBtn, 6);
-        ui.add(rpgBaseCard, potionRow, 8);
-
-        // 🥊 허수아비 오프라인 수련장 섹션
-        LinearLayout dummyRow = ui.row();
-        dummyRow.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
-        dummyRow.setBackground(ui.shape(SOFT, 7, LINE));
-        LinearLayout dummyInfo = ui.column();
-        if (dummySt.species() == null) {
-            dummyInfo.addView(ui.pixelLabel("🥊 허수아비 수련장 · 비어 있음", 11, INK));
-            ui.add(dummyInfo, ui.text("동물을 배치하면 30분마다 조각 +1 · 친밀도 +1 자동 수련!", 10.5f, MUTED, false), 2);
-        } else {
-            dummyInfo.addView(ui.pixelLabel("🥊 수련 중 · " + dummySt.species().name()
-                    + (dummySt.pendingShards() > 0 ? (" (+" + dummySt.pendingShards() + " 조각 대기!)") : ""), 11, BRAND_DARK));
-            ui.add(dummyInfo, ui.text(dummySt.pendingShards() > 0
-                    ? ("누적 " + dummySt.elapsedMinutes() + "분 수련 완료 · 지금 수확하세요!")
-                    : ("다음 조각까지 " + dummySt.minutesToNext() + "분 남음 (30분당 조각+1)"), 10.5f, MUTED, false), 2);
-        }
-        ui.weight(dummyRow, dummyInfo, 0);
-        if (dummySt.species() != null && dummySt.pendingShards() > 0) {
-            TextView claimDum = ui.pixelLabel("수확 +" + dummySt.pendingShards(), 10, BRAND_DARK);
-            claimDum.setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(7));
-            claimDum.setBackground(ui.bevelRipple(GOLD, 6, LedgerUi.PIXEL_OUTLINE, 0xffb36c1e));
-            claimDum.setOnClickListener(v -> {
-                int got = IdleDefenseEngine.claimDummyTraining(this, System.currentTimeMillis());
-                if (got > 0) {
-                    SsmHaptics.confirm(v);
-                    AdventureDex.playSfx(this, "treasure");
-                    Toast.makeText(this, "🥊 " + dummySt.species().name() + " 수련 완료! 조각 +" + got + " 획득!", Toast.LENGTH_LONG).show();
-                    renderPage();
-                }
-            });
-            dummyRow.addView(claimDum);
-        }
-        TextView pickDum = ui.pixelLabel(dummySt.species() == null ? "배치" : "교체", 10, INK);
-        pickDum.setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(7));
-        pickDum.setBackground(ui.bevelRipple(SURFACE, 6, LedgerUi.PIXEL_OUTLINE, 0xffbba07c));
-        pickDum.setOnClickListener(v -> showDummyTraineePickerDialog());
-        LinearLayout.LayoutParams pdLp = new LinearLayout.LayoutParams(-2, -2);
-        pdLp.setMarginStart(ui.dp(5));
-        dummyRow.addView(pickDum, pdLp);
-        ui.add(rpgBaseCard, dummyRow, 8);
-        ui.add(content, rpgBaseCard, 12);
-
-        // 3. 오늘의 지출냥이 한 줄 픽셀 일기 리본
-        LocalDate today = LocalDate.now();
-        List<Transaction> todayTxs = List.of();
-        try (TransactionDb db = new TransactionDb(this)) {
-            long tStart = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            long tEnd = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            todayTxs = db.getTransactions(tStart, tEnd, null, null, null, 50);
-        } catch (RuntimeException ignored) { }
-        AnimalCatalog.Species campPartner = WorldAdventureEngine.selectedPartner(this);
-        LinearLayout todayDiaryCard = ui.bentoCard(LIME_SOFT, LIME_LINE, 14);
-        todayDiaryCard.addView(ui.pixelLabel("📜 오늘의 지출냥이 한 줄 일기", 11, BRAND));
-        ui.add(todayDiaryCard, ui.text(AddictiveGameEngine.generateDailyDiary(
-                today, todayTxs, campPartner != null ? campPartner.name() : "", isAmountHidden()), 12, BRAND_DARK, false), 4);
-        ui.add(content, todayDiaryCard, 12);
-
-        // 4. 캠프 오브젝트 2×2 게임 런처 그리드 (스크롤 없이 팝업으로 바로 실행!)
         AddictiveGameEngine.ActiveTreat activeTreat = AddictiveGameEngine.currentTreat(this, nowMs);
         boolean treatGiftReady = activeTreat.treat() != null && activeTreat.giftReady() && !activeTreat.giftClaimed();
-        String treatStatus = treatGiftReady ? "🎁 답례 도착!"
-                : (activeTreat.isActive(nowMs) ? activeTreat.remainingMinutes(nowMs) + "분 남음" : "간식 비어있음");
+        String treatBadge = treatGiftReady ? "답례!"
+                : (activeTreat.isActive(nowMs) ? (activeTreat.remainingMinutes(nowMs) + "분") : "");
 
         DopamineEngine.EggState egg = DopamineEngine.loadEggState(this);
-        String eggStatus = egg.readyToHatch() ? "✨ 부화 가능!" : (egg.tier().name + " " + egg.progress() + "%");
+        String eggBadge = egg.readyToHatch() ? "부화!" : (egg.progress() + "%");
 
         DopamineEngine.ActiveCookBuff cookBuff = DopamineEngine.activeCookBuff(this, nowMs);
         int cookCnt = DopamineEngine.discoveredRecipes(this).size();
-        String cookStatus = cookBuff.isActive(nowMs)
-                ? ("🔥 버프 " + cookBuff.remainMinutes(nowMs) + "분")
-                : ("레시피 " + cookCnt + "/20");
+        String cookBadge = cookBuff.isActive(nowMs) ? (cookBuff.remainMinutes(nowMs) + "분") : (cookCnt + "/20");
 
-        String worldStatus = String.format(Locale.KOREA, "%d/%d 지역 해금", unlockedWorlds, SsmGameEngine.WORLDS.size());
+        // 3. 네모 박스 0%! 가로 4열 × 2줄 개방형 플로팅 픽셀아트 오브젝트 (여백 없이 꽉 찬 게임 로비!)
+        LinearLayout grid1 = ui.row();
+        ui.weight(grid1, ui.floatingPixelAction(PixelMenuIcons.Id.HARVEST, "방치 수확",
+                campIdle.readyToClaim() ? ("+" + campIdle.coins() + "●") : (campIdle.fillPercent() + "%"),
+                campIdle.readyToClaim() ? GOLD : SOFT, BRAND_DARK, campIdle.readyToClaim(),
+                v -> {
+                    if (campIdle.readyToClaim()) {
+                        SsmHaptics.confirm(v);
+                        IdleTycoonEngine.HarvestResult hr = IdleTycoonEngine.claimHarvest(
+                                this, System.currentTimeMillis(), campTodayExpense, campMonthExpense, budget);
+                        if (hr != null) {
+                            AdventureDex.playSfx(this, "treasure");
+                            Toast.makeText(this, String.format(Locale.KOREA, "%s+%d● · +%d XP 수확!",
+                                    hr.criticalBoom() ? "대풍년! " : "", hr.coins(), hr.xp()), Toast.LENGTH_LONG).show();
+                            SsmWidgetHelper.updateAll(this);
+                            refresh();
+                            return;
+                        }
+                    }
+                    showIdleVillageDialog(profile, campTodayExpense, campMonthExpense, budget);
+                }), 0);
+        ui.weight(grid1, ui.floatingPixelAction(PixelMenuIcons.Id.POTION, "포션·수련", baseBadge,
+                baseAlert ? BRAND : SOFT, baseAlert ? SURFACE : BRAND_DARK, baseAlert,
+                v -> showRpgBaseDialog(profile)), 2);
+        ui.weight(grid1, ui.floatingPixelAction(PixelMenuIcons.Id.TREAT, "간식 놓기", treatBadge,
+                treatGiftReady ? GOLD : LIME_SOFT, BRAND_DARK, treatGiftReady,
+                v -> showTreatDialog(profile, campTier, campBonusMult, placedCamp, maxWorldSnap)), 2);
+        ui.weight(grid1, ui.floatingPixelAction(PixelMenuIcons.Id.EGG, "절약 알", eggBadge,
+                egg.readyToHatch() ? GOLD : SOFT, BRAND_DARK, egg.readyToHatch(),
+                v -> showEggAndFeverDialog(profile, maxWorldSnap)), 2);
+        ui.add(content, grid1, 12);
+        ui.add(content, ui.woodShelfPlank(), 0);
 
-        LinearLayout hubRow1 = ui.row();
-        ui.weight(hubRow1, buildGameLauncherTile("🍖", "쉼터 간식 놓기", treatStatus,
-                "희귀·반짝이 친구 초대", treatGiftReady ? GOLD : LIME_SOFT,
-                treatGiftReady ? BRAND : LIME_LINE, treatGiftReady ? 0xffc77e1a : 0xffe4cfa9,
-                v -> showTreatDialog(profile, campTier, campBonusMult, placedCamp, maxWorldSnap)), 0);
-        ui.weight(hubRow1, buildGameLauncherTile("🥚", "절약 알 · 피버", eggStatus,
-                "부화 & 레이드·로켓 피버", egg.readyToHatch() ? GOLD : SOFT,
-                egg.readyToHatch() ? BRAND : LINE, egg.readyToHatch() ? 0xffc77e1a : 0xffdfd2c0,
-                v -> showEggAndFeverDialog(profile, maxWorldSnap)), 10);
-        ui.add(content, hubRow1, 12);
-
-        LinearLayout hubRow2 = ui.row();
-        ui.weight(hubRow2, buildGameLauncherTile("🍳", "캠프파이어 요리", cookStatus,
-                "1시간 버프 & 요리 도감", cookBuff.isActive(nowMs) ? LIME_SOFT : SOFT,
-                cookBuff.isActive(nowMs) ? LIME_LINE : LINE, cookBuff.isActive(nowMs) ? 0xffe4cfa9 : 0xffdfd2c0,
+        RelicCircuitEngine.ResonanceSummary campRelic = RelicCircuitState.evaluate(this);
+        LinearLayout grid2 = ui.row();
+        ui.weight(grid2, ui.floatingPixelAction(PixelMenuIcons.Id.COOK, "모닥불 요리", cookBadge,
+                cookBuff.isActive(nowMs) ? BRAND : SOFT, cookBuff.isActive(nowMs) ? SURFACE : BRAND_DARK,
+                cookBuff.isActive(nowMs),
                 v -> DopamineDialogs.showCooking(this, ui, this::refresh)), 0);
-        ui.weight(hubRow2, buildGameLauncherTile("🗺️", "산행 월드 지도", worldStatus,
-                currentWorld.name() + " 탐험 중", SOFT, LINE, 0xffdfd2c0,
-                v -> showWorldMapDialog(profile)), 10);
-        ui.add(content, hubRow2, 10);
+        ui.weight(grid2, ui.floatingPixelAction(PixelMenuIcons.Id.DIARY, "일기·사건", "열기",
+                LIME_SOFT, BRAND_DARK, false,
+                v -> showDiaryAndEventsDialog(profile, campTodayExpense, campMonthExpense, budget)), 2);
+        ui.weight(grid2, ui.floatingPixelAction(PixelMenuIcons.Id.RELIC, "유물 회로",
+                campRelic.linkedSteps() > 0 ? (campRelic.linkedSteps() + "연쇄") : "장착",
+                BRAND, SURFACE, campRelic.linkedSteps() > 0,
+                v -> AdventureMomentsDialogs.showCircuit(this, ui, privateDialogs, this::refreshRelicCircuit)), 2);
+        ui.weight(grid2, ui.floatingPixelAction(PixelMenuIcons.Id.CAMP_PROP, "마을 시설", "강화",
+                GOLD, BRAND_DARK, false,
+                v -> showIdleVillageDialog(profile, campTodayExpense, campMonthExpense, budget)), 2);
+        ui.add(content, grid2, 10);
+        ui.add(content, ui.woodShelfPlank(), 0);
 
-        // 미션 보상 상자가 열려 있으면 바로 열기 알림 배너 표시
+        // 미션 보상 상자 알림 (수령 가능할 때만)
+        LocalDate today = LocalDate.now();
         List<SsmGameEngine.MissionStatus> campMissions = SsmGameEngine.evaluateMissions(this, snapshot, terrain, today);
         int claimableCount = 0;
         for (SsmGameEngine.MissionStatus m : campMissions) {
             if (m.completed() && !m.claimed()) claimableCount++;
         }
         if (claimableCount > 0) {
-            LinearLayout goPlay = ui.gameTile(LIME_SOFT, GOLD, 0xffd29b2a, 14);
-            LinearLayout gpRow = ui.row();
-            ui.weight(gpRow, ui.text("🎁 수령 가능한 보상 상자 " + claimableCount + "개가 플레이 탭에 도착했어요!", 12, BRAND_DARK, true), 0);
-            gpRow.addView(ui.pixelLabel("열러 가기 ›", 11, BRAND));
-            goPlay.addView(gpRow);
+            LinearLayout goPlay = ui.row();
+            goPlay.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+            goPlay.setBackground(ui.softGameRipple(GOLD, 0xffc7851c, 16));
+            ImageView chIco = new ImageView(this);
+            chIco.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(
+                    PixelMenuIcons.get(PixelMenuIcons.Id.CHEST), ui.dp(32), ui.dp(32), false));
+            goPlay.addView(chIco, new LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)));
+            ui.weight(goPlay, ui.text("보상 상자 " + claimableCount + "개 도착!", 14.5f, BRAND_DARK, true), 10);
+            goPlay.addView(ui.gamePill("열러 가기 ›", BRAND, SURFACE));
             goPlay.setOnClickListener(v -> {
                 SsmHaptics.tick(v);
                 adventureTab = AdventureTab.PLAY;
@@ -2389,204 +2255,428 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** 모험 > 플레이 탭: 피버/레이드 액션 · 2×2 도파민 아케이드 · 주간 소비 보스전 · 절약 베팅 · 미션 상자 */
-    private void renderAdventurePlay(SsmGameEngine.PlayerProfile profile, TerrainEngine.TerrainProfile terrain) {
-        long nowMs = System.currentTimeMillis();
-        LocalDate today = LocalDate.now();
-        java.util.Set<String> placedCamp = WorldAdventureEngine.placedCampItems(this, profile.ownedItems());
-        float coinMult = AddictiveGameEngine.totalCoinMultiplier(profile, placedCamp);
-        int maxUnlockedWorld = 0;
-        for (int wi = 0; wi < SsmGameEngine.WORLDS.size(); wi++) {
-            if (profile.level() >= SsmGameEngine.WORLDS.get(wi).requiredLevel()) maxUnlockedWorld = wi;
-        }
-        final int maxWorldForEgg = maxUnlockedWorld;
+    /** 🧪 포션 약초밭 & 🥊 허수아비 오프라인 수련장 전용 팝업 */
+    private void showRpgBaseDialog(SsmGameEngine.PlayerProfile profile) {
+        LinearLayout root = ui.column();
+        root.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(12));
+        Runnable[] rebuild = new Runnable[1];
+        rebuild[0] = () -> {
+            root.removeAllViews();
+            long nowMs = System.currentTimeMillis();
+            int curPotions = IdleDefenseEngine.potionCount(this);
+            boolean herbReady = IdleDefenseEngine.canHarvestFreeHerb(this, nowMs);
+            int herbWaitMin = IdleDefenseEngine.herbCooldownMinutes(this, nowMs);
+            IdleDefenseEngine.DummyTrainingState dummySt = IdleDefenseEngine.loadDummyTraining(this, nowMs);
 
-        // 1. 피버 & 레이드 액션 배틀 카드
-        DopamineEngine.EggState egg = DopamineEngine.loadEggState(this);
-        int feverCharge = DopamineEngine.megaFeverCharge(this);
-        LinearLayout actionCard = ui.gamePanel(BRAND_DARK, 0xff6e4c36, 0xff1e120b, 22, 16);
-        LinearLayout actHead = ui.row();
-        ui.weight(actHead, ui.text("⚡ 액션 · 피버 & 부화장", 16, SURFACE, true), 0);
-        actHead.addView(ui.gameBadge("피버 " + feverCharge + "%", feverCharge >= 100 ? GOLD : 0xff5a3e2e,
-                feverCharge >= 100 ? BRAND_DARK : GOLD, 0));
-        actionCard.addView(actHead);
-        ui.add(actionCard, ui.text("레이드·낚시·무지출로 피버 100%를 채워 홈 화면에서 동전 폭포를 터뜨려요!", 11, HERO_MUTED, false), 4);
+            LinearLayout potBox = ui.column();
+            potBox.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+            potBox.setBackground(ui.softGameSurface(LIME_SOFT, 0xffd5c4a8, 16));
+            LinearLayout pHead = ui.row();
+            ui.weight(pHead, ui.heading("회복 포션 약초밭", 16), 0);
+            pHead.addView(ui.gamePill(curPotions + "/" + IdleDefenseEngine.MAX_POTIONS, BRAND_DARK, GOLD));
+            potBox.addView(pHead);
+            ui.add(potBox, ui.text("전투 중 HP 35% 이하 시 자동 복용 (+55% HP)", 12.5f, MUTED, false), 4);
+
+            LinearLayout pRow = ui.row();
+            Button herbBtn = ui.button(herbReady ? "무료 채집 (+1)"
+                    : (curPotions >= IdleDefenseEngine.MAX_POTIONS ? "포션 가득" : (herbWaitMin + "분 남음")),
+                    herbReady, v -> {
+                if (!IdleDefenseEngine.harvestFreeHerbPotion(this, System.currentTimeMillis())) {
+                    Toast.makeText(this, "아직 채집할 수 없어요!", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                SsmHaptics.confirm(v);
+                AdventureDex.playSfx(this, "treasure");
+                Toast.makeText(this, "야생 약초로 회복 포션 +1 조제!", Toast.LENGTH_SHORT).show();
+                rebuild[0].run();
+                renderPage();
+            });
+            herbBtn.setTextSize(13f);
+            ui.weight(pRow, herbBtn, 0);
+
+            Button brewBtn = ui.button("구매 (" + IdleDefenseEngine.POTION_BREW_COST + "●)", false, v -> {
+                if (!IdleDefenseEngine.brewPotionWithCoins(this)) {
+                    Toast.makeText(this, curPotions >= IdleDefenseEngine.MAX_POTIONS ? "포션 가득(10개)" : "코인이 부족해요", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                SsmHaptics.confirm(v);
+                Toast.makeText(this, "회복 포션 +1 구매 완료!", Toast.LENGTH_SHORT).show();
+                rebuild[0].run();
+                renderPage();
+            });
+            brewBtn.setTextSize(13f);
+            ui.weight(pRow, brewBtn, 6);
+            ui.add(potBox, pRow, 8);
+            root.addView(potBox);
+
+            LinearLayout dumBox = ui.column();
+            dumBox.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+            dumBox.setBackground(ui.softGameSurface(SURFACE, 0xffd5c4a8, 16));
+            dumBox.addView(ui.heading("허수아비 오프라인 수련장", 16));
+            if (dummySt.species() == null) {
+                ui.add(dumBox, ui.text("동물을 배치하면 30분마다 조각 +1 · 친밀도 +1 자동 수련!", 12.5f, MUTED, false), 4);
+            } else {
+                ui.add(dumBox, ui.text("수련 중 · " + dummySt.species().name()
+                        + (dummySt.pendingShards() > 0 ? (" (+" + dummySt.pendingShards() + " 조각 대기!)") : ""), 13.5f, BRAND_DARK, true), 4);
+                ui.add(dumBox, ui.text(dummySt.pendingShards() > 0
+                        ? ("누적 " + dummySt.elapsedMinutes() + "분 수련 완료!")
+                        : ("다음 조각까지 " + dummySt.minutesToNext() + "분 남음"), 12.5f, MUTED, false), 2);
+            }
+            LinearLayout dRow = ui.row();
+            if (dummySt.species() != null && dummySt.pendingShards() > 0) {
+                Button claimDum = ui.button("조각 +" + dummySt.pendingShards() + " 수확!", true, v -> {
+                    int got = IdleDefenseEngine.claimDummyTraining(this, System.currentTimeMillis());
+                    if (got > 0) {
+                        SsmHaptics.confirm(v);
+                        AdventureDex.playSfx(this, "treasure");
+                        Toast.makeText(this, dummySt.species().name() + " 조각 +" + got + " 획득!", Toast.LENGTH_LONG).show();
+                        rebuild[0].run();
+                        renderPage();
+                    }
+                });
+                claimDum.setBackground(ui.bevelRipple(GOLD, 8, LedgerUi.PIXEL_OUTLINE, 0xffb36c1e));
+                claimDum.setTextColor(BRAND_DARK);
+                claimDum.setTextSize(13f);
+                ui.weight(dRow, claimDum, 0);
+            }
+            Button pickDum = ui.button(dummySt.species() == null ? "동물 배치하기" : "수련 동물 교체", false, v -> {
+                showDummyTraineePickerDialog();
+            });
+            pickDum.setTextSize(13f);
+            ui.weight(dRow, pickDum, dummySt.pendingShards() > 0 ? 6 : 0);
+            ui.add(dumBox, dRow, 8);
+            ui.add(root, dumBox, 10);
+        };
+        rebuild[0].run();
+        privateDialogs.builder()
+                .setTitle("포션 · 수련장 거점")
+                .setView(root)
+                .setNegativeButton("닫기", null)
+                .show();
+    }
+
+    /** 📜 오늘의 지출냥이 일기 + 캠프 오프라인 사건 리플레이 & 방치 마을 시설 바로가기 팝업 */
+    private void showDiaryAndEventsDialog(SsmGameEngine.PlayerProfile profile,
+                                          long todayExpense, long monthExpense, long budget) {
+        LocalDate today = LocalDate.now();
+        List<Transaction> todayTxs = List.of();
+        try (TransactionDb db = new TransactionDb(this)) {
+            long tStart = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            long tEnd = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            todayTxs = db.getTransactions(tStart, tEnd, null, null, null, 50);
+        } catch (RuntimeException ignored) { }
+        AnimalCatalog.Species campPartner = WorldAdventureEngine.selectedPartner(this);
+
+        LinearLayout root = ui.column();
+        root.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(12));
+
+        LinearLayout diaryBox = ui.column();
+        diaryBox.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14));
+        diaryBox.setBackground(ui.softGameSurface(LIME_SOFT, 0xffd19d47, 16));
+        diaryBox.addView(ui.text("오늘의 지출냥이 한 줄 일기", 13.5f, BRAND, true));
+        ui.add(diaryBox, ui.text(AddictiveGameEngine.generateDailyDiary(
+                today, todayTxs, campPartner != null ? campPartner.name() : "", isAmountHidden()),
+                13.5f, BRAND_DARK, false), 6);
+        root.addView(diaryBox);
 
         LinearLayout actRow = ui.row();
-        Button raidGo = ui.button("⚠️ 10초 레이드", true, v -> {
-            SsmHaptics.confirm(v);
-            pendingStartRaid = true;
-            open(Page.HOME);
-        });
-        raidGo.setBackground(ui.bevelRipple(DANGER, 13, 0xffa6342c, 0xff8c2821));
-        raidGo.setTextSize(12);
-        raidGo.setMinHeight(ui.dp(42));
-        raidGo.setMinimumHeight(ui.dp(42));
-        ui.weight(actRow, raidGo, 0);
+        ui.weight(actRow, ui.floatingPixelAction(PixelMenuIcons.Id.DIARY, "사건 리플레이", "오프라인",
+                LIME_SOFT, BRAND_DARK, false,
+                v -> AdventureMomentsDialogs.showHub(this, ui, privateDialogs, this::refresh)), 0);
+        ui.weight(actRow, ui.floatingPixelAction(PixelMenuIcons.Id.HARVEST, "마을 시설", "업그레이드",
+                GOLD, BRAND_DARK, false,
+                v -> showIdleVillageDialog(profile, todayExpense, monthExpense, budget)), 8);
+        ui.add(root, actRow, 12);
 
-        Button feverBtn = ui.button(feverCharge >= 100 ? "🚀 메가 피버 발동!" : ("🚀 피버 " + feverCharge + "%"),
-                feverCharge >= 100, v -> {
+        privateDialogs.builder()
+                .setTitle("일기 · 캠프 사건")
+                .setView(root)
+                .setNegativeButton("닫기", null)
+                .show();
+    }
+
+    /** ⚔️ 모험 > 도전 탭: 네모 박스 0%! 플로팅 픽셀 보스·유물·베팅·사건 오브젝트 + 원목 보물상자 선반! */
+    private void renderAdventurePlay(SsmGameEngine.PlayerProfile profile, TerrainEngine.TerrainProfile terrain) {
+        LocalDate today = LocalDate.now();
+        java.util.Set<String> placedCamp = WorldAdventureEngine.placedCampItems(this, profile.ownedItems());
+        int currentWorldIdx = AnimalCatalog.worldIndexOf(profile.selectedWorld());
+
+        // 1. 개방형 메가 피버 게이지 바 (픽셀 로켓 + 굵은 게이지 + 큰 버튼!)
+        int feverCharge = DopamineEngine.megaFeverCharge(this);
+        LinearLayout feverBar = ui.row();
+        feverBar.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+        feverBar.setBackground(ui.softGameSurface(BRAND_DARK, 0xff140c08, 18));
+
+        ImageView rocketIv = new ImageView(this);
+        rocketIv.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(
+                PixelMenuIcons.get(PixelMenuIcons.Id.FEVER), ui.dp(42), ui.dp(42), false));
+        rocketIv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        rocketIv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        feverBar.addView(rocketIv, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+
+        LinearLayout fCol = ui.column();
+        fCol.addView(ui.text("메가 로켓 피버  " + feverCharge + "%", 14.5f, GOLD, true));
+        LinearLayout fTrack = ui.row();
+        fTrack.setBackground(ui.shape(0x33ffffff, 99, 0));
+        float fFrac = Math.max(0.05f, Math.min(1f, feverCharge / 100f));
+        View fFill = new View(this);
+        fFill.setBackground(ui.shape(feverCharge >= 100 ? GOLD : LIME, 99, 0));
+        fTrack.addView(fFill, new LinearLayout.LayoutParams(0, ui.dp(9), fFrac));
+        fTrack.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(9), Math.max(0f, 1f - fFrac)));
+        ui.add(fCol, fTrack, 6);
+        ui.weight(feverBar, fCol, 10);
+
+        TextView launchPill = ui.text(feverCharge >= 100 ? "발동!" : "충전중", 13.5f,
+                feverCharge >= 100 ? BRAND_DARK : HERO_MUTED, true);
+        launchPill.setPadding(ui.dp(14), ui.dp(9), ui.dp(14), ui.dp(11));
+        launchPill.setBackground(feverCharge >= 100
+                ? ui.softGameRipple(GOLD, 0xffb36c1e, 14)
+                : ui.softGameSurface(0xff3e2c22, 0xff221610, 14));
+        launchPill.setOnClickListener(v -> {
             if (!DopamineEngine.consumeMegaFever(this)) {
-                Toast.makeText(this, "낚시·레이드·무지출로 피버를 100% 채워보세요!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "낚시·보스 격파·무지출로 피버를 100% 채워보세요!", Toast.LENGTH_SHORT).show();
                 return;
             }
             SsmHaptics.confirm(v);
             pendingStartMegaFever = true;
             open(Page.HOME);
         });
-        if (feverCharge >= 100) {
-            feverBtn.setBackground(ui.bevelRipple(GOLD, 13, 0xffd2891e, 0xffb36c1e));
-            feverBtn.setTextColor(BRAND_DARK);
-        } else {
-            feverBtn.setBackground(ui.shape(0xff52392b, 13, 0xff70503d));
-            feverBtn.setTextColor(HERO_MUTED);
-        }
-        feverBtn.setTextSize(12);
-        feverBtn.setMinHeight(ui.dp(42));
-        feverBtn.setMinimumHeight(ui.dp(42));
-        ui.weight(actRow, feverBtn, 8);
-        ui.add(actionCard, actRow, 10);
+        LinearLayout.LayoutParams lplp = new LinearLayout.LayoutParams(-2, -2);
+        lplp.setMarginStart(ui.dp(8));
+        feverBar.addView(launchPill, lplp);
+        ui.add(content, feverBar, 12);
 
-        Button eggQuick = ui.button(egg.readyToHatch()
-                ? "🥚 빠직! " + egg.tier().name + " 부화하기!"
-                : ("🥚 절약 알 부화장 열기 (" + egg.tier().name + " " + egg.progress() + "%)"),
-                egg.readyToHatch(), v -> showEggAndFeverDialog(profile, maxWorldForEgg));
-        eggQuick.setBackground(egg.readyToHatch()
-                ? ui.bevelRipple(LIME, 13, 0xffd2891e, 0xffb36c1e)
-                : ui.shape(0xff4a3225, 13, 0xff70503d));
-        eggQuick.setTextColor(egg.readyToHatch() ? BRAND_DARK : SURFACE);
-        eggQuick.setTextSize(12);
-        eggQuick.setMinHeight(ui.dp(40));
-        eggQuick.setMinimumHeight(ui.dp(40));
-        ui.add(actionCard, eggQuick, 8);
-        ui.add(content, actionCard, 10);
-
-        // 2. 도파민 아케이드 2×2 게임 오브젝트 그리드
-        int fishTickets = AddictiveGameEngine.availableFishingTickets(this, today);
-        int bestCombo = AddictiveGameEngine.bestJumpCombo(this);
-        DopamineEngine.ActiveExpedition curExp = DopamineEngine.loadExpedition(this);
-        boolean expReady = curExp.ready(nowMs);
-        String expBadge = curExp.active()
-                ? (expReady ? "🎁 보상 도착!" : ("⏳ " + curExp.remainMinutes(nowMs) + "분 남음"))
-                : "3마리 파견 가능";
-
-        LinearLayout arcRow1 = ui.row();
-        ui.weight(arcRow1, buildGameLauncherTile("🎰", "황금 캡슐 뽑기",
-                "천장 " + DopamineEngine.gachaPityCount(this) + "/10",
-                "전설 코스튬 · 랜드마크", GOLD, 0xffd2891e, 0xffb36c1e,
-                v -> DopamineDialogs.showGacha(this, ui, this::refresh)), 0);
-        ui.weight(arcRow1, buildGameLauncherTile("📈", "도토리 주식시장",
-                "오전·오후 시세", "저점 매수 · 떡상 익절", LIME_SOFT, LIME_LINE, 0xffe4cfa9,
-                v -> DopamineDialogs.showStockMarket(this, ui, this::refresh)), 10);
-        ui.add(content, arcRow1, 12);
-
-        LinearLayout arcRow2 = ui.row();
-        ui.weight(arcRow2, buildGameLauncherTile("🎣", "달빛 호수 낚시터",
-                "티켓 " + fishTickets + "장",
-                "점프 최고 콤보 x" + bestCombo, fishTickets > 0 ? LIME_SOFT : SOFT,
-                fishTickets > 0 ? LIME_LINE : LINE, fishTickets > 0 ? 0xffe4cfa9 : 0xffdfd2c0,
-                v -> showFishingDialog(profile, coinMult)), 0);
-        ui.weight(arcRow2, buildGameLauncherTile("🏝️", "비밀섬 원정대",
-                expBadge, "동물 3마리 보물 탐험", expReady ? LIME : SOFT,
-                expReady ? 0xffd2891e : LINE, expReady ? 0xffb36c1e : 0xffdfd2c0,
-                v -> DopamineDialogs.showExpedition(this, ui, profile, placedCamp, this::refresh)), 10);
-        ui.add(content, arcRow2, 10);
-
-        // 3. 주간 소비 보스전 카드
+        // 2. 네모 박스 0%! 2×2 개방형 플로팅 픽셀 챌린지 오브젝트 (실제 픽셀 보스·유물·과녁·일기!)
+        RelicCircuitEngine.ResonanceSummary relicRes = RelicCircuitState.evaluate(this);
         String topCat = (snapshot.categories != null && !snapshot.categories.isEmpty())
                 ? snapshot.categories.get(0).name() : "기타";
         WorldAdventureEngine.WeeklyBoss boss = WorldAdventureEngine.loadWeeklyBoss(this, topCat, today);
-        LinearLayout bossCard = ui.card(16);
-        LinearLayout bossHead = ui.row();
-        ui.weight(bossHead, ui.heading("👹 주간 소비 보스전", 16), 0);
-        bossHead.addView(ui.gameBadge(boss.defeated() ? "토벌 완료!" : "HP " + boss.currentHp() + "/" + boss.maxHp(),
-                boss.defeated() ? LIME : DANGER, boss.defeated() ? BRAND_DARK : SURFACE, 0));
-        bossCard.addView(bossHead);
-        ui.add(bossCard, ui.text(String.format(Locale.KOREA, "%s (%s 1위) · 유혹 상인 격퇴·레이드로 공격!",
-                boss.name(), boss.category()), 12, MUTED, false), 4);
+        boolean bossClaimable = boss.defeated() && !boss.claimed();
 
-        LinearLayout hpTrack = ui.row();
-        hpTrack.setBackground(ui.shape(SOFT, 99, LINE));
-        float hpFrac = Math.max(0.02f, Math.min(1f, boss.currentHp() / (float) boss.maxHp()));
-        View hpFill = new View(this);
-        hpFill.setBackground(ui.shape(boss.defeated() ? LIME : DANGER, 99, 0));
-        hpTrack.addView(hpFill, new LinearLayout.LayoutParams(0, ui.dp(9), hpFrac));
-        hpTrack.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(9), Math.max(0f, 1f - hpFrac)));
-        ui.add(bossCard, hpTrack, 8);
+        LinearLayout bossAction = ui.floatingSpriteAction(MonsterSprites.boss(currentWorldIdx, 0), 66, 66,
+                boss.name(),
+                boss.defeated() ? (boss.claimed() ? "토벌 완료" : "잭팟!") : ("HP " + boss.currentHp()),
+                boss.defeated() ? GOLD : DANGER, boss.defeated() ? BRAND_DARK : SURFACE, bossClaimable,
+                v -> {
+                    if (bossClaimable) {
+                        SsmHaptics.confirm(v);
+                        DopamineEngine.JackpotBreakdown bd = DopamineEngine.computeJackpotBreakdown(
+                                this, 50, profile, placedCamp, new java.util.Random());
+                        WorldAdventureEngine.claimWeeklyBossReward(this, today);
+                        int extra = Math.max(0, bd.finalCoins() - 50);
+                        if (extra > 0) {
+                            SsmGameEngine.grantReward(this, "boss_jkp:" + System.currentTimeMillis(),
+                                    "boss_jackpot", 15, extra, today.toString());
+                        }
+                        DopamineDialogs.showBalatroJackpot(this, ui, boss.name() + " 토벌 잭팟!", bd, this::refresh);
+                    } else {
+                        Toast.makeText(this, String.format(Locale.KOREA, "%s (%s 1위) · 홈 보스전으로 HP를 깎아보세요!",
+                                boss.name(), boss.category()), Toast.LENGTH_SHORT).show();
+                    }
+                });
 
-        if (boss.defeated() && !boss.claimed()) {
-            Button claimBoss = ui.button("💥 보스 토벌 배수 잭팟 수령! (기본 +50●)", true, v -> {
-                SsmHaptics.confirm(v);
-                DopamineEngine.JackpotBreakdown bd = DopamineEngine.computeJackpotBreakdown(
-                        this, 50, profile, placedCamp, new java.util.Random());
-                WorldAdventureEngine.claimWeeklyBossReward(this, today);
-                int extra = Math.max(0, bd.finalCoins() - 50);
-                if (extra > 0) {
-                    SsmGameEngine.grantReward(this, "boss_jkp:" + System.currentTimeMillis(),
-                            "boss_jackpot", 15, extra, today.toString());
-                }
-                DopamineDialogs.showBalatroJackpot(this, ui, boss.name() + " 토벌 잭팟!", bd, this::refresh);
-            });
-            claimBoss.setBackground(ui.bevelRipple(GOLD, 14, 0xffd2891e, 0xffb36c1e));
-            claimBoss.setTextColor(BRAND_DARK);
-            ui.add(bossCard, claimBoss, 10);
-        } else if (boss.claimed()) {
-            ui.add(bossCard, ui.text("이번 주 토벌 보상을 수령했어요! 다음 주 월요일 새 보스가 등장해요.", 11, BRAND, true), 6);
-        }
-        ui.add(content, bossCard, 12);
+        LinearLayout playRow1 = ui.row();
+        ui.weight(playRow1, ui.floatingPixelAction(PixelMenuIcons.Id.RELIC, "유물 회로",
+                relicRes.linkedSteps() > 0 ? (relicRes.linkedSteps() + "연쇄") : "장착",
+                BRAND, SURFACE, relicRes.linkedSteps() > 0,
+                v -> AdventureMomentsDialogs.showCircuit(this, ui, privateDialogs, this::refreshRelicCircuit)), 0);
+        ui.weight(playRow1, bossAction, 8);
+        ui.add(content, playRow1, 16);
+        ui.add(content, ui.woodShelfPlank(), 0);
 
-        // 4. 오늘의 절약 베팅 컴팩트 런처 카드
         AddictiveGameEngine.WagerStatus wagerStatus = AddictiveGameEngine.currentWagerStatus(this, today);
         boolean wagerWin = wagerStatus != null && wagerStatus.state() == AddictiveGameEngine.WagerState.CLAIMABLE_WIN;
         boolean wagerActive = wagerStatus != null && wagerStatus.state() == AddictiveGameEngine.WagerState.ACTIVE_ON_TRACK;
-        String wagerSub = wagerWin
-                ? String.format(Locale.KOREA, "🎉 %s 성공! +%d● 3배 잭팟 수령 가능", wagerStatus.def().title(), wagerStatus.def().rewardCoins())
-                : (wagerActive
-                ? String.format(Locale.KOREA, "⚔️ 진행 중: %s (현재 지출 %s)", wagerStatus.def().title(), money(wagerStatus.todaySpend()))
-                : "코인을 걸고 오늘 소비 목표를 지키면 3배 잭팟!");
-        LinearLayout wagerBanner = ui.gameTile(wagerWin ? GOLD : LIME_SOFT, wagerWin ? BRAND : LIME_LINE,
-                wagerWin ? 0xffb36c1e : 0xffe4cfa9, 15);
-        LinearLayout wbRow = ui.row();
-        LinearLayout wbCol = ui.column();
-        wbCol.addView(ui.heading("🎯 오늘의 절약 베팅 도전장", 15));
-        ui.add(wbCol, ui.text(wagerSub, 11, wagerWin ? BRAND_DARK : MUTED, wagerWin), 3);
-        ui.weight(wbRow, wbCol, 0);
-        wbRow.addView(ui.gameBadge(wagerWin ? "잭팟 수령" : (wagerActive ? "진행 중" : "도전 ›"),
-                wagerWin ? BRAND : SURFACE, wagerWin ? SURFACE : BRAND_DARK, wagerWin ? 0 : LINE));
-        wagerBanner.addView(wbRow);
-        wagerBanner.setOnClickListener(v -> showWagerDialog(profile, today));
-        ui.add(content, wagerBanner, 12);
+        String wagerBadge = wagerWin ? "3배 수령!" : (wagerActive ? "진행중" : "3배 도전");
 
-        // 5. 미션과 보상 상자
-        LinearLayout missionCard = ui.card(16);
-        missionCard.addView(ui.heading("🎁 미션과 보상 상자", 16));
+        LinearLayout playRow2 = ui.row();
+        ui.weight(playRow2, ui.floatingPixelAction(PixelMenuIcons.Id.TARGET, "절약 베팅", wagerBadge,
+                wagerWin ? GOLD : LIME_SOFT, BRAND_DARK, wagerWin,
+                v -> showWagerDialog(profile, today)), 0);
+        ui.weight(playRow2, ui.floatingPixelAction(PixelMenuIcons.Id.DIARY, "캠프 사건", "리플레이",
+                SOFT, BRAND_DARK, false,
+                v -> AdventureMomentsDialogs.showHub(this, ui, privateDialogs, this::refresh)), 8);
+        ui.add(content, playRow2, 12);
+        ui.add(content, ui.woodShelfPlank(), 0);
+
+        // 2.5. 🔥 7대 엔드게임 허브 (가로 4열 플로팅 픽셀 아이콘: 대장간 · 무한의 탑 · 보스 러시 · ★6 각성소!)
+        EpicRpgEngine.WeaponDef curWpn = EpicRpgEngine.equippedWeapon(this);
+        int curEnh = EpicRpgEngine.equippedEnhanceLevel(this);
+        int curTower = EpicRpgEngine.towerCurrentFloor(this);
+        int bestRush = EpicRpgEngine.bossRushBestKills(this);
+        int awkCnt = EpicRpgEngine.awakenedCount(this);
+        ui.add(content, ui.sectionRibbon("엔드게임 도전 · 제련 · 각성",
+                curWpn.name() + " +" + curEnh, BRAND_DARK, GOLD), 12);
+
+        LinearLayout endgameRow = ui.row();
+        ui.weight(endgameRow, ui.floatingPixelAction(PixelMenuIcons.Id.ANVIL, "대장간",
+                "+" + curEnh, curEnh >= 8 ? GOLD : BRAND, curEnh >= 8 ? BRAND_DARK : SURFACE, curEnh >= 5,
+                v -> EpicRpgDialogs.showBlacksmith(this, ui, privateDialogs, () -> {
+                    if (persistentScene != null) persistentScene.refreshCombatState();
+                    refresh();
+                })), 0);
+        ui.weight(endgameRow, ui.floatingPixelAction(PixelMenuIcons.Id.TOWER, "무한의 탑",
+                curTower + "층", 0xff7b5ec4, SURFACE, false,
+                v -> EpicRpgDialogs.showInfiniteTower(this, ui, privateDialogs, this::refresh)), 2);
+        ui.weight(endgameRow, ui.floatingPixelAction(PixelMenuIcons.Id.RUSH, "보스 러시",
+                bestRush > 0 ? (bestRush + "처치") : "60초", DANGER, SURFACE, true,
+                v -> EpicRpgDialogs.showBossRush(this, ui, privateDialogs, this::refresh)), 2);
+        ui.weight(endgameRow, ui.floatingPixelAction(PixelMenuIcons.Id.AWAKEN, "★6 각성",
+                awkCnt + "마리", GOLD, BRAND_DARK, awkCnt > 0,
+                v -> EpicRpgDialogs.showAwakening(this, ui, privateDialogs, () -> {
+                    if (persistentScene != null) persistentScene.refreshCombatState();
+                    refresh();
+                })), 2);
+        ui.add(content, endgameRow, 10);
+
+        // 🌈 풀스크린 신화 가챠 소환 배너 (미묘한 전설 전조 + 역전 승급 10연차!)
+        int gachaLv = GachaEngine.summonLevel(this);
+        int gachaPity = GachaEngine.pityCounter(this);
+        LinearLayout gachaBar = ui.row();
+        gachaBar.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+        gachaBar.setBackground(ui.softGameRipple(0xff1b1738, 0xff0d0b1f, 16));
+        ui.weight(gachaBar, ui.text("★ 신화 가챠 소환 · Lv." + gachaLv + " (천장 " + gachaPity + "/" + GachaEngine.PITY_LIMIT + ")",
+                12.5f, 0xffffe56b, true), 0);
+        gachaBar.addView(ui.gamePill("풀스크린 뽑기 ›", 0xff7b42d6, SURFACE));
+        gachaBar.setOnClickListener(v -> {
+            SsmHaptics.confirm(v);
+            GachaDialog.show(this, ui, () -> {
+                if (persistentScene != null) persistentScene.refreshCombatState();
+                refresh();
+            });
+        });
+        ui.add(content, gachaBar, 8);
+
+        // ⑤ 실시간 날씨·시간대 연동 히든 보스 즉시 소환 배너!
+        EpicRpgEngine.HiddenBossDef hiddenBoss = EpicRpgEngine.activeHiddenBoss(
+                java.time.LocalTime.now(), WorldAdventureEngine.checkInStreak(this));
+        LinearLayout hbBar = ui.row();
+        hbBar.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+        hbBar.setBackground(ui.softGameRipple(0xff2b1420, 0xff14090e, 16));
+        ui.weight(hbBar, ui.text(hiddenBoss.triggerLabel() + " · " + hiddenBoss.name(), 12.5f, GOLD, true), 0);
+        hbBar.addView(ui.gamePill("강림 소환 ›", DANGER, SURFACE));
+        hbBar.setOnClickListener(v -> {
+            SsmHaptics.confirm(v);
+            open(Page.HOME);
+            if (persistentScene != null) persistentScene.post(() -> persistentScene.summonHiddenBossNow());
+        });
+        ui.add(content, hbBar, 8);
+        ui.add(content, ui.woodShelfPlank(), 0);
+
+        // 3. 개방형 픽셀 보물 상자 진열 선반!
+        ui.add(content, ui.sectionRibbon("미션 보상 상자", "", 0, 0), 14);
         List<SsmGameEngine.MissionStatus> missions = SsmGameEngine.evaluateMissions(this, snapshot, terrain, today);
-        for (SsmGameEngine.MissionStatus m : missions) {
-            LinearLayout row = ui.row();
-            row.setPadding(0, ui.dp(8), 0, ui.dp(8));
-            LinearLayout copy = ui.column();
-            copy.addView(ui.text(m.title(), 13, INK, true));
-            ui.add(copy, ui.text(m.detail() + " · +" + m.xpReward() + " XP · +" + m.coinReward() + "●", 11, MUTED, false), 2);
-            ui.weight(row, copy, 0);
-
-            if (m.claimed()) {
-                row.addView(ui.gameBadge("수령 완료", MIST, MUTED, 0));
-            } else if (m.completed()) {
-                Button claim = ui.button("상자 열기", true, v -> RewardChestDialog.show(
-                        this, ui, privateDialogs, m, this::refresh));
-                claim.setBackground(ui.bevelRipple(GOLD, 12, 0xffd2891e, 0xffb36c1e));
-                claim.setTextColor(BRAND_DARK);
-                claim.setTextSize(12);
-                claim.setMinHeight(ui.dp(36));
-                claim.setMinimumHeight(ui.dp(36));
-                SsmHaptics.attachSpringPress(claim, 0.94f);
-                row.addView(claim);
-            } else {
-                row.addView(ui.gameBadge(m.estimated() ? "진행 중" : "미달성", SOFT, MUTED, LINE));
+        LinearLayout chestRow = null;
+        for (int mi = 0; mi < missions.size(); mi++) {
+            if (mi % 2 == 0) {
+                chestRow = ui.row();
+                ui.add(content, chestRow, 10);
             }
-            ui.add(missionCard, row, 4);
+            SsmGameEngine.MissionStatus m = missions.get(mi);
+            boolean ready = m.completed() && !m.claimed();
+            PixelMenuIcons.Id cid = m.claimed() ? PixelMenuIcons.Id.CHEST_OPEN
+                    : (ready ? PixelMenuIcons.Id.CHEST : PixelMenuIcons.Id.CHEST_LOCK);
+            String badge = m.claimed() ? "완료" : (ready ? ("+" + m.coinReward() + "● 열기") : ("+" + m.coinReward() + "●"));
+            LinearLayout cAction = ui.floatingPixelAction(cid, m.title(), badge,
+                    ready ? GOLD : (m.claimed() ? LIME_SOFT : SOFT),
+                    BRAND_DARK, ready,
+                    v -> {
+                        if (ready) {
+                            RewardChestDialog.show(this, ui, privateDialogs, m, this::refresh);
+                        } else {
+                            Toast.makeText(this, m.detail(), Toast.LENGTH_SHORT).show();
+                        }
+                    });
+            ui.weight(chestRow, cAction, mi % 2 == 0 ? 0 : 8);
+            if (mi % 2 == 1 || mi == missions.size() - 1) {
+                if (mi == missions.size() - 1 && missions.size() % 2 == 1) {
+                    ui.weight(chestRow, new View(this), 8);
+                }
+                ui.add(content, ui.woodShelfPlank(), 0);
+            }
         }
-        ui.add(content, missionCard, 12);
+    }
+
+    /** 🎮 모험 > 미니게임 탭: 실시간 12시간 주식 그래프 터미널 + 네모 박스 없는 대형 픽셀 아케이드 머신 3종! */
+    private void renderAdventureMinigames(SsmGameEngine.PlayerProfile profile, TerrainEngine.TerrainProfile terrain) {
+        long nowMs = System.currentTimeMillis();
+        LocalDate today = LocalDate.now();
+        java.time.LocalTime nowT = java.time.LocalTime.now();
+        int curHr = nowT.getHour();
+        int remMin = DopamineEngine.minutesUntilNextMarketRefresh(nowT);
+        java.util.Set<String> placedCamp = WorldAdventureEngine.placedCampItems(this, profile.ownedItems());
+        float coinMult = AddictiveGameEngine.totalCoinMultiplier(profile, placedCamp);
+
+        // 1. 실시간 라이브 12시간 주식 그래프 터미널 (탭하면 바로 거래!)
+        List<DopamineEngine.StockQuote> quotes = DopamineEngine.loadMarketQuotes(this, today, curHr);
+        int hotIdx = 0;
+        int bestAbs = -1;
+        for (int i = 0; i < quotes.size(); i++) {
+            int abs = Math.abs(quotes.get(i).pctChange());
+            if (abs > bestAbs) { bestAbs = abs; hotIdx = i; }
+        }
+        DopamineEngine.StockQuote hotQ = quotes.get(hotIdx);
+
+        LinearLayout stockHeader = ui.sectionRibbon("도토리 주식시장",
+                String.format(Locale.KOREA, "%02d시 · %d분 후", curHr, remMin), BRAND_DARK, GOLD);
+        ui.add(content, stockHeader, 10);
+
+        StockChartView liveChart = new StockChartView(this, false);
+        String hotHeader = String.format(Locale.KOREA, "%s  %d● (%s%d%%) · 탭해서 거래 ›",
+                hotQ.def().name(), hotQ.currentPrice(),
+                hotQ.pctChange() >= 0 ? "+" : "", hotQ.pctChange());
+        liveChart.setData(DopamineEngine.recentHourlyPrices(hotQ.def(), hotIdx, today, curHr, 12),
+                hotQ.def().basePrice(), hotQ.ownedQty() > 0 ? hotQ.avgBuyPrice() : 0, curHr, hotHeader);
+        liveChart.setOnClickListener(v -> {
+            SsmHaptics.tick(v);
+            DopamineDialogs.showStockMarket(this, ui, this::refresh);
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, ui.dp(146));
+        clp.topMargin = ui.dp(6);
+        content.addView(liveChart, clp);
+
+        // 4개 종목 실시간 시세 한눈에 보기 (큰 12sp!)
+        LinearLayout tickerRow = ui.row();
+        for (int i = 0; i < quotes.size(); i++) {
+            DopamineEngine.StockQuote q = quotes.get(i);
+            boolean up = q.pctChange() >= 0;
+            TextView pill = ui.text(q.def().name().substring(0, Math.min(2, q.def().name().length()))
+                    + " " + q.currentPrice() + "●", 12f, up ? 0xffd93848 : 0xff2574c4, true);
+            pill.setGravity(Gravity.CENTER);
+            pill.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+            pill.setOnClickListener(v -> DopamineDialogs.showStockMarket(this, ui, this::refresh));
+            ui.weight(tickerRow, pill, i == 0 ? 0 : 4);
+        }
+        ui.add(content, tickerRow, 4);
+        ui.add(content, ui.woodShelfPlank(), 0);
+
+        // 2. 네모 박스 0%! 3대 픽셀 아케이드 머신 (60dp 초대형 픽셀 스프라이트 + 14.5sp 굵은 이름!)
+        int pity = DopamineEngine.gachaPityCount(this);
+        int fishTickets = AddictiveGameEngine.availableFishingTickets(this, today);
+        DopamineEngine.ActiveExpedition curExp = DopamineEngine.loadExpedition(this);
+        boolean expReady = curExp.ready(nowMs);
+        String expBadge = curExp.active()
+                ? (expReady ? "보상!" : (curExp.remainMinutes(nowMs) + "분"))
+                : "3마리";
+
+        int gLv = GachaEngine.summonLevel(this);
+        int gPity = GachaEngine.pityCounter(this);
+        LinearLayout arcadeRow = ui.row();
+        ui.weight(arcadeRow, ui.floatingPixelAction(PixelMenuIcons.Id.GACHA, "신화 가챠",
+                "Lv." + gLv + " " + gPity + "/50", GOLD, BRAND_DARK, gPity >= 40,
+                v -> GachaDialog.show(this, ui, () -> {
+                    if (persistentScene != null) persistentScene.refreshCombatState();
+                    refresh();
+                })), 0);
+        ui.weight(arcadeRow, ui.floatingPixelAction(PixelMenuIcons.Id.FISHING, "달빛 낚시",
+                fishTickets + "장", fishTickets > 0 ? 0xff3b8cc4 : SOFT,
+                fishTickets > 0 ? SURFACE : BRAND_DARK, fishTickets > 0,
+                v -> showFishingDialog(profile, coinMult)), 4);
+        ui.weight(arcadeRow, ui.floatingPixelAction(PixelMenuIcons.Id.ISLAND, "보물섬 원정",
+                expBadge, expReady ? GOLD : LIME_SOFT, BRAND_DARK, expReady,
+                v -> DopamineDialogs.showExpedition(this, ui, profile, placedCamp, this::refresh)), 4);
+        ui.add(content, arcadeRow, 18);
+        ui.add(content, ui.woodShelfPlank(), 0);
     }
 
     /** 2×2 게임 오브젝트 타일 공통 빌더 */
@@ -2609,10 +2699,8 @@ public final class MainActivity extends Activity {
         return tile;
     }
 
-    /** 모험 > 도감 탭: 100종 숲속 동물 도감(동행 파트너 지정) + 탐험 구역 · 희귀 현상 도감 */
+    /** 📖 모험 > 도감 탭: 네모 박스 0%! 플로팅 몬스터/트로피 픽셀 아이콘 · 원목 진열 선반 위 동물 갤러리 + 큰 글씨! */
     private void renderAdventureDex(SsmGameEngine.PlayerProfile profile) {
-        ui.add(content, ui.button("몬스터 도감 · 스테이지별 잡몹 / 보스", false,
-                v -> MonsterBestiaryDialog.show(this, ui, privateDialogs)), 10);
         java.util.Set<String> discovered = AdventureDex.discoveredIds(this);
         int animalFoundTotal = 0;
         for (AnimalCatalog.Species sp : AnimalCatalog.ALL) {
@@ -2625,510 +2713,371 @@ public final class MainActivity extends Activity {
             worldFeatureTotal++;
             if (discovered.contains(e.id())) foundCount++;
         }
-
-        // 상단 도감 전체 요약 바
         int shinyTotal = AddictiveGameEngine.shinyCount(this);
-        LinearLayout dexSummary = ui.row();
-        dexSummary.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        dexSummary.setBackground(ui.shape(BRAND_DARK, 20, 0));
-        LinearLayout sumCol = ui.column();
-        sumCol.addView(ui.pixelLabel("전체 도감 수집 현황", 11, GOLD));
-        ui.add(sumCol, ui.text(String.format(Locale.KOREA, "동물 %d/100 · 반짝이 ✨%d · 구역 %d/%d",
-                animalFoundTotal, shinyTotal, foundCount, worldFeatureTotal), 13, SURFACE, true), 2);
-        ui.weight(dexSummary, sumCol, 0);
-        TextView totalPill = ui.pixelLabel((animalFoundTotal + foundCount) + " / " + (AnimalCatalog.ALL.size() + worldFeatureTotal),
-                12, BRAND_DARK);
-        totalPill.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
-        totalPill.setBackground(ui.shape(LIME, 99, 0));
-        dexSummary.addView(totalPill);
-        ui.add(content, dexSummary, 12);
-
-        // 0.5. ⑩ 히든 업적(???) & 황금 트로피 진열장 15종 카드
         DopamineEngine.evaluateAutoTrophies(this, profile, animalFoundTotal);
         java.util.Set<String> uTrophies = DopamineEngine.unlockedTrophies(this);
         java.util.Set<String> cTrophies = DopamineEngine.claimedTrophies(this);
         int unclaimedTrophies = Math.max(0, uTrophies.size() - cTrophies.size());
-        LinearLayout trophyCard = ui.bentoCard(LIME_SOFT, GOLD, 16);
-        LinearLayout trRow = ui.row();
-        LinearLayout trCol = ui.column();
-        trCol.addView(ui.heading("🏆 히든 업적 & 황금 트로피 진열장", 16));
-        ui.add(trCol, ui.text(String.format(Locale.KOREA, "달성 %d / %d개 · 요리 도감 %d/20",
-                uTrophies.size(), DopamineEngine.TROPHIES.size(), DopamineEngine.discoveredRecipes(this).size()),
-                12, MUTED, false), 2);
-        ui.weight(trRow, trCol, 0);
         final int trophyAniCount = animalFoundTotal;
-        Button openTrophy = ui.button(unclaimedTrophies > 0 ? ("보상 " + unclaimedTrophies + "건!") : "진열장 ›",
-                unclaimedTrophies > 0,
-                v -> DopamineDialogs.showTrophies(this, ui, profile, trophyAniCount, this::refresh));
-        if (unclaimedTrophies > 0) {
-            openTrophy.setBackground(ui.ripple(GOLD, 12, 0));
-            openTrophy.setTextColor(BRAND_DARK);
-        }
-        openTrophy.setTextSize(11);
-        openTrophy.setMinHeight(ui.dp(36));
-        openTrophy.setMinimumHeight(ui.dp(36));
-        trRow.addView(openTrophy);
-        trophyCard.addView(trRow);
-        ui.add(content, trophyCard, 12);
 
-        // 0.8. 👑 4대 전설의 성수 (청룡 · 백호 · 주작 · 현무) 전용 신화 도감 카드
+        // 1. 상단 2열 개방형 빅 픽셀 쇼케이스: [천년수 고목왕 몬스터 도감] + [황금 트로피] (네모 박스 없음!)
+        LinearLayout topHeroRow = ui.row();
+        ui.weight(topHeroRow, ui.floatingSpriteAction(MonsterSprites.boss(1, 0), 66, 66,
+                "몬스터 도감", "50종", BRAND_DARK, GOLD, false,
+                v -> MonsterBestiaryDialog.show(this, ui, privateDialogs)), 0);
+        ui.weight(topHeroRow, ui.floatingPixelAction(PixelMenuIcons.Id.TROPHY, "황금 트로피",
+                unclaimedTrophies > 0 ? ("+" + unclaimedTrophies) : (uTrophies.size() + "/" + DopamineEngine.TROPHIES.size()),
+                unclaimedTrophies > 0 ? BRAND : GOLD, unclaimedTrophies > 0 ? SURFACE : BRAND_DARK, unclaimedTrophies > 0,
+                v -> DopamineDialogs.showTrophies(this, ui, profile, trophyAniCount, this::refresh)), 8);
+        ui.add(content, topHeroRow, 12);
+        ui.add(content, ui.woodShelfPlank(), 0);
+
+        // 2. 전설의 성수 원목 선반 (네모 박스 없이 빛나는 성수 스프라이트 직접 진열!)
         int mythicFound = 0;
         for (AnimalCatalog.Species ms : AnimalCatalog.legends()) {
             if (discovered.contains(ms.dexId())) mythicFound++;
         }
         AnimalCatalog.Species activePartner = WorldAdventureEngine.selectedPartner(this);
-        LinearLayout mythicCard = ui.gamePanel(BRAND_DARK, GOLD, 0xff1e120b, 22, 16);
-        LinearLayout myHead = ui.row();
-        ui.weight(myHead, ui.text("👑 전설의 성수 · 치유의 기린", 17, GOLD, true), 0);
-        myHead.addView(ui.gameBadge(mythicFound + " / " + AnimalCatalog.legends().size() + " 강림", GOLD, BRAND_DARK, 0));
-        mythicCard.addView(myHead);
-        ui.add(mythicCard, ui.text("4대 수호 성수와 치유의 기린 루미아! 루미아는 첫 5웨이브 중간보스를 격파하면 합류해요.", 11, HERO_MUTED, false), 4);
+        ui.add(content, ui.sectionRibbon("전설의 성수 · 치유 기린",
+                mythicFound + "/" + AnimalCatalog.legends().size(), BRAND_DARK, GOLD), 14);
+
         LinearLayout mythRow = null;
         for (int mi = 0; mi < AnimalCatalog.legends().size(); mi++) {
-            if (mi % 2 == 0) {
+            if (mi % 4 == 0) {
                 mythRow = ui.row();
-                ui.add(mythicCard, mythRow, 8);
+                ui.add(content, mythRow, 10);
             }
             AnimalCatalog.Species ms = AnimalCatalog.legends().get(mi);
             boolean mFound = discovered.contains(ms.dexId());
             boolean mPartner = activePartner != null && activePartner.id().equals(ms.id());
-            LinearLayout mCell = ui.column();
-            mCell.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
-            mCell.setBackground(ui.ripple(mPartner ? 0x55f8d55c : (mFound ? 0x2ef7c95c : 0x18ffffff),
-                    15, mPartner ? GOLD : (mFound ? 0xaaedd068 : 0xff5a4031)));
-            if (mFound) {
-                mCell.setOnClickListener(v -> {
-                    SsmHaptics.confirm(v);
-                    if (mPartner) {
-                        WorldAdventureEngine.setSelectedPartner(this, "");
-                        IdleDefenseEngine.setSquadSlot(this, 0, "");
-                        if (persistentScene != null) persistentScene.refreshCombatState();
-                        Toast.makeText(this, ms.name() + " 전투 동행을 해제했어요", Toast.LENGTH_SHORT).show();
-                    } else {
-                        WorldAdventureEngine.setSelectedPartner(this, ms.id());
-                        IdleDefenseEngine.setSquadSlot(this, 0, ms.id());
-                        if (persistentScene != null) persistentScene.refreshCombatState();
-                        Toast.makeText(this, "👑 " + ms.name() + "을(를) 전투 동행 성수로 배치했어요! ("
-                                + IdleDefenseEngine.targetDomainLabel(ms) + ")", Toast.LENGTH_LONG).show();
-                    }
-                    renderPage();
-                });
-            }
-            LinearLayout mTop = ui.row();
-            ImageView mIcon = new ImageView(this);
             android.graphics.Bitmap mRaw = mFound ? AnimalCatalog.sprite(ms, 0, false) : AnimalCatalog.silhouette(ms);
-            mIcon.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(mRaw, ui.dp(46), ui.dp(42), false));
-            mIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            mIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            mTop.addView(mIcon, new LinearLayout.LayoutParams(ui.dp(46), ui.dp(42)));
-            LinearLayout mInfo = ui.column();
-            mInfo.addView(ui.pixelLabel(mPartner ? "★ 동행 중" : "전설 성수 👑", 9, GOLD));
-            mInfo.addView(ui.text(mFound ? ms.name() : "??? (미발견)", 12, mFound ? SURFACE : HERO_MUTED, true));
-            ui.weight(mTop, mInfo, 6);
-            mCell.addView(mTop);
-            ui.add(mCell, ui.text(mFound ? AnimalCatalog.mythicGuardianHint(ms)
-                            : (LegendaryHealer.isHealer(ms) ? "첫 중간보스 격파 시 합류 · HP 회복" : "황금 알·황금 츄르·피버에서 출현"),
-                    10, mFound ? GOLD : HERO_MUTED, false), 4);
-            ui.weight(mythRow, mCell, mi % 2 == 0 ? 0 : 8);
-        }
-        ui.add(content, mythicCard, 12);
-
-        // 1. 월드별 100종 숲속 동물 친구 도감 (희귀도 뱃지 + 실제 8비트 픽셀 썸네일!)
-        int activeWorldIdx = selectedDexWorld >= 0 && selectedDexWorld < SsmGameEngine.WORLDS.size()
-                ? selectedDexWorld : AnimalCatalog.worldIndexOf(profile.selectedWorld());
-
-        LinearLayout animalDexCard = ui.card(18);
-        LinearLayout aniDexHead = ui.row();
-        ui.weight(aniDexHead, ui.heading("숲속 동물 도감", 18), 0);
-        TextView aniDexBadge = ui.pixelLabel(animalFoundTotal + " / " + AnimalCatalog.ALL.size(), 11, BRAND_DARK);
-        aniDexBadge.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-        aniDexBadge.setBackground(ui.shape(GOLD, 99, 0));
-        aniDexHead.addView(aniDexBadge);
-        animalDexCard.addView(aniDexHead);
-        ui.add(animalDexCard, ui.text("발견한 동물을 탭하면 동행 파트너로 함께 산행해요! 희귀도가 높을수록 방치 일꾼 배수가 높아져요.", 12, MUTED, false), 4);
-        if (activePartner != null) {
-            TextView partnerLine = ui.text(String.format(Locale.KOREA, "★ 동행 파트너: %s (%s)",
-                    activePartner.name(), WorldAdventureEngine.partnerBuffLabel(this, activePartner)), 12, BRAND, true);
-            partnerLine.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
-            partnerLine.setBackground(ui.shape(LIME_SOFT, 12, LIME_LINE));
-            ui.add(animalDexCard, partnerLine, 8);
+            LinearLayout mItem = ui.floatingSpriteAction(mRaw, 64, 56,
+                    mFound ? ms.name() : "???",
+                    mPartner ? "★동행" : (mFound ? "전설" : ""),
+                    mPartner ? BRAND : GOLD, mPartner ? SURFACE : BRAND_DARK, mPartner || mFound,
+                    v -> {
+                        if (!mFound) {
+                            Toast.makeText(this, LegendaryHealer.isHealer(ms)
+                                    ? "첫 5웨이브 중간보스 격파 시 합류해요!" : "황금 알·황금 츄르·피버에서 강림해요!", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (mPartner) {
+                            WorldAdventureEngine.setSelectedPartner(this, "");
+                            IdleDefenseEngine.setSquadSlot(this, 0, "");
+                            if (persistentScene != null) persistentScene.refreshCombatState();
+                            Toast.makeText(this, ms.name() + " 전투 동행 해제", Toast.LENGTH_SHORT).show();
+                        } else {
+                            WorldAdventureEngine.setSelectedPartner(this, ms.id());
+                            IdleDefenseEngine.setSquadSlot(this, 0, ms.id());
+                            if (persistentScene != null) persistentScene.refreshCombatState();
+                            Toast.makeText(this, ms.name() + " 전투 동행 배치!", Toast.LENGTH_SHORT).show();
+                        }
+                        renderPage();
+                    });
+            ui.weight(mythRow, mItem, mi % 4 == 0 ? 0 : 2);
+            if (mi % 4 == 3 || mi == AnimalCatalog.legends().size() - 1) {
+                int rem = (4 - ((mi + 1) % 4)) % 4;
+                for (int r = 0; r < rem; r++) ui.weight(mythRow, new View(this), 2);
+                ui.add(content, ui.woodShelfPlank(), 0);
+            }
         }
 
-        // W1~W10 전체를 한눈에 보고 바로 이동하는 2줄 x 5열 월드 선택 그리드 (스크롤 초기화 버그 해결)
-        LinearLayout worldGridRow = null;
-        for (int wi = 0; wi < SsmGameEngine.WORLDS.size(); wi++) {
-            if (wi % 5 == 0) {
-                worldGridRow = ui.row();
-                ui.add(animalDexCard, worldGridRow, wi == 0 ? 10 : 6);
-            }
-            SsmGameEngine.WorldDef wd = SsmGameEngine.WORLDS.get(wi);
-            boolean sel = (wi == activeWorldIdx);
-            boolean locked = !IdleDefenseEngine.isStageUnlocked(this, wi, profile.level());
-            int wFound = 0;
-            for (AnimalCatalog.Species sp : AnimalCatalog.byWorld(wi)) {
-                if (discovered.contains(sp.dexId())) wFound++;
-            }
-            final int targetIdx = wi;
-            LinearLayout wCell = ui.column();
-            wCell.setGravity(Gravity.CENTER);
-            wCell.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
-            wCell.setBackground(ui.ripple(sel ? BRAND : (locked ? SOFT : LIME_SOFT), 12,
-                    sel ? 0 : (locked ? LINE : LIME_LINE)));
-            wCell.addView(ui.text("W" + (wi + 1), 12, sel ? SURFACE : (locked ? MUTED : BRAND_DARK), true));
-            wCell.addView(ui.text(String.format(Locale.KOREA, "%d/10", wFound), 10,
-                    sel ? HERO_MUTED : (locked ? MUTED : BRAND), false));
-            wCell.setOnClickListener(v -> {
-                selectedDexWorld = targetIdx;
+        // 3. 포켓몬 도감 스타일 연속 동물 도감 (#001 ~ #200, W1~W10 구분 제거 · 가로 4열 대형 스프라이트!)
+        ui.add(content, ui.sectionRibbon("숲속 동물 도감",
+                String.format(Locale.KOREA, "%d/%d · ✨%d", animalFoundTotal, AnimalCatalog.ALL.size(), shinyTotal),
+                GOLD, BRAND_DARK), 16);
+
+        // 포켓몬 도감식 심플 필터 탭 (전체 200 / 발견만 / 반짝이)
+        String[] dexTabs = {"전체 " + AnimalCatalog.ALL.size(), "발견 " + animalFoundTotal, "✨ 반짝이 " + shinyTotal};
+        LinearLayout filterBar = ui.row();
+        for (int fi = 0; fi < dexTabs.length; fi++) {
+            final int mode = fi;
+            boolean sel = dexFilterMode == fi;
+            LinearLayout tab = ui.column();
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(4));
+            tab.addView(ui.text(dexTabs[fi], 12.5f, sel ? BRAND : BRAND_DARK, true));
+            View ul = new View(this);
+            ul.setBackground(ui.shape(sel ? BRAND : 0x00000000, 99, 0));
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(ui.dp(40), ui.dp(3));
+            ulp.topMargin = ui.dp(3);
+            tab.addView(ul, ulp);
+            tab.setOnClickListener(v -> {
+                if (dexFilterMode == mode) return;
+                SsmHaptics.tick(v);
+                dexFilterMode = mode;
                 renderPage();
             });
-            ui.weight(worldGridRow, wCell, wi % 5 == 0 ? 0 : 5);
+            ui.weight(filterBar, tab, 0);
+        }
+        ui.add(content, filterBar, 6);
+
+        if (activePartner != null) {
+            ui.add(content, ui.text("★ 현재 동행 중: " + activePartner.name(), 13f, BRAND, true), 4);
         }
 
-        SsmGameEngine.WorldDef inspectedWorld = SsmGameEngine.WORLDS.get(activeWorldIdx);
-        boolean worldLocked = !IdleDefenseEngine.isStageUnlocked(this, activeWorldIdx, profile.level());
-        LinearLayout worldNavRow = ui.row();
-        Button prevW = ui.button("◀", activeWorldIdx > 0, v -> {
-            selectedDexWorld = Math.max(0, activeWorldIdx - 1);
-            renderPage();
-        });
-        prevW.setTextSize(12);
-        prevW.setMinHeight(ui.dp(34));
-        prevW.setMinimumHeight(ui.dp(34));
-        prevW.setPadding(ui.dp(10), ui.dp(2), ui.dp(10), ui.dp(2));
-        prevW.setEnabled(activeWorldIdx > 0);
-        worldNavRow.addView(prevW);
-
-        LinearLayout worldTitleCol = ui.column();
-        worldTitleCol.setGravity(Gravity.CENTER);
-        worldTitleCol.addView(ui.text(String.format(Locale.KOREA, "W%d · %s", activeWorldIdx + 1, inspectedWorld.name()),
-                13, INK, true));
-        String worldHint = worldLocked
-                ? String.format(Locale.KOREA, "Lv.%d 해금 · 고유 동물 10종", inspectedWorld.requiredLevel())
-                : "서식 동물 10종 · 첫 만남 +10 XP · +5●";
-        worldTitleCol.addView(ui.text(worldHint, 11, worldLocked ? BRAND : MUTED, false));
-        ui.weight(worldNavRow, worldTitleCol, 6);
-
-        Button nextW = ui.button("▶", activeWorldIdx < SsmGameEngine.WORLDS.size() - 1, v -> {
-            selectedDexWorld = Math.min(SsmGameEngine.WORLDS.size() - 1, activeWorldIdx + 1);
-            renderPage();
-        });
-        nextW.setTextSize(12);
-        nextW.setMinHeight(ui.dp(34));
-        nextW.setMinimumHeight(ui.dp(34));
-        nextW.setPadding(ui.dp(10), ui.dp(2), ui.dp(10), ui.dp(2));
-        nextW.setEnabled(activeWorldIdx < SsmGameEngine.WORLDS.size() - 1);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.setMarginStart(ui.dp(6));
-        worldNavRow.addView(nextW, nlp);
-        ui.add(animalDexCard, worldNavRow, 10);
-
-        List<AnimalCatalog.Species> worldAnimals = AnimalCatalog.byWorld(activeWorldIdx);
-        LinearLayout aniGridRow = null;
-        for (int idx = 0; idx < worldAnimals.size(); idx++) {
-            if (idx % 2 == 0) {
-                aniGridRow = ui.row();
-                ui.add(animalDexCard, aniGridRow, 7);
-            }
-            AnimalCatalog.Species sp = worldAnimals.get(idx);
+        List<Integer> displayIndices = new java.util.ArrayList<>();
+        for (int i = 0; i < AnimalCatalog.ALL.size(); i++) {
+            AnimalCatalog.Species sp = AnimalCatalog.ALL.get(i);
             boolean found = discovered.contains(sp.dexId());
             boolean shinyFound = AddictiveGameEngine.isShinyFound(this, sp.id());
-            int affLv = AddictiveGameEngine.affinityLevel(this, sp.id());
-            boolean isPartner = IdleDefenseEngine.squadIds(this).contains(sp.id());
-            int dexNo = activeWorldIdx * 10 + idx + 1;
-
-            LinearLayout cell = ui.row();
-            cell.setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7));
-            cell.setBackground(ui.ripple(isPartner ? GOLD : (found ? LIME_SOFT : SOFT), 14,
-                    isPartner ? BRAND : (shinyFound ? GOLD : (found ? LIME_LINE : LINE))));
-            if (found) {
-                cell.setOnClickListener(v -> {
-                    SsmHaptics.confirm(v);
-                    if (isPartner) {
-                        WorldAdventureEngine.setSelectedPartner(this, "");
-                        IdleDefenseEngine.setSquadSlot(this, 0, "");
-                        if (persistentScene != null) persistentScene.refreshCombatState();
-                        Toast.makeText(this, sp.name() + " 전투 동행을 해제했어요", Toast.LENGTH_SHORT).show();
-                    } else {
-                        WorldAdventureEngine.setSelectedPartner(this, sp.id());
-                        IdleDefenseEngine.setSquadSlot(this, 0, sp.id());
-                        if (persistentScene != null) persistentScene.refreshCombatState();
-                        IdleDefenseEngine.AnimalTrait tr = IdleDefenseEngine.traitOf(this, sp.id());
-                        Toast.makeText(this, "⚔️ [" + tr.emoji + tr.label + "] " + sp.name()
-                                + " (" + IdleDefenseEngine.targetDomainLabel(sp) + ") 전투 동행 배치!", Toast.LENGTH_LONG).show();
-                    }
-                    renderPage();
-                });
-            }
-
-            ImageView icon = new ImageView(this);
-            android.graphics.Bitmap rawBmp = found ? AnimalCatalog.sprite(sp, 0, shinyFound) : AnimalCatalog.silhouette(sp);
-            icon.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(rawBmp, ui.dp(44), ui.dp(40), false));
-            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            cell.addView(icon, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(40)));
-
-            LinearLayout meta = ui.column();
-            AnimalCatalog.Rarity rar = sp.rarity();
-            LinearLayout topTagRow = ui.row();
-            TextView rarTag = ui.pixelLabel(rar.label, 9, SURFACE);
-            rarTag.setPadding(ui.dp(5), ui.dp(1), ui.dp(5), ui.dp(1));
-            rarTag.setBackground(ui.shape(rar.color, 99, 0));
-            topTagRow.addView(rarTag);
-            String subTop = isPartner ? " ★동행" : (found && affLv > 0 ? (" ♥" + affLv) : (" #" + dexNo));
-            topTagRow.addView(ui.text(subTop, 10, isPartner ? BRAND_DARK : MUTED, isPartner));
-            meta.addView(topTagRow);
-            meta.addView(ui.text(found ? ((shinyFound ? "✨ " : "") + sp.name()) : "???",
-                    12, found ? BRAND_DARK : MUTED, found));
-            if (found) {
-                IdleDefenseEngine.AnimalTrait tr = IdleDefenseEngine.traitOf(this, sp.id());
-                meta.addView(ui.text(tr.emoji + tr.label + " · " + (sp.isFlyer() ? "✈️공중" : "🐾지상"),
-                        9.5f, tr.color, true));
-            }
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
-            mlp.setMarginStart(ui.dp(8));
-            cell.addView(meta, mlp);
-
-            ui.weight(aniGridRow, cell, idx % 2 == 0 ? 0 : 8);
+            if (dexFilterMode == 1 && !found) continue;
+            if (dexFilterMode == 2 && !shinyFound) continue;
+            displayIndices.add(i);
         }
-        ui.add(content, animalDexCard, 14);
 
-        // 1.5. ⑤ 동물 도감 마일스톤 보상 (10 / 25 / 50 / 75 / 100종 달성 시 대량 XP · 코인!)
-        LinearLayout milestoneCard = ui.card(18);
-        milestoneCard.addView(ui.heading("동물 도감 마일스톤 보상", 18));
-        ui.add(milestoneCard, ui.text("동물 친구를 많이 발견할수록 대량 XP와 코인을 받아 새 월드를 빠르게 열 수 있어요!", 12, MUTED, false), 4);
-        for (WorldAdventureEngine.DexMilestone ms : WorldAdventureEngine.DEX_MILESTONES) {
+        if (displayIndices.isEmpty()) {
+            TextView emptyDex = ui.text(dexFilterMode == 2
+                    ? "아직 발견한 반짝이 동물이 없어요. 모험과 절약 알에서 만나보세요!"
+                    : "아직 발견한 동물이 없어요. 홈 산행에서 숲속 친구들을 만나보세요!", 13f, MUTED, false);
+            emptyDex.setGravity(Gravity.CENTER);
+            emptyDex.setPadding(ui.dp(12), ui.dp(24), ui.dp(12), ui.dp(24));
+            ui.add(content, emptyDex, 8);
+        } else {
+            LinearLayout aniRow = null;
+            for (int pos = 0; pos < displayIndices.size(); pos++) {
+                if (pos % 4 == 0) {
+                    aniRow = ui.row();
+                    ui.add(content, aniRow, 8);
+                }
+                int dexIdx = displayIndices.get(pos);
+                AnimalCatalog.Species sp = AnimalCatalog.ALL.get(dexIdx);
+                boolean found = discovered.contains(sp.dexId());
+                boolean shinyFound = AddictiveGameEngine.isShinyFound(this, sp.id());
+                boolean isPartner = IdleDefenseEngine.squadIds(this).contains(sp.id());
+                AnimalCatalog.Rarity rar = sp.rarity();
+                String dexNo = String.format(Locale.KOREA, "#%03d", dexIdx + 1);
+
+                android.graphics.Bitmap rawBmp = found ? AnimalCatalog.sprite(sp, 0, shinyFound) : AnimalCatalog.silhouette(sp);
+                LinearLayout item = ui.floatingSpriteAction(rawBmp, 68, 60,
+                        found ? sp.name() : dexNo,
+                        isPartner ? "★동행" : (found ? dexNo : ""),
+                        isPartner ? BRAND : (found ? rar.color : SOFT),
+                        SURFACE, isPartner || shinyFound,
+                        v -> {
+                            if (!found) {
+                                Toast.makeText(this, dexNo + " 미발견 동물 · 모험을 탐험해 만나보세요!", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            if (isPartner) {
+                                WorldAdventureEngine.setSelectedPartner(this, "");
+                                IdleDefenseEngine.setSquadSlot(this, 0, "");
+                                if (persistentScene != null) persistentScene.refreshCombatState();
+                                Toast.makeText(this, sp.name() + " 전투 동행 해제", Toast.LENGTH_SHORT).show();
+                            } else {
+                                WorldAdventureEngine.setSelectedPartner(this, sp.id());
+                                IdleDefenseEngine.setSquadSlot(this, 0, sp.id());
+                                if (persistentScene != null) persistentScene.refreshCombatState();
+                                IdleDefenseEngine.AnimalTrait tr = IdleDefenseEngine.traitOf(this, sp.id());
+                                Toast.makeText(this, dexNo + " [" + tr.label + "] " + sp.name() + " 전투 동행 배치!", Toast.LENGTH_SHORT).show();
+                            }
+                            renderPage();
+                        });
+                ui.weight(aniRow, item, pos % 4 == 0 ? 0 : 2);
+                if (pos % 4 == 3 || pos == displayIndices.size() - 1) {
+                    int rem = (4 - ((pos + 1) % 4)) % 4;
+                    for (int r = 0; r < rem; r++) ui.weight(aniRow, new View(this), 2);
+                    ui.add(content, ui.woodShelfPlank(), 0);
+                }
+            }
+        }
+
+        // 4. 마일스톤 픽셀 보물상자 선반
+        ui.add(content, ui.sectionRibbon("도감 마일스톤 보상", "", 0, 0), 16);
+        LinearLayout msRow = ui.row();
+        for (int mi = 0; mi < WorldAdventureEngine.DEX_MILESTONES.size(); mi++) {
+            WorldAdventureEngine.DexMilestone ms = WorldAdventureEngine.DEX_MILESTONES.get(mi);
             boolean reached = animalFoundTotal >= ms.requiredAnimals();
             boolean claimed = WorldAdventureEngine.isMilestoneClaimed(this, ms.requiredAnimals());
-            LinearLayout row = ui.row();
-            row.setPadding(0, ui.dp(8), 0, ui.dp(8));
-            LinearLayout copy = ui.column();
-            copy.addView(ui.text(ms.label(), 13, INK, true));
-            ui.add(copy, ui.text(String.format(Locale.KOREA, "+%d XP · +%d 코인", ms.xpReward(), ms.coinReward()),
-                    11, MUTED, false), 2);
-            ui.weight(row, copy, 0);
-            if (claimed) {
-                TextView done = ui.pixelLabel("수령 완료", 11, MUTED);
-                done.setPadding(ui.dp(9), ui.dp(5), ui.dp(9), ui.dp(5));
-                done.setBackground(ui.shape(MIST, 99, 0));
-                row.addView(done);
-            } else if (reached) {
-                final int foundSnapshot = animalFoundTotal;
-                Button claim = ui.button("보상 받기", true, v -> {
-                    SsmHaptics.confirm(v);
-                    runOperation(() -> WorldAdventureEngine.claimDexMilestone(this, ms, foundSnapshot),
-                            ms.label() + " 마일스톤 보상을 받았어요!");
-                });
-                claim.setBackground(ui.ripple(LIME, 12, 0));
-                claim.setTextColor(BRAND_DARK);
-                claim.setTextSize(12);
-                claim.setMinHeight(ui.dp(36));
-                claim.setMinimumHeight(ui.dp(36));
-                row.addView(claim);
-            } else {
-                TextView prog = ui.pixelLabel(animalFoundTotal + "/" + ms.requiredAnimals(), 11, MUTED);
-                prog.setPadding(ui.dp(9), ui.dp(5), ui.dp(9), ui.dp(5));
-                prog.setBackground(ui.shape(SOFT, 99, 0));
-                row.addView(prog);
-            }
-            ui.add(milestoneCard, row, 4);
+            final int foundSnap = animalFoundTotal;
+            PixelMenuIcons.Id cid = claimed ? PixelMenuIcons.Id.CHEST_OPEN
+                    : (reached ? PixelMenuIcons.Id.CHEST : PixelMenuIcons.Id.CHEST_LOCK);
+            LinearLayout mCell = ui.floatingSpriteAction(PixelMenuIcons.get(cid), 38, 38,
+                    ms.requiredAnimals() + "종", "", 0, 0, reached && !claimed,
+                    v -> {
+                        if (claimed) {
+                            Toast.makeText(this, ms.label() + " 수령 완료!", Toast.LENGTH_SHORT).show();
+                        } else if (reached) {
+                            runOperation(() -> WorldAdventureEngine.claimDexMilestone(this, ms, foundSnap),
+                                    ms.label() + " 보상 수령!");
+                        } else {
+                            Toast.makeText(this, ms.requiredAnimals() + "종 달성 시 +" + ms.coinReward() + "●", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+            ui.weight(msRow, mCell, 0);
         }
-        ui.add(content, milestoneCard, 14);
+        ui.add(content, msRow, 8);
+        ui.add(content, ui.woodShelfPlank(), 0);
 
-        // 2. 탐험 구역 & 희귀 현상 도감
-        LinearLayout dexCard = ui.card(18);
-        LinearLayout dexHead = ui.row();
-        ui.weight(dexHead, ui.heading("탐험 구역 · 희귀 현상 도감", 18), 0);
-        TextView dexBadge = ui.pixelLabel(foundCount + " / " + worldFeatureTotal, 11, BRAND_DARK);
-        dexBadge.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-        dexBadge.setBackground(ui.shape(LIME, 99, 0));
-        dexHead.addView(dexBadge);
-        dexCard.addView(dexHead);
-        ui.add(dexCard, ui.text("모험 중 새로운 구역과 희귀 현상을 발견하면 보너스(+10 XP · +5 코인)를 받아요.", 12, MUTED, false), 4);
-        for (String group : new String[]{"구역", "현상"}) {
-            String groupTitle = "구역".equals(group) ? "탐험 구역" : "희귀 현상 · 가계부 이벤트";
-            ui.add(dexCard, ui.text(groupTitle, 12, BRAND_DARK, true), 10);
-            LinearLayout gridRow = null;
-            int col = 0;
-            for (AdventureDex.Entry entry : AdventureDex.CATALOG) {
-                if (!group.equals(entry.group())) continue;
-                if (col % 3 == 0) {
-                    gridRow = ui.row();
-                    ui.add(dexCard, gridRow, 6);
-                }
-                boolean found = discovered.contains(entry.id());
-                TextView chip = ui.text(found ? "✓ " + entry.label() : "??? ", 11, found ? BRAND_DARK : MUTED, found);
-                chip.setGravity(Gravity.CENTER);
-                chip.setPadding(ui.dp(6), ui.dp(7), ui.dp(6), ui.dp(7));
-                chip.setBackground(ui.shape(found ? LIME_SOFT : SOFT, 12, found ? LIME_LINE : LINE));
-                ui.weight(gridRow, chip, col % 3 == 0 ? 0 : 6);
-                col++;
+        // 5. 탐험 구역 · 희귀 현상 칩 (큰 12.5sp!)
+        ui.add(content, ui.sectionRibbon("탐험 구역 · 희귀 현상",
+                foundCount + "/" + worldFeatureTotal, LIME_SOFT, BRAND_DARK), 16);
+        LinearLayout areaRow = null;
+        int col = 0;
+        for (AdventureDex.Entry entry : AdventureDex.CATALOG) {
+            if ("동물".equals(entry.group())) continue;
+            if (col % 3 == 0) {
+                areaRow = ui.row();
+                ui.add(content, areaRow, 6);
             }
-            while (gridRow != null && col % 3 != 0) {
-                ui.weight(gridRow, new View(this), 6);
-                col++;
-            }
+            boolean found = discovered.contains(entry.id());
+            TextView chip = ui.text(found ? "✓ " + entry.label() : "???", 12.5f, found ? BRAND_DARK : MUTED, found);
+            chip.setGravity(Gravity.CENTER);
+            chip.setMaxLines(1);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+            ui.weight(areaRow, chip, col % 3 == 0 ? 0 : 4);
+            col++;
         }
-        ui.add(content, dexCard, 14);
+        while (areaRow != null && col % 3 != 0) {
+            ui.weight(areaRow, new View(this), 4);
+            col++;
+        }
     }
 
-    /** 모험 > 꾸미기 탭: RPG 장비칸(착용/탈착) · 실시간 피팅룸 · 카테고리 필터 · 스킨 · 넓어진 쉼터 꾸미기 */
+    /** 🎒 모험 > 꾸미기 탭: 개방형 RPG 페이퍼돌 스테이지 + 커스텀 픽셀 필터 + 원목 장비 진열 선반 (네모 박스 0%!) */
     private void renderAdventureWardrobe(SsmGameEngine.PlayerProfile profile) {
         List<AnimalCatalog.Species> campVisitors = WorldAdventureEngine.pickCampVisitors(this);
         java.util.Set<String> placedCamp = WorldAdventureEngine.placedCampItems(this, profile.ownedItems());
         String activeSkinId = DopamineEngine.selectedSkinId(this);
-        AnimalCatalog.Species activePartner = WorldAdventureEngine.selectedPartner(this);
         List<AddictiveGameEngine.SetSynergy> activeSyns = AddictiveGameEngine.activeSynergies(profile, placedCamp);
+        IdleDefenseEngine.EquipmentStats totalEqStats = IdleDefenseEngine.computeEquipmentStats(profile);
 
-        // 1. RPG 실시간 피팅룸 & 5-슬롯 장비칸 (모든 장비 1탭 착용·탈착!)
-        LinearLayout equipPanel = ui.gamePanel(BRAND_DARK, 0xff6e4c36, 0xff1e120b, 24, 16);
-        LinearLayout eqHead = ui.row();
-        ui.weight(eqHead, ui.text("🎒 지출냥이 장비칸 · 피팅룸", 16, SURFACE, true), 0);
+        // 1. 상단 코인 / 시너지 / 전체 탈착 플로팅 바
+        LinearLayout frTop = ui.row();
+        frTop.addView(ui.gamePill("● " + profile.coinBalance() + " 코인", GOLD, BRAND_DARK));
+        frTop.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        TextView synPill = ui.gamePill("시너지 " + activeSyns.size() + "/" + AddictiveGameEngine.SYNERGIES.size(),
+                activeSyns.isEmpty() ? SOFT : LIME_SOFT, BRAND_DARK);
+        synPill.setOnClickListener(v -> { SsmHaptics.tick(v); showSynergyDialog(profile, placedCamp); });
+        frTop.addView(synPill);
+
         boolean anyGearEquipped = (profile.equippedHat() != null && !profile.equippedHat().isEmpty())
                 || (profile.equippedScarf() != null && !profile.equippedScarf().isEmpty())
                 || (profile.equippedPack() != null && !profile.equippedPack().isEmpty());
         if (anyGearEquipped) {
-            TextView unequipAll = ui.pixelLabel("전체 탈착", 10, SURFACE);
-            unequipAll.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
-            unequipAll.setBackground(ui.ripple(DANGER, 99, 0));
+            TextView unequipAll = ui.gamePill("전체 탈착", DANGER, SURFACE);
             unequipAll.setOnClickListener(v -> {
                 SsmHaptics.tick(v);
-                runOperation(() -> SsmGameEngine.unequipAllWearables(this), "착용 중인 장비를 모두 탈착했어요");
+                runOperation(() -> SsmGameEngine.unequipAllWearables(this), "장비를 모두 탈착했어요");
             });
-            eqHead.addView(unequipAll);
+            LinearLayout.LayoutParams ualp = new LinearLayout.LayoutParams(-2, -2);
+            ualp.setMarginStart(ui.dp(6));
+            frTop.addView(unequipAll, ualp);
         }
-        equipPanel.addView(eqHead);
+        ui.add(content, frTop, 10);
 
-        // 피팅룸 프리뷰 스테이지 (장착 장비 + 털색 스킨 + 동행 파트너 실시간 표시)
-        LinearLayout previewStage = ui.row();
-        previewStage.setGravity(Gravity.CENTER_VERTICAL);
-        previewStage.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-        previewStage.setBackground(ui.shape(0x26f5f0df, 18, 0xff6e4c36));
+        SsmGameEngine.ShopItem hatItem = SsmGameEngine.itemById(profile.equippedHat());
+        SsmGameEngine.ShopItem scarfItem = SsmGameEngine.itemById(profile.equippedScarf());
+        SsmGameEngine.ShopItem packItem = SsmGameEngine.itemById(profile.equippedPack());
+        boolean customSkin = !"cheese".equals(activeSkinId);
 
+        // 2. 네모 박스 없는 개방형 RPG 페이퍼돌 피팅 스테이지! (좌: 모자/목도리 — 중앙: 초대형 냥이 — 우: 배낭/스킨)
+        LinearLayout dollRow = ui.row();
+        dollRow.setGravity(Gravity.CENTER);
+
+        LinearLayout leftSlots = ui.column();
+        leftSlots.addView(ui.floatingSpriteAction(PixelMenuIcons.get(PixelMenuIcons.Id.HAT), 40, 40,
+                hatItem != null ? "× 탈착" : "모자", hatItem != null ? "장착" : "", BRAND, SURFACE, hatItem != null,
+                hatItem != null
+                        ? v -> runOperation(() -> SsmGameEngine.unequipSlot(this, SsmGameEngine.SLOT_HAT), "모자 탈착!")
+                        : v -> { wardrobeFilter = WardrobeFilter.HAT; renderPage(); }));
+        leftSlots.addView(ui.floatingSpriteAction(PixelMenuIcons.get(PixelMenuIcons.Id.SCARF), 40, 40,
+                scarfItem != null ? "× 탈착" : "목도리", scarfItem != null ? "장착" : "", BRAND, SURFACE, scarfItem != null,
+                scarfItem != null
+                        ? v -> runOperation(() -> SsmGameEngine.unequipSlot(this, SsmGameEngine.SLOT_SCARF), "목도리 탈착!")
+                        : v -> { wardrobeFilter = WardrobeFilter.SCARF; renderPage(); }));
+        dollRow.addView(leftSlots, new LinearLayout.LayoutParams(ui.dp(84), -2));
+
+        // 중앙 빛나는 원형 단상 위 초대형 치즈냥이!
+        android.widget.FrameLayout catPedestal = new android.widget.FrameLayout(this);
+        View glowOval = new View(this);
+        android.graphics.drawable.GradientDrawable ov = new android.graphics.drawable.GradientDrawable();
+        ov.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ov.setColor(0x44f8cc46);
+        glowOval.setBackground(ov);
+        catPedestal.addView(glowOval, new android.widget.FrameLayout.LayoutParams(
+                ui.dp(132), ui.dp(34), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         ImageView catStageImg = new ImageView(this);
         android.graphics.Bitmap fullCat = PixelCatSprites.cat(
                 PixelCatSprites.Pose.HAPPY_0, profile.equippedHat(), profile.equippedScarf(),
                 profile.equippedPack(), activeSkinId);
-        catStageImg.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(fullCat, ui.dp(88), ui.dp(74), false));
+        catStageImg.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(fullCat, ui.dp(124), ui.dp(104), false));
         catStageImg.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         catStageImg.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        previewStage.addView(catStageImg, new LinearLayout.LayoutParams(ui.dp(90), ui.dp(76)));
+        catPedestal.addView(catStageImg, new android.widget.FrameLayout.LayoutParams(
+                ui.dp(128), ui.dp(108), Gravity.CENTER));
+        ui.weight(dollRow, catPedestal, 0);
 
-        if (activePartner != null) {
-            ImageView partnerImg = new ImageView(this);
-            boolean pShiny = AddictiveGameEngine.isShinyFound(this, activePartner.id());
-            android.graphics.Bitmap pBmp = AnimalCatalog.sprite(activePartner, 0, pShiny);
-            partnerImg.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(pBmp, ui.dp(46), ui.dp(42), false));
-            partnerImg.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            partnerImg.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(44));
-            plp.setMarginStart(ui.dp(4));
-            previewStage.addView(partnerImg, plp);
-        }
+        LinearLayout rightSlots = ui.column();
+        rightSlots.addView(ui.floatingSpriteAction(PixelMenuIcons.get(PixelMenuIcons.Id.PACK), 40, 40,
+                packItem != null ? "× 탈착" : "배낭", packItem != null ? "장착" : "", BRAND, SURFACE, packItem != null,
+                packItem != null
+                        ? v -> runOperation(() -> SsmGameEngine.unequipSlot(this, SsmGameEngine.SLOT_PACK), "배낭 탈착!")
+                        : v -> { wardrobeFilter = WardrobeFilter.PACK; renderPage(); }));
+        rightSlots.addView(ui.floatingSpriteAction(PixelMenuIcons.get(PixelMenuIcons.Id.SKIN), 40, 40,
+                customSkin ? "기본으로" : "스킨", customSkin ? "변신" : "", GOLD, BRAND_DARK, customSkin,
+                customSkin
+                        ? v -> {
+                            DopamineEngine.selectSkin(this, "cheese");
+                            PixelCatSprites.setActiveSkin("cheese");
+                            Toast.makeText(this, "기본 치즈냥이로 돌아왔어요", Toast.LENGTH_SHORT).show();
+                            renderPage();
+                        }
+                        : v -> { wardrobeFilter = WardrobeFilter.SKIN; renderPage(); }));
+        dollRow.addView(rightSlots, new LinearLayout.LayoutParams(ui.dp(84), -2));
+        ui.add(content, dollRow, 8);
 
-        IdleDefenseEngine.EquipmentStats totalEqStats = IdleDefenseEngine.computeEquipmentStats(profile);
-        LinearLayout stageMeta = ui.column();
-        stageMeta.addView(ui.pixelLabel("보유 ● " + profile.coinBalance() + " 코인", 12, GOLD));
-        ui.add(stageMeta, ui.pixelLabel(totalEqStats.isEmpty()
-                ? "⚔️ 장비 보너스 없음 (착용 시 RPG 스탯 상승!)"
-                : "⚔️ 장비 보너스 · " + totalEqStats.badgeText(), 9.5f, LIME_SOFT), 3);
-        ui.add(stageMeta, ui.text("장비를 착용하면 공·방·HP·치명이 올라가고 언제든 탈착 가능해요.", 10.5f, HERO_MUTED, false), 3);
-        TextView synPill = ui.pixelLabel("✨ 세트 시너지 " + activeSyns.size() + "/" + AddictiveGameEngine.SYNERGIES.size() + " 보기 ›",
-                10, BRAND_DARK);
-        synPill.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-        synPill.setBackground(ui.ripple(activeSyns.isEmpty() ? LIME_SOFT : GOLD, 99, 0));
-        synPill.setOnClickListener(v -> {
-            SsmHaptics.tick(v);
-            showSynergyDialog(profile, placedCamp);
-        });
-        LinearLayout.LayoutParams synLp = new LinearLayout.LayoutParams(-2, -2);
-        synLp.topMargin = ui.dp(6);
-        stageMeta.addView(synPill, synLp);
-        ui.weight(previewStage, stageMeta, 12);
-        ui.add(equipPanel, previewStage, 10);
+        TextView eqStatLine = ui.text(totalEqStats.isEmpty()
+                ? "장비를 착용하면 공·방·HP 스탯이 올라가요!"
+                : "장비 보너스 · " + totalEqStats.badgeText(), 13f, BRAND, true);
+        eqStatLine.setGravity(Gravity.CENTER);
+        ui.add(content, eqStatLine, 4);
+        ui.add(content, ui.woodShelfPlank(), 6);
 
-        // 4대 착용 슬롯 (2×2 그리드: 모자 / 목도리 / 배낭 / 털색 스킨) + 동행 파트너 슬롯
-        SsmGameEngine.ShopItem hatItem = SsmGameEngine.itemById(profile.equippedHat());
-        SsmGameEngine.ShopItem scarfItem = SsmGameEngine.itemById(profile.equippedScarf());
-        SsmGameEngine.ShopItem packItem = SsmGameEngine.itemById(profile.equippedPack());
-        String skinLabel = "치즈냥이";
-        for (DopamineEngine.CatSkinDef sk : DopamineEngine.CAT_SKINS) {
-            if (sk.id().equals(activeSkinId)) { skinLabel = sk.name(); break; }
-        }
-
-        LinearLayout slotRow1 = ui.row();
-        ui.weight(slotRow1, buildEquipmentSlotCard("🎩 모자", hatItem != null ? hatItem.name() : "비어 있음",
-                hatItem != null, "탈착",
-                v -> runOperation(() -> SsmGameEngine.unequipSlot(this, SsmGameEngine.SLOT_HAT), "모자를 탈착했어요"),
-                v -> { wardrobeFilter = WardrobeFilter.HAT; renderPage(); }), 0);
-        ui.weight(slotRow1, buildEquipmentSlotCard("🧣 목도리·망토", scarfItem != null ? scarfItem.name() : "비어 있음",
-                scarfItem != null, "탈착",
-                v -> runOperation(() -> SsmGameEngine.unequipSlot(this, SsmGameEngine.SLOT_SCARF), "목도리/망토를 탈착했어요"),
-                v -> { wardrobeFilter = WardrobeFilter.SCARF; renderPage(); }), 8);
-        ui.add(equipPanel, slotRow1, 10);
-
-        LinearLayout slotRow2 = ui.row();
-        ui.weight(slotRow2, buildEquipmentSlotCard("🎒 배낭·날개", packItem != null ? packItem.name() : "비어 있음",
-                packItem != null, "탈착",
-                v -> runOperation(() -> SsmGameEngine.unequipSlot(this, SsmGameEngine.SLOT_PACK), "배낭/날개를 탈착했어요"),
-                v -> { wardrobeFilter = WardrobeFilter.PACK; renderPage(); }), 0);
-        boolean customSkin = !"cheese".equals(activeSkinId);
-        ui.weight(slotRow2, buildEquipmentSlotCard("🐱 털색 스킨", skinLabel,
-                customSkin, "기본으로",
-                v -> {
-                    SsmHaptics.tick(v);
-                    DopamineEngine.selectSkin(this, "cheese");
-                    PixelCatSprites.setActiveSkin("cheese");
-                    Toast.makeText(this, "기본 치즈냥이 스킨으로 돌아왔어요", Toast.LENGTH_SHORT).show();
-                    renderPage();
-                },
-                v -> { wardrobeFilter = WardrobeFilter.SKIN; renderPage(); }), 8);
-        ui.add(equipPanel, slotRow2, 8);
-
-        if (activePartner != null) {
-            LinearLayout partnerSlot = ui.row();
-            partnerSlot.setPadding(ui.dp(10), ui.dp(7), ui.dp(10), ui.dp(7));
-            partnerSlot.setBackground(ui.shape(0x28ffffff, 12, 0xff70503d));
-            ui.weight(partnerSlot, ui.text("🐾 동행 파트너 · " + activePartner.name(), 12, GOLD, true), 0);
-            TextView clearPartner = ui.pixelLabel("동행 해제", 10, SURFACE);
-            clearPartner.setPadding(ui.dp(9), ui.dp(4), ui.dp(9), ui.dp(4));
-            clearPartner.setBackground(ui.ripple(DANGER, 99, 0));
-            clearPartner.setOnClickListener(v -> {
-                SsmHaptics.tick(v);
-                WorldAdventureEngine.setSelectedPartner(this, "");
-                Toast.makeText(this, activePartner.name() + " 동행을 해제했어요", Toast.LENGTH_SHORT).show();
-                renderPage();
-            });
-            partnerSlot.addView(clearPartner);
-            ui.add(equipPanel, partnerSlot, 8);
-        }
-        ui.add(content, equipPanel, 10);
-
-        // 2. 꾸미기 카테고리 2×3 필터 바 (긴 스크롤 방지!)
+        // 3. 개방형 픽셀 아이콘 카테고리 필터 6종 (네모 박스 없이 픽셀 아이콘 + 큰 12sp 글씨 + 밑줄!)
         WardrobeFilter[] filters = WardrobeFilter.values();
-        LinearLayout fRow = null;
-        for (int fi = 0; fi < filters.length; fi++) {
-            if (fi % 3 == 0) {
-                fRow = ui.row();
-                ui.add(content, fRow, fi == 0 ? 10 : 6);
-            }
-            WardrobeFilter wf = filters[fi];
+        LinearLayout fRow = ui.row();
+        for (WardrobeFilter wf : filters) {
             boolean sel = wardrobeFilter == wf;
-            TextView chip = ui.text(wf.label, 12, sel ? SURFACE : INK, true);
-            chip.setGravity(Gravity.CENTER);
-            chip.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(sel ? 10 : 8));
-            chip.setBackground(sel
-                    ? ui.bevelRipple(BRAND, 13, 0xffb35116, 0xff9a4310)
-                    : ui.bevelRipple(SURFACE, 13, LINE, 0xffdfd2c0));
-            chip.setOnClickListener(v -> {
+            PixelMenuIcons.Id fid = switch (wf) {
+                case OWNED -> PixelMenuIcons.Id.OWNED;
+                case HAT -> PixelMenuIcons.Id.HAT;
+                case SCARF -> PixelMenuIcons.Id.SCARF;
+                case PACK -> PixelMenuIcons.Id.PACK;
+                case SKIN -> PixelMenuIcons.Id.SKIN;
+                case CAMP -> PixelMenuIcons.Id.CAMP_PROP;
+            };
+            String lbl = switch (wf) {
+                case OWNED -> "보유";
+                case HAT -> "모자";
+                case SCARF -> "목도리";
+                case PACK -> "배낭";
+                case SKIN -> "스킨";
+                case CAMP -> "쉼터";
+            };
+            LinearLayout fCell = ui.column();
+            fCell.setGravity(Gravity.CENTER);
+            fCell.setAlpha(sel ? 1.0f : 0.60f);
+            ImageView fiv = new ImageView(this);
+            fiv.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(PixelMenuIcons.get(fid), ui.dp(28), ui.dp(28), false));
+            fCell.addView(fiv, new LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)));
+            fCell.addView(ui.text(lbl, 12f, sel ? BRAND : BRAND_DARK, true));
+            View bar = new View(this);
+            bar.setBackground(ui.shape(sel ? BRAND : 0x00000000, 99, 0));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui.dp(26), ui.dp(3));
+            blp.topMargin = ui.dp(2);
+            fCell.addView(bar, blp);
+            fCell.setOnClickListener(v -> {
                 if (wardrobeFilter == wf) return;
                 SsmHaptics.tick(v);
                 wardrobeFilter = wf;
                 renderPage();
             });
-            ui.weight(fRow, chip, fi % 3 == 0 ? 0 : 6);
+            ui.weight(fRow, fCell, 0);
         }
+        ui.add(content, fRow, 10);
 
-        // 3. 선택된 카테고리 콘텐츠 렌더링
         if (wardrobeFilter == WardrobeFilter.SKIN) {
             renderWardrobeSkinsSection(profile);
             return;
@@ -3138,18 +3087,11 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        // 보유 장비 / 모자 / 목도리 / 배낭 통합 인벤토리 (상점 + 리워드 상자 + 알 부화/레이드 보상 + 황금 캡슐 전설!)
         java.util.List<SsmGameEngine.ShopItem> allWearables = new java.util.ArrayList<>();
         java.util.Set<String> seenIds = new java.util.LinkedHashSet<>();
-        for (SsmGameEngine.ShopItem item : SsmGameEngine.REWARD_DROPS) {
-            if (seenIds.add(item.id())) allWearables.add(item);
-        }
-        for (SsmGameEngine.ShopItem item : SsmGameEngine.GACHA_DROPS) {
-            if (!SsmGameEngine.SLOT_CAMP.equals(item.slot()) && seenIds.add(item.id())) allWearables.add(item);
-        }
-        for (SsmGameEngine.ShopItem item : SsmGameEngine.SHOP) {
-            if (!SsmGameEngine.SLOT_CAMP.equals(item.slot()) && seenIds.add(item.id())) allWearables.add(item);
-        }
+        for (SsmGameEngine.ShopItem item : SsmGameEngine.REWARD_DROPS) if (seenIds.add(item.id())) allWearables.add(item);
+        for (SsmGameEngine.ShopItem item : SsmGameEngine.GACHA_DROPS) if (!SsmGameEngine.SLOT_CAMP.equals(item.slot()) && seenIds.add(item.id())) allWearables.add(item);
+        for (SsmGameEngine.ShopItem item : SsmGameEngine.SHOP) if (!SsmGameEngine.SLOT_CAMP.equals(item.slot()) && seenIds.add(item.id())) allWearables.add(item);
 
         java.util.List<SsmGameEngine.ShopItem> filtered = new java.util.ArrayList<>();
         for (SsmGameEngine.ShopItem item : allWearables) {
@@ -3163,7 +3105,6 @@ public final class MainActivity extends Activity {
             };
             if (match) filtered.add(item);
         }
-        // 보유 중인 아이템(착용 중 최우선)을 상단에 정렬
         filtered.sort((a, b) -> {
             boolean aEq = isWearableEquipped(profile, a);
             boolean bEq = isWearableEquipped(profile, b);
@@ -3174,132 +3115,63 @@ public final class MainActivity extends Activity {
             return Integer.compare(a.price(), b.price());
         });
 
-        LinearLayout listCard = ui.card(16);
-        LinearLayout listHead = ui.row();
-        ui.weight(listHead, ui.heading(wardrobeFilter.label + " 목록", 16), 0);
-        listHead.addView(ui.gameBadge(filtered.size() + "종", LIME_SOFT, BRAND_DARK, LIME_LINE));
-        listCard.addView(listHead);
-
         if (filtered.isEmpty()) {
-            ui.add(listCard, ui.text("아직 보유한 착용 장비가 없어요.\n상점·보상 상자·절약 알 부화·황금 캡슐 뽑기에서 모아보세요!", 12, MUTED, false), 10);
-            Button goHat = ui.button("🎩 모자 상점 둘러보기", true, v -> {
-                wardrobeFilter = WardrobeFilter.HAT;
-                renderPage();
-            });
-            ui.add(listCard, goHat, 10);
-        } else {
-            // 가로 2열 RPG 카드 그리드 (스크롤 횟수 절반 축소!)
-            LinearLayout gridRow = null;
-            for (int ii = 0; ii < filtered.size(); ii++) {
-                if (ii % 2 == 0) {
-                    gridRow = ui.row();
-                    ui.add(listCard, gridRow, ii == 0 ? 10 : 8);
-                }
-                SsmGameEngine.ShopItem item = filtered.get(ii);
-                boolean owned = profile.ownedItems().contains(item.id());
-                boolean equipped = isWearableEquipped(profile, item);
+            ui.add(content, ui.floatingPixelAction(PixelMenuIcons.Id.HAT, "모자 구경하기", "비어있음",
+                    LIME_SOFT, BRAND_DARK, false, v -> { wardrobeFilter = WardrobeFilter.HAT; renderPage(); }), 16);
+            return;
+        }
 
-                LinearLayout tile = ui.column();
-                tile.setGravity(Gravity.CENTER_HORIZONTAL);
-                tile.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
-                tile.setBackground(ui.bevelShape(
-                        equipped ? LIME_SOFT : SOFT, 16,
-                        equipped ? BRAND : LINE,
-                        equipped ? 0xffd2891e : 0xffdfd2c0));
-
-                ImageView preview = new ImageView(this);
-                android.graphics.Bitmap preBmp = PixelCatSprites.cat(
-                        PixelCatSprites.Pose.IDLE_0,
-                        SsmGameEngine.SLOT_HAT.equals(item.slot()) ? item.id() : "",
-                        SsmGameEngine.SLOT_SCARF.equals(item.slot()) ? item.id() : "",
-                        SsmGameEngine.SLOT_PACK.equals(item.slot()) ? item.id() : "",
-                        activeSkinId);
-                preview.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(preBmp, ui.dp(60), ui.dp(50), false));
-                preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-                preview.setBackground(ui.shape(SURFACE, 12, equipped ? GOLD : LINE));
-                preview.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-                preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                tile.addView(preview, new LinearLayout.LayoutParams(ui.dp(66), ui.dp(56)));
-
-                String titleLine = equipped ? ("★ " + item.name()) : item.name();
-                TextView nameView = ui.text(titleLine, 13, equipped ? BRAND_DARK : INK, true);
-                nameView.setGravity(Gravity.CENTER);
-                nameView.setMaxLines(1);
-                nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                ui.add(tile, nameView, 6);
-
-                IdleDefenseEngine.EquipmentStats itemStat = IdleDefenseEngine.itemStats(item.id());
-                TextView statView = ui.pixelLabel("⚔️ " + itemStat.badgeText(), 9.5f, BRAND);
-                statView.setGravity(Gravity.CENTER);
-                ui.add(tile, statView, 2);
-
-                TextView descView = ui.text(item.description(), 10, MUTED, false);
-                descView.setGravity(Gravity.CENTER);
-                descView.setMaxLines(2);
-                descView.setMinLines(2);
-                descView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                ui.add(tile, descView, 2);
-
-                LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(-1, ui.dp(34));
-                btnLp.topMargin = ui.dp(8);
-                if (equipped) {
-                    Button unequip = ui.button("탈착", false, v -> {
-                        SsmHaptics.tick(v);
-                        runOperation(() -> SsmGameEngine.unequipSlot(this, item.slot()), item.name() + " 착용을 해제했어요");
-                    });
-                    unequip.setBackground(ui.bevelRipple(SURFACE, 11, DANGER, 0xffd9b2ae));
-                    unequip.setTextColor(DANGER);
-                    unequip.setTextSize(11);
-                    unequip.setMinHeight(ui.dp(34));
-                    unequip.setMinimumHeight(ui.dp(34));
-                    unequip.setPadding(ui.dp(6), 0, ui.dp(6), 0);
-                    tile.addView(unequip, btnLp);
-                } else if (owned) {
-                    Button equip = ui.button("착용하기", true, v -> {
-                        SsmHaptics.confirm(v);
-                        runOperation(() -> SsmGameEngine.equipItem(this, item.id()), item.name() + "을 착용했어요!");
-                    });
-                    equip.setTextSize(11);
-                    equip.setMinHeight(ui.dp(34));
-                    equip.setMinimumHeight(ui.dp(34));
-                    equip.setPadding(ui.dp(6), 0, ui.dp(6), 0);
-                    tile.addView(equip, btnLp);
-                } else if (item.price() > 0) {
-                    boolean canAfford = profile.coinBalance() >= item.price();
-                    Button buy = ui.button("● " + item.price() + " 구매", canAfford, v -> {
-                        if (!canAfford) {
-                            Toast.makeText(this, "절약 코인이 부족해요", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        SsmHaptics.confirm(v);
-                        runOperation(() -> {
-                            if (!SsmGameEngine.purchaseItem(this, item.id())) {
-                                throw new IllegalStateException("구매할 수 없거나 이미 보유 중입니다.");
-                            }
-                        }, item.name() + "을 구매하고 착용했어요!");
-                    });
-                    if (canAfford) {
-                        buy.setBackground(ui.bevelRipple(GOLD, 11, 0xffd2891e, 0xffb36c1e));
-                        buy.setTextColor(BRAND_DARK);
-                    }
-                    buy.setTextSize(11);
-                    buy.setMinHeight(ui.dp(34));
-                    buy.setMinimumHeight(ui.dp(34));
-                    buy.setPadding(ui.dp(6), 0, ui.dp(6), 0);
-                    tile.addView(buy, btnLp);
-                } else {
-                    boolean isGacha = item.description() != null && item.description().contains("전설");
-                    TextView lockBadge = ui.gameBadge(isGacha ? "황금 캡슐" : "보상 획득", LIME_SOFT, BRAND, LIME_LINE);
-                    lockBadge.setGravity(Gravity.CENTER);
-                    tile.addView(lockBadge, btnLp);
-                }
-                ui.weight(gridRow, tile, ii % 2 == 0 ? 0 : 8);
+        // 4. 네모 박스 0%! 가로 3열 장비 픽셀 프리뷰!
+        LinearLayout gridRow = null;
+        for (int ii = 0; ii < filtered.size(); ii++) {
+            if (ii % 3 == 0) {
+                gridRow = ui.row();
+                ui.add(content, gridRow, 10);
             }
-            if (filtered.size() % 2 == 1 && gridRow != null) {
-                ui.weight(gridRow, new View(this), 8);
+            SsmGameEngine.ShopItem item = filtered.get(ii);
+            boolean owned = profile.ownedItems().contains(item.id());
+            boolean equipped = isWearableEquipped(profile, item);
+            boolean canAfford = profile.coinBalance() >= item.price();
+
+            android.graphics.Bitmap preBmp = PixelCatSprites.cat(
+                    PixelCatSprites.Pose.IDLE_0,
+                    SsmGameEngine.SLOT_HAT.equals(item.slot()) ? item.id() : "",
+                    SsmGameEngine.SLOT_SCARF.equals(item.slot()) ? item.id() : "",
+                    SsmGameEngine.SLOT_PACK.equals(item.slot()) ? item.id() : "",
+                    activeSkinId);
+            String badge = equipped ? "착용중"
+                    : (owned ? "착용" : (item.price() > 0 ? ("●" + item.price()) : "한정"));
+            int bFill = equipped ? DANGER : (owned ? BRAND : (item.price() > 0 && canAfford ? GOLD : SOFT));
+            int bCol = (equipped || owned) ? SURFACE : BRAND_DARK;
+
+            LinearLayout shelfItem = ui.floatingSpriteAction(preBmp, 66, 56, item.name(), badge, bFill, bCol, equipped, v -> {
+                if (equipped) {
+                    runOperation(() -> SsmGameEngine.unequipSlot(this, item.slot()), item.name() + " 탈착!");
+                } else if (owned) {
+                    SsmHaptics.confirm(v);
+                    runOperation(() -> SsmGameEngine.equipItem(this, item.id()), item.name() + " 착용!");
+                } else if (item.price() > 0) {
+                    if (!canAfford) {
+                        Toast.makeText(this, "절약 코인이 부족해요", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    SsmHaptics.confirm(v);
+                    runOperation(() -> {
+                        if (!SsmGameEngine.purchaseItem(this, item.id())) {
+                            throw new IllegalStateException("구매할 수 없거나 이미 보유 중입니다.");
+                        }
+                    }, item.name() + " 구매 & 착용!");
+                } else {
+                    Toast.makeText(this, item.description(), Toast.LENGTH_SHORT).show();
+                }
+            });
+            ui.weight(gridRow, shelfItem, ii % 3 == 0 ? 0 : 4);
+            if (ii % 3 == 2 || ii == filtered.size() - 1) {
+                int rem = (3 - ((ii + 1) % 3)) % 3;
+                for (int r = 0; r < rem; r++) ui.weight(gridRow, new View(this), 4);
+                ui.add(content, ui.woodShelfPlank(), 0);
             }
         }
-        ui.add(content, listCard, 12);
     }
 
     private boolean isWearableEquipped(SsmGameEngine.PlayerProfile profile, SsmGameEngine.ShopItem item) {
@@ -3309,30 +3181,7 @@ public final class MainActivity extends Activity {
                 || item.id().equals(profile.equippedPack());
     }
 
-    /** RPG 장비칸 개별 슬롯 카드 (장착 시 탈착 버튼 즉시 표시, 비어 있으면 해당 카테고리로 이동) */
-    private LinearLayout buildEquipmentSlotCard(String slotTitle, String itemName, boolean equipped,
-                                                String clearLabel, View.OnClickListener onClear,
-                                                View.OnClickListener onOpenSlot) {
-        LinearLayout card = ui.column();
-        card.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
-        card.setBackground(ui.ripple(equipped ? 0x38f7c95c : 0x1effffff, 14, equipped ? GOLD : 0xff6e4c36));
-        card.setOnClickListener(onOpenSlot);
-
-        LinearLayout top = ui.row();
-        ui.weight(top, ui.pixelLabel(slotTitle, 10, GOLD), 0);
-        if (equipped) {
-            TextView clearBtn = ui.pixelLabel(clearLabel, 10, SURFACE);
-            clearBtn.setPadding(ui.dp(7), ui.dp(2), ui.dp(7), ui.dp(2));
-            clearBtn.setBackground(ui.ripple(DANGER, 99, 0));
-            clearBtn.setOnClickListener(onClear);
-            top.addView(clearBtn);
-        }
-        card.addView(top);
-        ui.add(card, ui.text(itemName, 12, equipped ? SURFACE : HERO_MUTED, equipped), 4);
-        return card;
-    }
-
-    /** 꾸미기 > 스킨 섹션 (진화 스킨은 특정 레벨 진화 이벤트에서 선택하기 전까지 비공개 실루엣 ???!) */
+    /** 꾸미기 > 스킨 섹션: [1. 비밀 진화체 (6종)] + [2. 꾸미기 냥이 외형 스킨 (20종)] 완전 분리 3열 그리드! */
     private void renderWardrobeSkinsSection(SsmGameEngine.PlayerProfile profile) {
         java.util.Set<String> dexIdsForSkin = AdventureDex.discoveredIds(this);
         int foundAniCount = 0;
@@ -3340,79 +3189,130 @@ public final class MainActivity extends Activity {
         String activeSkin = DopamineEngine.selectedSkinId(this);
         int pendingEvo = IdleDefenseEngine.pendingEvolutionTier(this, profile.level());
 
-        LinearLayout skinCard = ui.card(16);
-        LinearLayout skHead = ui.row();
-        ui.weight(skHead, ui.heading("🐱 지출냥이 진화 도감 (비밀 분기)", 16), 0);
         if (pendingEvo > 0) {
-            TextView evoNow = ui.pixelLabel("✨ 진화!", 10, SURFACE);
-            evoNow.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-            evoNow.setBackground(ui.ripple(0xff6b4ce6, 99, 0));
-            evoNow.setOnClickListener(v -> showEvolutionCeremonyDialog(pendingEvo));
-            skHead.addView(evoNow);
+            LinearLayout evoBar = ui.row();
+            evoBar.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14));
+            evoBar.setBackground(ui.softGameRipple(0xff6b4ce6, 0xff3b2396, 16));
+            ui.weight(evoBar, ui.text("비밀 분기 진화가 가능해요!", 14.5f, SURFACE, true), 0);
+            evoBar.addView(ui.gamePill("진화 시작 ›", GOLD, BRAND_DARK));
+            evoBar.setOnClickListener(v -> showEvolutionCeremonyDialog(pendingEvo));
+            ui.add(content, evoBar, 10);
         }
-        skinCard.addView(skHead);
-        ui.add(skinCard, ui.text("진화 형태는 비공개입니다! Lv.5 · Lv.15 · Lv.35 도달 시 두 가지 실루엣 중 원하는 타입을 선택해 진화하세요.", 11, MUTED, false), 4);
-        LinearLayout skinGridRow = null;
-        for (int si = 0; si < DopamineEngine.CAT_SKINS.size(); si++) {
-            if (si % 2 == 0) {
-                skinGridRow = ui.row();
-                ui.add(skinCard, skinGridRow, 8);
+
+        // 1. 꾸미기 전용 냥이 외형 스킨 20종 (진화체와 별개로 코인으로 자유롭게 구매·착용!)
+        int ownedCosCount = 0;
+        for (DopamineEngine.CosmeticSkinDef cs : DopamineEngine.COSMETIC_SKINS) {
+            if (DopamineEngine.isCosmeticSkinOwned(this, cs.id())) ownedCosCount++;
+        }
+        ui.add(content, ui.sectionRibbon("꾸미기 냥이 외형 스킨",
+                ownedCosCount + "/" + DopamineEngine.COSMETIC_SKINS.size(), GOLD, BRAND_DARK), 12);
+
+        LinearLayout cosRow = null;
+        for (int ci = 0; ci < DopamineEngine.COSMETIC_SKINS.size(); ci++) {
+            if (ci % 3 == 0) {
+                cosRow = ui.row();
+                ui.add(content, cosRow, 10);
             }
-            DopamineEngine.CatSkinDef sk = DopamineEngine.CAT_SKINS.get(si);
+            DopamineEngine.CosmeticSkinDef cs = DopamineEngine.COSMETIC_SKINS.get(ci);
+            boolean owned = DopamineEngine.isCosmeticSkinOwned(this, cs.id());
+            boolean chosen = cs.id().equals(activeSkin);
+            boolean canAfford = profile.coinBalance() >= cs.priceCoins();
+
+            android.graphics.Bitmap csBmp = PixelCatSprites.cat(PixelCatSprites.Pose.IDLE_0, "", "", "", cs.id());
+            String badge = chosen ? "착용중" : (owned ? cs.styleTag() : ("●" + cs.priceCoins()));
+            int bFill = chosen ? BRAND : (owned ? LIME_SOFT : (canAfford ? GOLD : SOFT));
+            int bCol = chosen ? SURFACE : BRAND_DARK;
+
+            LinearLayout item = ui.floatingSpriteAction(csBmp, 66, 56, cs.name(), badge, bFill, bCol, chosen, v -> {
+                if (owned) {
+                    SsmHaptics.confirm(v);
+                    DopamineEngine.selectSkin(this, cs.id());
+                    PixelCatSprites.setActiveSkin(cs.id());
+                    Toast.makeText(this, cs.name() + " 외형 적용!", Toast.LENGTH_SHORT).show();
+                    renderPage();
+                } else if (canAfford) {
+                    SsmHaptics.confirm(v);
+                    if (DopamineEngine.purchaseCosmeticSkin(this, cs)) {
+                        PixelCatSprites.setActiveSkin(cs.id());
+                        AdventureDex.playSfx(this, "treasure");
+                        Toast.makeText(this, cs.name() + " 구매 & 적용 완료!", Toast.LENGTH_SHORT).show();
+                        refresh();
+                    }
+                } else {
+                    Toast.makeText(this, "코인이 부족해요 (" + cs.priceCoins() + "● 필요)", Toast.LENGTH_SHORT).show();
+                }
+            });
+            ui.weight(cosRow, item, ci % 3 == 0 ? 0 : 4);
+            if (ci % 3 == 2 || ci == DopamineEngine.COSMETIC_SKINS.size() - 1) {
+                int rem = (3 - ((ci + 1) % 3)) % 3;
+                for (int r = 0; r < rem; r++) ui.weight(cosRow, new View(this), 4);
+                ui.add(content, ui.woodShelfPlank(), 0);
+            }
+        }
+
+        // 2. 비밀 진화체 (Lv.5 / Lv.15 / Lv.35 진화 전용 — 꾸미기 스킨과 완전 분리!)
+        ui.add(content, ui.sectionRibbon("비밀 진화체 (Lv.5 · 15 · 35)", "진화 전용", BRAND_DARK, GOLD), 16);
+        java.util.List<DopamineEngine.CatSkinDef> evoOnly = new java.util.ArrayList<>();
+        for (DopamineEngine.CatSkinDef sk : DopamineEngine.CAT_SKINS) {
+            if (!"cheese".equals(sk.id())) evoOnly.add(sk);
+        }
+        LinearLayout skinGridRow = null;
+        for (int si = 0; si < evoOnly.size(); si++) {
+            if (si % 3 == 0) {
+                skinGridRow = ui.row();
+                ui.add(content, skinGridRow, 10);
+            }
+            DopamineEngine.CatSkinDef sk = evoOnly.get(si);
             boolean unlocked = DopamineEngine.isSkinUnlocked(this, sk.id(), profile, foundAniCount);
             boolean chosen = sk.id().equals(activeSkin);
             IdleDefenseEngine.EvolutionBranch branch = IdleDefenseEngine.branchBySkinId(sk.id());
 
-            LinearLayout st = ui.row();
-            st.setPadding(ui.dp(8), ui.dp(9), ui.dp(8), ui.dp(9));
-            st.setBackground(ui.bevelRipple(chosen ? GOLD : (unlocked ? LIME_SOFT : 0xffefe8dc), 14,
-                    chosen ? BRAND : (unlocked ? LIME_LINE : LINE), chosen ? 0xffb36c1e : 0xffd5c8b6));
-            ImageView catPrev = new ImageView(this);
             android.graphics.Bitmap skBmp = unlocked
                     ? PixelCatSprites.cat(PixelCatSprites.Pose.IDLE_0, "", "", "", sk.id())
                     : PixelCatSprites.catSilhouette(PixelCatSprites.Pose.IDLE_0, branch != null ? branch.auraColor() : 0xff7b6ef2);
-            catPrev.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(skBmp, ui.dp(44), ui.dp(38), false));
-            catPrev.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            catPrev.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            st.addView(catPrev, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(38)));
-            LinearLayout sc = ui.column();
-            String dispName = unlocked ? ((chosen ? "★ " : "") + sk.name()) : "??? 미공개 진화";
-            String dispSub = chosen
-                    ? (branch != null ? branch.combatBonusLabel() : "적용 중")
-                    : (unlocked ? "탭해서 변신!" : (branch != null ? ("Lv." + branch.requiredLevel() + " 비밀 분기") : "비공개"));
-            sc.addView(ui.text(dispName, 12, unlocked ? BRAND_DARK : MUTED, true));
-            ui.add(sc, ui.text(dispSub, 10, chosen ? BRAND : MUTED, false), 2);
-            ui.weight(st, sc, 6);
-            st.setOnClickListener(v -> {
-                if (!unlocked) {
-                    Toast.makeText(this, "비공개 진화입니다! Lv.5 · Lv.15 · Lv.35 진화 이벤트에서 실루엣을 선택해 해금해 보세요.", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                SsmHaptics.confirm(v);
-                DopamineEngine.selectSkin(this, sk.id());
-                PixelCatSprites.setActiveSkin(sk.id());
-                Toast.makeText(this, sk.name() + " 모습으로 변신했어요!", Toast.LENGTH_SHORT).show();
-                renderPage();
-            });
-            ui.weight(skinGridRow, st, si % 2 == 0 ? 0 : 8);
+            String badge = chosen ? "적용중" : (unlocked ? "진화체" : (branch != null ? "Lv." + branch.requiredLevel() : "비밀"));
+            LinearLayout item = ui.floatingSpriteAction(skBmp, 66, 56,
+                    unlocked ? sk.name() : "??? 미공개", badge,
+                    chosen ? BRAND : (unlocked ? GOLD : SOFT),
+                    chosen ? SURFACE : BRAND_DARK, chosen,
+                    v -> {
+                        if (!unlocked) {
+                            Toast.makeText(this, "Lv.5 · Lv.15 · Lv.35 비밀 진화 이벤트에서 해금돼요!", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        SsmHaptics.confirm(v);
+                        DopamineEngine.selectSkin(this, sk.id());
+                        PixelCatSprites.setActiveSkin(sk.id());
+                        Toast.makeText(this, sk.name() + " 진화체 변신!", Toast.LENGTH_SHORT).show();
+                        renderPage();
+                    });
+            ui.weight(skinGridRow, item, si % 3 == 0 ? 0 : 4);
+            if (si % 3 == 2 || si == evoOnly.size() - 1) {
+                int rem = (3 - ((si + 1) % 3)) % 3;
+                for (int r = 0; r < rem; r++) ui.weight(skinGridRow, new View(this), 4);
+                ui.add(content, ui.woodShelfPlank(), 0);
+            }
         }
-        if (DopamineEngine.CAT_SKINS.size() % 2 == 1 && skinGridRow != null) {
-            ui.weight(skinGridRow, new View(this), 8);
-        }
-        ui.add(content, skinCard, 12);
     }
 
-    /** ⚔️ 홈 하단 실시간 4대 스탯 강화 바 (공격력·치명타·공속·부대력, 원탭 즉시 레벨업 & DPS 반영!). */
+    /** ⚔️ 홈 하단 실시간 4대 스탯 강화 바 (네모 박스 완전 제거 · 36dp 대형 커스텀 픽셀 아이콘 + 큰 도트 글씨!) */
     private LinearLayout buildHomeStatUpgradeBar(MountainSceneView scene, TextView lvText, TextView coinText) {
         LinearLayout bar = ui.row();
-        bar.setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(7));
-        bar.setBackground(ui.bevelShape(0xe6291b14, 18, 0xff7a563d, 0xff160d08));
+        bar.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        bar.setBackground(null);
 
-        String[][] defs = {
-                {IdleDefenseEngine.STAT_ATK, "⚔️ 공격"},
-                {IdleDefenseEngine.STAT_DEF, "🛡️ 방어"},
-                {IdleDefenseEngine.STAT_CRIT, "⚡ 치명"},
-                {IdleDefenseEngine.STAT_SQUAD, "🐾 동행"}
+        String[] keys = {
+                IdleDefenseEngine.STAT_ATK,
+                IdleDefenseEngine.STAT_DEF,
+                IdleDefenseEngine.STAT_CRIT,
+                IdleDefenseEngine.STAT_SQUAD
+        };
+        String[] labels = {"공격", "방어", "치명", "동행"};
+        PixelMenuIcons.Id[] icons = {
+                PixelMenuIcons.Id.SWORD,
+                PixelMenuIcons.Id.SHIELD,
+                PixelMenuIcons.Id.TARGET,
+                PixelMenuIcons.Id.SQUAD
         };
         TextView[] lvViews = new TextView[4];
         TextView[] costViews = new TextView[4];
@@ -3422,34 +3322,38 @@ public final class MainActivity extends Activity {
             int coins = SsmGameEngine.loadProfile(this).coinBalance();
             coinText.setText(String.format(Locale.KOREA, " · ● %d", coins));
             for (int i = 0; i < 4; i++) {
-                String key = defs[i][0];
-                int curLv = IdleDefenseEngine.statLevel(this, key);
-                int cost = IdleDefenseEngine.statUpgradeCost(key, curLv);
+                int curLv = IdleDefenseEngine.statLevel(this, keys[i]);
+                int cost = IdleDefenseEngine.statUpgradeCost(keys[i], curLv);
                 boolean max = curLv >= IdleDefenseEngine.MAX_STAT_LEVEL;
                 boolean afford = !max && coins >= cost;
-                lvViews[i].setText(defs[i][1] + " " + curLv);
+                lvViews[i].setText(labels[i] + " " + curLv);
+                lvViews[i].setTextColor(afford ? GOLD : SURFACE);
                 costViews[i].setText(max ? "MAX" : ("● " + cost));
-                costViews[i].setTextColor(afford ? BRAND_DARK : 0xffccb8a8);
-                tiles[i].setBackground(ui.bevelRipple(
-                        afford ? 0xfff8d55c : 0x36ffffff, 12,
-                        afford ? 0xffd2891e : 0xff6e4c36,
-                        afford ? 0xffb36c1e : 0xff1e120b));
-                lvViews[i].setTextColor(afford ? BRAND_DARK : SURFACE);
+                costViews[i].setTextColor(afford ? 0xfffff2a6 : 0xffccb8a8);
+                tiles[i].setAlpha(afford ? 1.0f : 0.72f);
             }
         };
 
         for (int i = 0; i < 4; i++) {
-            final String statKey = defs[i][0];
-            final String statName = defs[i][1];
+            final String statKey = keys[i];
             LinearLayout tile = ui.column();
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(ui.dp(4), ui.dp(5), ui.dp(4), ui.dp(5));
-            TextView tLv = ui.pixelLabel(statName, 10, SURFACE);
+            tile.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(2));
+            tile.setBackground(null);
+
+            PixelSpriteView ico = new PixelSpriteView(this, PixelMenuIcons.get(icons[i]));
+            tile.addView(ico, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
+
+            TextView tLv = ui.text(labels[i], 12.5f, GOLD, true);
             tLv.setGravity(Gravity.CENTER);
-            TextView tCost = ui.pixelLabel("● 10", 10, GOLD);
-            tCost.setGravity(Gravity.CENTER);
+            tLv.setShadowLayer(4f, 0f, 2f, 0xff1a0f09);
             tile.addView(tLv);
-            ui.add(tile, tCost, 2);
+
+            TextView tCost = ui.pixelLabel("● 10", 11.5f, 0xfffff2a6);
+            tCost.setGravity(Gravity.CENTER);
+            tCost.setShadowLayer(4f, 0f, 2f, 0xff1a0f09);
+            tile.addView(tCost);
+
             lvViews[i] = tLv;
             costViews[i] = tCost;
             tiles[i] = tile;
@@ -3463,8 +3367,8 @@ public final class MainActivity extends Activity {
                 if (scene != null) scene.refreshCombatState();
                 refreshBar.run();
             });
-            SsmHaptics.attachSpringPress(tile, 0.94f);
-            ui.weight(bar, tile, i == 0 ? 0 : 5);
+            SsmHaptics.attachSpringPress(tile, 0.90f);
+            ui.weight(bar, tile, i == 0 ? 0 : 2);
         }
         refreshBar.run();
         return bar;
@@ -3618,7 +3522,7 @@ public final class MainActivity extends Activity {
         }
 
         scrollV.addView(body);
-        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog dlg = dialogBuilder()
                 .setTitle("⚔️ 동행 동물 편성 (" + snap.squad().size() + "/" + snap.unlockedSlots() + ")")
                 .setView(scrollV)
                 .setPositiveButton("전투 복귀", (d, w) -> {
@@ -3697,7 +3601,7 @@ public final class MainActivity extends Activity {
             }
         }
         scrollV.addView(body);
-        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog dlg = dialogBuilder()
                 .setTitle("슬롯 " + (slotIdx + 1) + " 동물 선택")
                 .setView(scrollV)
                 .setNegativeButton("뒤로", (d, w) -> showCombatSquadDialog(liveScene))
@@ -3750,7 +3654,7 @@ public final class MainActivity extends Activity {
             }
         }
         scrollV.addView(body);
-        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog dlg = dialogBuilder()
                 .setTitle("🥊 허수아비 수련장 배치")
                 .setView(scrollV)
                 .setNegativeButton("닫기", null)
@@ -3826,7 +3730,7 @@ public final class MainActivity extends Activity {
         flashOverlay.setAlpha(0f);
         root.addView(flashOverlay, new FrameLayout.LayoutParams(-1, -1));
 
-        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog dlg = dialogBuilder()
                 .setView(root)
                 .setCancelable(false)
                 .create();
@@ -3935,23 +3839,18 @@ public final class MainActivity extends Activity {
         pulseAnim.start();
     }
 
-    /** 꾸미기 > 쉼터 소품 섹션 (넓어진 240dp 실시간 미리보기 + 2열 배치/해제 그리드) */
+    /** 꾸미기 > 쉼터 소품 섹션 (프레임리스 240dp 디오라마 미리보기 + 2열 대형 아이콘 배치 타일!) */
     private void renderWardrobeCampSection(SsmGameEngine.PlayerProfile profile,
                                            List<AnimalCatalog.Species> campVisitors,
                                            java.util.Set<String> placedCamp) {
-        LinearLayout previewCard = ui.gamePanel(SURFACE, LINE, 0xffdfd2c0, 22, 0);
-        previewCard.setClipToOutline(true);
-        LinearLayout previewHead = ui.row();
-        previewHead.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
-        ui.weight(previewHead, ui.heading("🏕️ 쉼터 실시간 미리보기", 15), 0);
-        previewHead.addView(ui.gameBadge("배치 " + placedCamp.size() + "개", GOLD, BRAND_DARK, 0));
-        previewCard.addView(previewHead);
-
+        android.widget.FrameLayout previewFrame = new android.widget.FrameLayout(this);
+        previewFrame.setBackground(ui.shape(BRAND_DARK, 18, 0));
+        previewFrame.setClipToOutline(true);
         CampSceneView previewCamp = new CampSceneView(this);
         boolean minimal = getSharedPreferences("visual_preferences", MODE_PRIVATE).getBoolean("game_minimal", false);
         previewCamp.bind(profile, campVisitors, placedCamp, minimal);
-        previewCard.addView(previewCamp, new LinearLayout.LayoutParams(-1, ui.dp(240)));
-        ui.add(content, previewCard, 12);
+        previewFrame.addView(previewCamp, new android.widget.FrameLayout.LayoutParams(-1, ui.dp(230)));
+        ui.add(content, previewFrame, 10);
 
         java.util.List<SsmGameEngine.ShopItem> campItems = new java.util.ArrayList<>();
         for (SsmGameEngine.ShopItem item : SsmGameEngine.SHOP) {
@@ -3962,87 +3861,47 @@ public final class MainActivity extends Activity {
                 campItems.add(gItem);
             }
         }
-        LinearLayout campShopCard = ui.card(16);
-        LinearLayout campShopHead = ui.row();
-        ui.weight(campShopHead, ui.heading("캠핑 쉼터 소품", 16), 0);
-        campShopHead.addView(ui.gameBadge(placedCamp.size() + " / " + campItems.size(), GOLD, BRAND_DARK, 0));
-        campShopCard.addView(campShopHead);
-        ui.add(campShopCard, ui.text("구매 또는 배치/해제를 눌러 위 쉼터에 바로 반영해 보세요.", 11, MUTED, false), 4);
 
         LinearLayout campGridRow = null;
         for (int ci = 0; ci < campItems.size(); ci++) {
-            if (ci % 2 == 0) {
+            if (ci % 3 == 0) {
                 campGridRow = ui.row();
-                ui.add(campShopCard, campGridRow, 8);
+                ui.add(content, campGridRow, 10);
             }
             SsmGameEngine.ShopItem item = campItems.get(ci);
             boolean owned = profile.ownedItems().contains(item.id());
             boolean placed = WorldAdventureEngine.isCampItemPlaced(this, profile.ownedItems(), item.id());
             boolean canAfford = profile.coinBalance() >= item.price();
 
-            LinearLayout tile = ui.column();
-            tile.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
-            tile.setBackground(ui.shape(placed ? LIME_SOFT : SOFT, 16, placed ? LIME_LINE : LINE));
-
-            LinearLayout tileTop = ui.row();
-            ImageView thumb = new ImageView(this);
             android.graphics.Bitmap rawPreview = WorldAdventureEngine.campItemPreview(item.id());
-            thumb.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(rawPreview, ui.dp(40), ui.dp(32), false));
-            thumb.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            thumb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            tileTop.addView(thumb, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(32)));
-
-            LinearLayout metaCol = ui.column();
-            metaCol.addView(ui.text(item.name(), 12, INK, true));
-            metaCol.addView(ui.text(owned ? (placed ? "배치 중" : "보관 중") : (item.price() + "●"),
-                    11, placed ? BRAND : MUTED, placed));
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
-            mlp.setMarginStart(ui.dp(8));
-            tileTop.addView(metaCol, mlp);
-            tile.addView(tileTop);
-
-            Button actBtn;
-            if (owned) {
-                actBtn = ui.button(placed ? "배치 해제" : "배치하기", !placed, v -> {
-                    SsmHaptics.tick(v);
-                    boolean nowPlaced = WorldAdventureEngine.toggleCampItemPlaced(this, item.id());
-                    Toast.makeText(this, item.name() + (nowPlaced ? "을(를) 캠핑 쉼터에 배치했어요!" : "을(를) 보관함에 넣었어요"),
-                            Toast.LENGTH_SHORT).show();
-                    renderPage();
-                });
-                if (placed) {
-                    actBtn.setBackground(ui.bevelRipple(SURFACE, 10, DANGER, 0xffd9b2ae));
-                    actBtn.setTextColor(DANGER);
-                }
-            } else {
-                actBtn = ui.button(item.price() + "● 구매", canAfford, v -> {
-                    if (!canAfford) {
-                        Toast.makeText(this, "절약 코인이 부족해요", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    SsmHaptics.confirm(v);
-                    runOperation(() -> {
-                        if (!SsmGameEngine.purchaseItem(this, item.id())) {
-                            throw new IllegalStateException("구매할 수 없거나 이미 보유 중입니다.");
+            String badge = owned ? (placed ? "배치중" : "보관함") : ("●" + item.price());
+            LinearLayout shelfItem = ui.floatingSpriteAction(rawPreview, 62, 50, item.name(), badge,
+                    placed ? BRAND : (owned ? SOFT : (canAfford ? GOLD : SOFT)),
+                    placed ? SURFACE : BRAND_DARK, placed,
+                    v -> {
+                        if (owned) {
+                            boolean nowPlaced = WorldAdventureEngine.toggleCampItemPlaced(this, item.id());
+                            Toast.makeText(this, item.name() + (nowPlaced ? " 배치!" : " 보관함으로 이동"), Toast.LENGTH_SHORT).show();
+                            renderPage();
+                        } else if (canAfford) {
+                            SsmHaptics.confirm(v);
+                            runOperation(() -> {
+                                if (!SsmGameEngine.purchaseItem(this, item.id())) {
+                                    throw new IllegalStateException("구매할 수 없거나 이미 보유 중입니다.");
+                                }
+                                WorldAdventureEngine.setCampItemPlaced(this, item.id(), true);
+                            }, item.name() + " 구매 & 배치!");
+                        } else {
+                            Toast.makeText(this, "절약 코인이 부족해요", Toast.LENGTH_SHORT).show();
                         }
-                        WorldAdventureEngine.setCampItemPlaced(this, item.id(), true);
-                    }, item.name() + "을(를) 구매하고 캠핑 쉼터에 배치했어요!");
-                });
-                if (canAfford) {
-                    actBtn.setBackground(ui.bevelRipple(GOLD, 10, 0xffd2891e, 0xffb36c1e));
-                    actBtn.setTextColor(BRAND_DARK);
-                }
+                    });
+            ui.weight(campGridRow, shelfItem, ci % 3 == 0 ? 0 : 4);
+            if (ci % 3 == 2 || ci == campItems.size() - 1) {
+                int rem = (3 - ((ci + 1) % 3)) % 3;
+                for (int r = 0; r < rem; r++) ui.weight(campGridRow, new View(this), 4);
+                ui.add(content, ui.woodShelfPlank(), 0);
             }
-            actBtn.setTextSize(11);
-            actBtn.setMinHeight(ui.dp(34));
-            actBtn.setMinimumHeight(ui.dp(34));
-            ui.add(tile, actBtn, 8);
-            ui.weight(campGridRow, tile, ci % 2 == 0 ? 0 : 8);
         }
-        if (campGridRow != null && campItems.size() % 2 != 0) {
-            ui.weight(campGridRow, new View(this), 8);
-        }
-        ui.add(content, campShopCard, 12);
     }
 
     /** 🏘️ 방치형 마을 타이쿤 관리 팝업: 5종 자동 생산 시설 업그레이드 · 동물 일꾼 배치 · 3종 자동화 업그레이드 */
@@ -4375,21 +4234,11 @@ public final class MainActivity extends Activity {
             ui.add(box, boostBtn, 12);
         }
 
-        Button raidGo = ui.button("⚠️ 10초 충동소비 레이드 출격", false, v -> {
-            SsmHaptics.confirm(v);
-            if (holder[0] != null) holder[0].dismiss();
-            pendingStartRaid = true;
-            open(Page.HOME);
-        });
-        raidGo.setBackground(ui.bevelRipple(SOFT, 14, DANGER, 0xffd9b2ae));
-        raidGo.setTextColor(DANGER);
-        ui.add(box, raidGo, 8);
-
         Button feverBtn = ui.button(feverCharge >= 100
                 ? "🚀 메가 로켓 피버 발동! (30초 동전 폭포)"
                 : ("🚀 메가 로켓 피버 충전 중 (" + feverCharge + "%)"), feverCharge >= 100, v -> {
             if (!DopamineEngine.consumeMegaFever(this)) {
-                Toast.makeText(this, "낚시·레이드·무지출로 피버를 100% 채워보세요!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "낚시·보스 격파·무지출로 피버를 100% 채워보세요!", Toast.LENGTH_SHORT).show();
                 return;
             }
             SsmHaptics.confirm(v);

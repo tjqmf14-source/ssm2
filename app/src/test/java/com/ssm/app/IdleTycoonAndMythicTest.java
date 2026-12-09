@@ -11,7 +11,7 @@ import static org.junit.Assert.assertTrue;
 public class IdleTycoonAndMythicTest {
     @Test public void mythicFourAndRaritiesAreValid() {
         assertEquals(4, AnimalCatalog.LEGENDARY_FOUR.size());
-        assertEquals(105, AnimalCatalog.allWithLegends().size());
+        assertEquals(205, AnimalCatalog.allWithLegends().size());
 
         Set<String> allIds = new HashSet<>();
         Set<AnimalCatalog.Rarity> rarities = new HashSet<>();
@@ -19,7 +19,7 @@ public class IdleTycoonAndMythicTest {
             assertTrue("중복 ID: " + sp.id(), allIds.add(sp.id()));
             rarities.add(sp.rarity());
         }
-        assertEquals(105, allIds.size());
+        assertEquals(205, allIds.size());
         assertEquals(5, rarities.size());
         for (AnimalCatalog.Species m : AnimalCatalog.LEGENDARY_FOUR) {
             assertEquals(AnimalCatalog.Rarity.MYTHIC, m.rarity());

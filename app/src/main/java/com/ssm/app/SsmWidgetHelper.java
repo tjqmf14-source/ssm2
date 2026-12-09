@@ -59,14 +59,10 @@ final class SsmWidgetHelper {
         PendingIntent openApp = openIntent(context, false, 7102);
         PendingIntent quickAdd = openIntent(context, true, 7103);
         PendingIntent openAdventure = openIntent(context, false, "ADVENTURE", 7107);
-        Bitmap catIcon = buildCatWidgetBitmap(state, 4);
+        Bitmap canvasBmp = SsmWidgetPixelRenderer.renderWide4x2(context, state);
         for (int id : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_ssm_wide);
-            if (catIcon != null) views.setImageViewBitmap(R.id.widget_wide_cat, catIcon);
-            views.setTextViewText(R.id.widget_wide_label,
-                    state.locked ? "지출냥이 잠금됨" : (state.monthLabel + " 순소비 · Lv." + state.level));
-            views.setTextViewText(R.id.widget_wide_amount, state.privacyHidden ? "•••• 원" : WON.format(state.expense) + "원");
-            views.setTextViewText(R.id.widget_wide_sub, wideSubtitle(state));
+            if (canvasBmp != null) views.setImageViewBitmap(R.id.widget_wide_canvas, canvasBmp);
             views.setOnClickPendingIntent(R.id.widget_wide_root, openApp);
             views.setOnClickPendingIntent(R.id.widget_wide_cat, openAdventure);
             views.setOnClickPendingIntent(R.id.widget_wide_add, quickAdd);
@@ -196,6 +192,8 @@ final class SsmWidgetHelper {
         int review = 0;
         long budget = 0L;
         int level = 1;
+        int coins = 0;
+        String weaponLabel = "나무 몽둥이 +0";
         String hat = "";
         String scarf = "";
         String pack = "";
@@ -208,11 +206,15 @@ final class SsmWidgetHelper {
         try {
             SsmGameEngine.PlayerProfile prof = SsmGameEngine.loadProfile(context);
             level = prof.level();
+            coins = prof.coinBalance();
             hat = prof.equippedHat();
             scarf = prof.equippedScarf();
             pack = prof.equippedPack();
             skin = DopamineEngine.selectedSkinId(context);
             worldName = SsmGameEngine.worldById(prof.selectedWorld()).name();
+            EpicRpgEngine.WeaponDef wpn = EpicRpgEngine.equippedWeapon(context);
+            int enh = EpicRpgEngine.weaponEnhanceLevel(context, wpn.id());
+            weaponLabel = wpn.name() + " +" + enh;
         } catch (RuntimeException ignored) {
             // Keep default profile fallback.
         }
@@ -251,15 +253,15 @@ final class SsmWidgetHelper {
             }
         }
         return new WidgetState(monthLabel, expense, todayExpense, count, review, budget,
-                level, hat, scarf, pack, skin, worldName, moodLabel, quote, overBudget, idleCoins, locked, hidden);
+                level, coins, weaponLabel, hat, scarf, pack, skin, worldName, moodLabel, quote, overBudget, idleCoins, locked, hidden);
     }
 
     private static long millis(LocalDate date) {
         return date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
-    private record WidgetState(String monthLabel, long expense, long todayExpense, int count, int reviewCount,
-                               long budget, int level, String hat, String scarf, String pack, String skin,
-                               String worldName, String moodLabel, String quote, boolean overBudget,
-                               int idleCoins, boolean locked, boolean privacyHidden) {}
+    record WidgetState(String monthLabel, long expense, long todayExpense, int count, int reviewCount,
+                       long budget, int level, int coins, String weaponLabel, String hat, String scarf, String pack, String skin,
+                       String worldName, String moodLabel, String quote, boolean overBudget,
+                       int idleCoins, boolean locked, boolean privacyHidden) {}
 }

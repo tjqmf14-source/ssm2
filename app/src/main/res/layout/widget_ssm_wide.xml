@@ -1,88 +1,47 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_wide_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_widget_wide"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="8dp">
+    android:layout_height="match_parent">
 
+    <!-- 4×2 풀 픽셀 RPG 위젯 고해상도 캔버스 (빈공간 0%, Galmuri11 도트 폰트 + 초대형 치즈냥이!) -->
     <ImageView
-        android:id="@+id/widget_wide_cat"
-        android:layout_width="46dp"
-        android:layout_height="40dp"
-        android:background="@drawable/bg_widget_card_inner"
-        android:contentDescription="@null"
-        android:importantForAccessibility="no"
-        android:padding="4dp"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_ssm_mark" />
+        android:id="@+id/widget_wide_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_wide_name"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_widget_wide" />
 
+    <!-- 좌/우 투명 인터랙티브 탭 영역 (좌측 냥이: 모험 / 우측 하단 +기록: 빠른 지출 입력) -->
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        tools:ignore="UseCompoundDrawables">
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widget_wide_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_wide_label_placeholder"
-            android:textColor="#F2DFD0"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:id="@+id/widget_wide_cat"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="45"
+            android:background="@android:color/transparent"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
 
-        <TextView
-            android:id="@+id/widget_wide_amount"
-            android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:layout_marginTop="1dp"
-            android:autoSizeMaxTextSize="26sp"
-            android:autoSizeMinTextSize="16sp"
-            android:autoSizeStepGranularity="1sp"
-            android:autoSizeTextType="uniform"
-            android:ellipsize="end"
-            android:gravity="center_vertical"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.03"
-            android:maxLines="1"
-            android:text="@string/widget_amount_placeholder"
-            android:textColor="#FFFFFF"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="55"
+            android:gravity="bottom|end"
+            android:orientation="vertical"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp">
 
-        <TextView
-            android:id="@+id/widget_wide_sub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_sub_placeholder"
-            android:textColor="#F7C95C"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_wide_add"
+                android:layout_width="76dp"
+                android:layout_height="38dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/widget_quick_add_desc" />
+        </LinearLayout>
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/widget_wide_add"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/bg_widget_lime_circle"
-        android:contentDescription="@string/widget_quick_add_desc"
-        android:gravity="center"
-        android:text="@string/widget_plus_symbol"
-        android:textColor="#2B1C14"
-        android:textSize="22sp"
-        android:textStyle="bold" />
-</LinearLayout>
+</FrameLayout>
